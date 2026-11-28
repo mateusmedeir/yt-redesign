@@ -8,6 +8,7 @@ const GATE_RULES = [
   'no-restricted-globals',
   'no-restricted-properties',
   'no-restricted-syntax',
+  'network/no-external-url',
 ]
 
 const FORBIDDEN = [
@@ -57,6 +58,24 @@ const FORBIDDEN = [
   'style.textContent = `.a { background: url(//example.com/${id}) }`',
   'el.innerHTML = \'<img src="https://example.com/a.png">\'',
   'el.innerHTML = \'<link rel="stylesheet" href="//example.com/a.css">\'',
+  // The leftmost operand, however deep.
+  "img.src = 'https://example.com/' + id + '.png'",
+  "img.src = 'https://example.com/' + a + b + c",
+  "img.src = flag ? 'https://example.com/' + id + '.png' : local",
+  "img.src = `${'https://example.com/'}${id}`",
+  // The tag is opened before the first `${}`.
+  'el.innerHTML = `<img alt="${alt}" src="https://example.com/a.png">`',
+  'el.innerHTML = `<link rel="${rel}" href="//example.com/a.css">`',
+]
+
+// TypeScript wrappers around a value, which only parse in .ts files.
+const FORBIDDEN_TS = [
+  "img.src = 'https://example.com/a.png' as string",
+  "img.src = 'https://example.com/a.png' satisfies string",
+  "img.src = ('https://example.com/' as string) + id + '.png'",
+  "img.src = ('https://example.com/' + id) as string",
+  "img.src = <string>'https://example.com/a.png'",
+  "img.src = 'https://example.com/a.png'!",
 ]
 
 const ALLOWED = [
@@ -71,6 +90,8 @@ const ALLOWED = [
   'export const { location } = window',
   'export let socket: WebSocket | undefined',
   'export const store = { fetch: () => 1 }; store.fetch()',
+  "img.src = base + '//example.com/a.png'",
+  'el.innerHTML = `<a title="${title}" href="https://example.com">a</a>`',
 ]
 
 const eslint = new ESLint()
@@ -108,6 +129,12 @@ describe('network gate (ESLint)', () => {
       expect(await snippetsWhere(FORBIDDEN, filePath, false)).toEqual([])
     },
   )
+
+  it('reports URLs wrapped in TypeScript syntax', async () => {
+    expect(
+      await snippetsWhere(FORBIDDEN_TS, 'src/features/a.ts', false),
+    ).toEqual([])
+  })
 
   it('accepts local URLs, runtime values and visible tabs', async () => {
     expect(

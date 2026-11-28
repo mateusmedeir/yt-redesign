@@ -2,6 +2,8 @@ import js from '@eslint/js'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 
+import noExternalUrl from './eslint-rules/no-external-url.js'
+
 // Network gate: the extension makes no request unless the user turns it on, and
 // only src/remote/ may use the network. It reads the syntax tree, so a URL that
 // is only known at run time is not seen. tests/gates/ runs these rules on
@@ -23,33 +25,14 @@ const NETWORK_GLOBALS = [
   'SharedWorker',
 ]
 
-// `http://`, `https://` and protocol-relative `//`. esquery ends a regex at the
-// first `/`, so slashes are written as \x2F.
-const EXTERNAL = String.raw`/^\s*(https?:)?\x2F\x2F/i`
-const URL_ATTRIBUTES = '/^(src|href|srcset|action)$/i'
-// An external `@import` / `url()`, `src` or `<link href>` inside a string.
-const EXTERNAL_IN_TEXT = String.raw`/(@import\s+(url\(\s*)?|url\(\s*|(<[a-z][^>]*\ssrc(set)?|<link\b[^>]*\shref)\s*=\s*)["']?\s*(https?:)?\x2F\x2F/i`
-
-// An external URL that is the value at `at`, or the start of it: the left side
-// of a concatenation and either result of `?:`, `||` and `??`.
-const externalValue = (at) =>
-  [
-    at,
-    `${at}[type=/^(BinaryExpression|LogicalExpression)$/] > .left`,
-    `${at}[type='LogicalExpression'] > .right`,
-    `${at}[type='ConditionalExpression'] > .consequent`,
-    `${at}[type='ConditionalExpression'] > .alternate`,
-  ].flatMap((value) => [
-    `${value}[type='Literal'][value=${EXTERNAL}]`,
-    `${value}[type='TemplateLiteral'] > TemplateElement:first-child[value.raw=${EXTERNAL}]`,
-  ])
-
 const restrictSyntax = (selectors, message) => ({
   selector: selectors.join(', '),
   message: `${message} ${NETWORK_MESSAGE}`,
 })
 
 const networkRules = {
+  // External URLs in imports, URL attributes, CSS and markup text.
+  'network/no-external-url': 'error',
   'no-restricted-globals': [
     'error',
     {
@@ -75,43 +58,6 @@ const networkRules = {
       ],
       'Network API taken from the global object.',
     ),
-    restrictSyntax(
-      [
-        ...externalValue('ImportExpression > .source'),
-        ...externalValue('ImportDeclaration > .source'),
-        ...externalValue('ExportNamedDeclaration > .source'),
-        ...externalValue('ExportAllDeclaration > .source'),
-      ],
-      'External import.',
-    ),
-    restrictSyntax(
-      [
-        // `el.src = …` and `el['src'] = …`.
-        ...externalValue(
-          `AssignmentExpression[left.property.name=${URL_ATTRIBUTES}] > .right`,
-        ),
-        ...externalValue(
-          `AssignmentExpression[left.property.value=${URL_ATTRIBUTES}] > .right`,
-        ),
-        // `{ src: … }`, as passed to `Object.assign` or an element factory.
-        ...externalValue(`Property[key.name=${URL_ATTRIBUTES}] > .value`),
-        ...externalValue(`Property[key.value=${URL_ATTRIBUTES}] > .value`),
-      ],
-      'External URL in src, href, srcset or action.',
-    ),
-    restrictSyntax(
-      externalValue(
-        `CallExpression[callee.property.name='setAttribute'][arguments.0.value=${URL_ATTRIBUTES}] > .arguments:nth-child(2)`,
-      ),
-      'External URL set with setAttribute.',
-    ),
-    restrictSyntax(
-      [
-        `Literal[value=${EXTERNAL_IN_TEXT}]`,
-        `TemplateElement[value.raw=${EXTERNAL_IN_TEXT}]`,
-      ],
-      'External asset in CSS or markup text.',
-    ),
   ],
 }
 
@@ -129,6 +75,7 @@ export default defineConfig(
       // `checkGlobalObject` only follows global objects that are declared.
       globals: { globalThis: 'readonly', self: 'readonly', window: 'readonly' },
     },
+    plugins: { network: { rules: { 'no-external-url': noExternalUrl } } },
     rules: networkRules,
   },
 )
