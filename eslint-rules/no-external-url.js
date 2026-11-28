@@ -7,6 +7,9 @@ const EXTERNAL = /^\s*(https?:)?\/\//i
 const EXTERNAL_IN_TEXT =
   /(@import\s+(url\(\s*)?|url\(\s*|(<[a-z][^>]*\ssrc(set)?|<link\b[^>]*\shref)\s*=\s*)["']?\s*(https?:)?\/\//i
 const URL_ATTRIBUTES = /^(src|href|srcset|action)$/i
+// The elements whose `href` is loaded without a click. Any other `href` is a
+// link the user sees and follows, like a tab opened with `window.open`.
+const HREF_LOADERS = /^(link|image|use)$/i
 
 /**
  * Whether the value is, or starts with, an external URL: the leftmost operand
@@ -42,8 +45,26 @@ function startsExternal(node) {
 
 const nameOf = (key) => key?.name ?? key?.value
 
-const isUrlAttribute = (name) =>
-  typeof name === 'string' && URL_ATTRIBUTES.test(name)
+/** `createElement('link')` and `createElementNS(namespace, 'use')`. */
+function createsHrefLoader(node) {
+  const method = node.callee?.property?.name
+  const tag =
+    method === 'createElement'
+      ? node.arguments[0]
+      : method === 'createElementNS'
+        ? node.arguments[1]
+        : undefined
+
+  return typeof tag?.value === 'string' && HREF_LOADERS.test(tag.value)
+}
+
+function findVariable(scope, name) {
+  for (let current = scope; current; current = current.upper) {
+    const variable = current.set.get(name)
+    if (variable) return variable
+  }
+  return undefined
+}
 
 export default {
   meta: {
@@ -72,6 +93,40 @@ export default {
       if (startsExternal(value)) report(value, messageId)
     }
 
+    // Only known when this file creates the element: the type of any other
+    // value is not in the syntax tree.
+    const isHrefLoader = (node) => {
+      if (node?.type.startsWith('TS')) return isHrefLoader(node.expression)
+      if (node?.type === 'CallExpression') return createsHrefLoader(node)
+      if (node?.type !== 'Identifier') return false
+
+      const variable = findVariable(
+        context.sourceCode.getScope(node),
+        node.name,
+      )
+      // Its initializer and every later assignment.
+      return !!variable?.references.some(
+        ({ writeExpr }) =>
+          writeExpr?.type === 'CallExpression' && createsHrefLoader(writeExpr),
+      )
+    }
+
+    /** Whether `name`, set on the element `target`, makes a request. */
+    const loads = (name, target) =>
+      typeof name === 'string' &&
+      URL_ATTRIBUTES.test(name) &&
+      (name.toLowerCase() !== 'href' || isHrefLoader(target))
+
+    /** The element that receives `{ … }` in `Object.assign(element, { … })`. */
+    const assignTarget = ({ parent: object }) => {
+      const call = object.parent
+      return call?.type === 'CallExpression' &&
+        call.callee.object?.name === 'Object' &&
+        call.callee.property.name === 'assign'
+        ? call.arguments[0]
+        : undefined
+    }
+
     const checkSource = (node) => check(node.source, 'import')
 
     return {
@@ -81,19 +136,21 @@ export default {
       ExportAllDeclaration: checkSource,
       // `el.src = …` and `el['src'] = …`.
       AssignmentExpression(node) {
-        if (isUrlAttribute(nameOf(node.left.property))) {
+        if (loads(nameOf(node.left.property), node.left.object)) {
           check(node.right, 'attribute')
         }
       },
       // `{ src: … }`, as passed to `Object.assign` or an element factory.
       Property(node) {
-        if (isUrlAttribute(nameOf(node.key))) check(node.value, 'attribute')
+        if (loads(nameOf(node.key), assignTarget(node))) {
+          check(node.value, 'attribute')
+        }
       },
       CallExpression(node) {
         const [attribute, value] = node.arguments
         if (
           node.callee.property?.name === 'setAttribute' &&
-          isUrlAttribute(attribute?.value)
+          loads(attribute?.value, node.callee.object)
         ) {
           check(value, 'setAttribute')
         }
