@@ -1,7 +1,4 @@
 // @vitest-environment node
-// Policy gate: every HTML snapshot committed under tests/fixtures/ must be
-// sanitized (no personal data, raw YouTube payloads, scripts, or session
-// tokens). Runs even when tests/fixtures/ is empty or absent.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,7 +20,6 @@ const PII_RULES: Rules = {
   'session/tracking query parameter': /(?:[?&]|&amp;)(?:continuation|itct|pp|sig|sqp|rs)=/i,
 }
 
-// Absolute, so the gate cannot pass vacuously when run from another directory.
 const FIXTURES_DIR = fileURLToPath(new URL('../fixtures', import.meta.url))
 
 function scanHtml(source: string, label: string): string[] {

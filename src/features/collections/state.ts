@@ -17,14 +17,29 @@ export const collectionsState: {
   subscribedChannelsElements: [],
 }
 
-// Versions before the textContent switch stored names as escaped, untrimmed innerHTML.
-export const LEGACY_NAMES_MIGRATED = 'ytr-collections-names-migrated'
+const INNER_HTML_NAMES_DECODED = 'ytr-collections-names-migrated'
 
-function decodeLegacyName(name: string): string {
-  // DOMParser documents are inert: nothing in the string runs or loads.
+function textOfInnerHtml(html: string): string {
   return (
-    new DOMParser().parseFromString(name, 'text/html').body.textContent ?? ''
+    new DOMParser().parseFromString(html, 'text/html').body.textContent ?? ''
   ).trim()
+}
+
+function decodeNamesSavedAsInnerHtmlOnce(collections: Collections | null): void {
+  if (localStorage.getItem(INNER_HTML_NAMES_DECODED) === '1') return
+
+  if (collections) {
+    for (const [collection, channels] of Object.entries(collections)) {
+      collections[collection] = Object.fromEntries(
+        Object.entries(channels ?? {}).map(([name, data]) => [
+          textOfInnerHtml(name),
+          data,
+        ]),
+      )
+    }
+    localStorage.setItem('yt-collections', JSON.stringify(collections))
+  }
+  localStorage.setItem(INNER_HTML_NAMES_DECODED, '1')
 }
 
 export function readStoredCollections(): Collections | null {
@@ -34,22 +49,7 @@ export function readStoredCollections(): Collections | null {
     localStorage.getItem('yt-collections') as string,
   ) as Collections | null
 
-  // Once only, so a name that really contains "&amp;" is not decoded again.
-  if (localStorage.getItem(LEGACY_NAMES_MIGRATED) !== '1') {
-    if (collections) {
-      for (const [collection, channels] of Object.entries(collections)) {
-        collections[collection] = Object.fromEntries(
-          Object.entries(channels ?? {}).map(([name, data]) => [
-            decodeLegacyName(name),
-            data,
-          ]),
-        )
-      }
-      localStorage.setItem('yt-collections', JSON.stringify(collections))
-    }
-    localStorage.setItem(LEGACY_NAMES_MIGRATED, '1')
-  }
-
+  decodeNamesSavedAsInnerHtmlOnce(collections)
   return collections
 }
 

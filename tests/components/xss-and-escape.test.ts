@@ -67,8 +67,7 @@ describe('components XSS safety and CSS.escape', () => {
     )
     assertNoInjectedElements(multSelect)
 
-    // Remove the empty-state item before testing the search filter (empty-state
-    // null guard is fixed in PR 3; here we verify textContent matching for `&`).
+    // TODO(phase-2): search throws on the empty-state item; drop this removal once it is guarded.
     multSelect.querySelector('.ytr-mult-select__empty')?.remove()
 
     const search = multSelect.querySelector<HTMLInputElement>('.ytr-mult-select__input')!
@@ -81,12 +80,9 @@ describe('components XSS safety and CSS.escape', () => {
   })
 
   it('escapes CSS-special characters in mult-select option values on toggle and reset', () => {
-    // Backslash is interpreted as a CSS escape sequence unless CSS.escape() is
-    // applied (happy-dom rejects `\"` inside double-quoted attribute selectors,
-    // so we use `\` + brackets to prove escaping in happy-dom).
-    const trickyValue = 'Channel A\\B [1]'
+    const valueNeedingCssEscape = 'Channel A\\B [1]'
     const multSelect = createMultSelect('Channels', 'channels', 'Search', [
-      { label: trickyValue, value: trickyValue, checked: true },
+      { label: valueNeedingCssEscape, value: valueNeedingCssEscape, checked: true },
     ])
 
     const optionInput = multSelect.querySelector<HTMLInputElement>(
@@ -96,11 +92,9 @@ describe('components XSS safety and CSS.escape', () => {
 
     expect(selectedContainer.children).toHaveLength(1)
 
-    // Toggle off -> queries `div[value="${CSS.escape(option.value)}"]`
     optionInput.click()
     expect(selectedContainer.children).toHaveLength(0)
 
-    // Reset -> queries `input[value="${CSS.escape(option.value)}"]`
     multSelect.dispatchEvent(new Event('reset'))
     expect(selectedContainer.children).toHaveLength(1)
   })

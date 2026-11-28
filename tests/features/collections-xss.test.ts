@@ -6,7 +6,6 @@ import { collectionsPageList } from '../../src/features/collections/list'
 import {
   collectionsState,
   findSubscribedChannelElement,
-  LEGACY_NAMES_MIGRATED,
   readStoredCollections,
 } from '../../src/features/collections/state'
 import {
@@ -86,6 +85,10 @@ function mountChannelsPageDom(channels: Array<{ name: string; subscribers: strin
   return browse
 }
 
+function finishInnerHtmlNameMigrationOnEmptyStorage() {
+  expect(readStoredCollections()).toBeNull()
+}
+
 const mountContext = () => ({
   route: 'collections' as const,
   signal: new AbortController().signal,
@@ -102,8 +105,7 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
     const xssCollection = '<img src="x" onerror="window.__xss=1">Coll'
     const xssChannel = '<img src="x" onerror="window.__xss=2">Chan & Co'
     const xssSubs = '<img src="x" onerror="window.__xss=3">10K'
-    // Saved by the current version, so the legacy-name migration must not run.
-    localStorage.setItem(LEGACY_NAMES_MIGRATED, '1')
+    finishInnerHtmlNameMigrationOnEmptyStorage()
 
     const browse = mountChannelsPageDom([
       {
@@ -164,7 +166,6 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
       },
     ])
 
-    // Legacy entry saved by old innerHTML code with HTML entities and whitespace.
     localStorage.setItem(
       'yt-collections',
       JSON.stringify({
@@ -198,7 +199,7 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
   })
 
   it('keeps a channel name whose text contains "&amp;" after the one-time migration', () => {
-    expect(readStoredCollections()).toBeNull()
+    finishInnerHtmlNameMigrationOnEmptyStorage()
 
     const data = { subscribers: '1K', img: '', url: 'https://www.youtube.com/@lit' }
     localStorage.setItem('yt-collections', JSON.stringify({ Mixed: { 'Rock &amp; Roll': data } }))
@@ -207,9 +208,7 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
   })
 
   it('escapes CSS-special characters in collection-to-edit and selected-collections-tab', () => {
-    // Backslash breaks attribute matching without CSS.escape() (happy-dom
-    // rejects `\"` in quoted attribute selectors, so `\` + brackets is used).
-    const trickyCollection = 'Rock\\Roll [1]'
+    const collectionNeedingCssEscape = 'Rock\\Roll [1]'
     const browse = mountChannelsPageDom([
       {
         name: 'Band',
@@ -222,7 +221,7 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
     localStorage.setItem(
       'yt-collections',
       JSON.stringify({
-        [trickyCollection]: {
+        [collectionNeedingCssEscape]: {
           Band: {
             subscribers: '5K',
             img: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',
@@ -234,22 +233,20 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
 
     expect(collectionsFeature.mount(mountContext())).toBe(true)
 
-    // Re-entering collectionsPageList with an existing list and tricky ytr-collection-to-edit
-    localStorage.setItem('ytr-collection-to-edit', trickyCollection)
+    localStorage.setItem('ytr-collection-to-edit', collectionNeedingCssEscape)
     expect(document.querySelector('dialog[open]')).toBeNull()
 
     expect(collectionsPageList(browse)).toBe(true)
     expect(document.querySelector('dialog[open]')).not.toBeNull()
 
-    // Re-entering collectionsPageHeader with an existing header escapes selectedTab
-    const trickyTab = 'tab\\with[brackets]'
+    const tabNeedingCssEscape = 'tab\\with[brackets]'
     const tabsList = browse.querySelector('.ytr-channel-collections__header .ytr-tabs')!
     const tabInput = document.createElement('input')
     tabInput.type = 'radio'
-    tabInput.value = trickyTab
+    tabInput.value = tabNeedingCssEscape
     tabsList.appendChild(tabInput)
 
-    localStorage.setItem('ytr-selected-collections-tab', trickyTab)
+    localStorage.setItem('ytr-selected-collections-tab', tabNeedingCssEscape)
     expect(collectionsPageHeader(browse)).toBe(true)
     expect(tabInput.checked).toBe(true)
   })
