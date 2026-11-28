@@ -93,6 +93,8 @@ export default defineConfig(
       // `checkGlobalObject` only follows global objects that are declared.
       globals: { globalThis: 'readonly', self: 'readonly', window: 'readonly' },
     },
+    // A comment cannot switch the gate off.
+    linterOptions: { noInlineConfig: true },
     plugins: { network: { rules: { 'no-external-url': noExternalUrl } } },
     rules: networkRules,
   },

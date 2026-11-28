@@ -96,6 +96,16 @@ const FORBIDDEN_TS = [
   "img.src = 'https://example.com/a.png'!",
 ]
 
+const INLINE_DISABLED = [
+  "// eslint-disable-next-line no-restricted-globals\nfetch('/a')",
+  "fetch('/a') // eslint-disable-line",
+  "/* eslint-disable */\nfetch('/a')",
+  "/* eslint no-restricted-globals: 'off' */\nfetch('/a')",
+  "/* eslint-disable no-restricted-properties */\nnavigator.sendBeacon('/a')",
+  "/* eslint-disable no-restricted-syntax */\nnavigator.serviceWorker.register('/a')",
+  "/* eslint-disable network/no-external-url */\nimg.src = 'https://example.com/a.png'",
+]
+
 const ALLOWED = [
   'img.src = icons.x()',
   "link.href = '/feed/subscriptions'",
@@ -155,6 +165,12 @@ describe('network gate (ESLint)', () => {
   it('reports URLs wrapped in TypeScript syntax', async () => {
     expect(
       await snippetsWhere(FORBIDDEN_TS, 'src/features/a.ts', false),
+    ).toEqual([])
+  })
+
+  it('cannot be silenced by an inline comment', async () => {
+    expect(
+      await snippetsWhere(INLINE_DISABLED, 'src/features/a.ts', false),
     ).toEqual([])
   })
 
