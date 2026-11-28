@@ -31,14 +31,10 @@ const filesIn = (dir: string) =>
     )
 
 // In `web_accessible_resources`, `*` matches any run of characters, `/`
-// included. `**/` also matches no directory at all.
+// included. The `/` in `**/` is literal, so it needs a directory.
 const resourcePattern = (glob: string) => {
   const escaped = glob.replace(/^\//, '').replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-  const source = escaped
-    .split('**/')
-    .map((part) => part.replace(/\*+/g, '.*'))
-    .join('(?:.*/)?')
-  return new RegExp(`^${source}$`)
+  return new RegExp(`^${escaped.replace(/\*+/g, '.*')}$`)
 }
 
 describe.each(['chrome-mv3', 'firefox-mv3'])('%s manifest', (target) => {
