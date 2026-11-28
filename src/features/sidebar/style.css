@@ -2,10 +2,7 @@
   display: none !important;
 }
 
-/*
- * Visual order only: YouTube's sections keep their place in the DOM.
- * The equal-specificity default must stay first.
- */
+/* Same specificity as the rules below: must stay first. */
 [data-ytr-sidebar] {
   display: flex;
   flex-direction: column;
@@ -19,7 +16,6 @@
   order: 1;
 }
 
-/* The sign-in promo takes the subscriptions place when signed out. */
 [data-ytr-sidebar] > [data-ytr-section="subscriptions"],
 [data-ytr-sidebar] > ytd-guide-signin-promo-renderer {
   order: 2;

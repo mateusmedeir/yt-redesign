@@ -62,7 +62,6 @@ ytd-guide-entry-renderer[active]:has(> #endpoint) .guide-icon.ytd-guide-entry-re
   color: var(--yt-primary-color) !important;
 }
 
-/* Without an active variant, the icon is tinted to --ytr-accent. */
 .ytr-endpoint--active:not(:has(.ytr-endpoint__a-icon)) .ytr-endpoint__icon {
   display: block;
   filter: brightness(0) saturate(100%) invert(24%) sepia(96%) saturate(6047%) hue-rotate(347deg) brightness(98%) contrast(113%);

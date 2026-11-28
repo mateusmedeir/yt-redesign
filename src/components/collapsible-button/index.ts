@@ -5,17 +5,11 @@ import { pageState, triggerObserver } from '../../utils/page-state'
 const TOGGLE_HEADER_CLASS = 'ytr-endpoint--toggle'
 
 export interface CollapsibleOptions {
-  /** Initial state. */
   open?: boolean
   signal?: AbortSignal
-  /** Called after the user opens or closes it. */
   onToggle?: (open: boolean) => void
 }
 
-/**
- * Header row (a link, or a toggle-only button), divider, chevron button and
- * the collapsible content below.
- */
 export function createCollapsible(
   header: HTMLElement,
   content: Node | null,
@@ -46,7 +40,7 @@ export function createCollapsible(
   headerRow.append(title, divider, chevron)
 
   const contentWrapper = document.createElement('div')
-  // `collapsible-content` is how the collections feature finds its sidebar list.
+  // The collections feature finds its sidebar list through `collapsible-content`.
   contentWrapper.classList.add(
     'ytr-collapsible__content',
     'collapsible-content',
@@ -81,7 +75,6 @@ export function createCollapsible(
   return wrapper
 }
 
-/** Header that links to a page; only the chevron toggles. */
 export function createCollapsibleButton({
   title,
   endpoint,
@@ -114,7 +107,6 @@ export function createCollapsibleButton({
   )
 }
 
-/** Header that goes nowhere: clicking it toggles, like the chevron. */
 export function createCollapsibleToggle({
   title,
   icon = null,

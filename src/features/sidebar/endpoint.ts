@@ -1,11 +1,9 @@
 import { pageState } from '../../utils/page-state'
 import { q, qAll } from '../../youtube/selectors'
 
-/** Pathname without trailing slash, plus the parameters that name the page. */
 function pageKey(url: string): string {
   const { pathname, searchParams } = new URL(url, location.origin)
   const path = pathname.replace(/\/+$/, '') || '/'
-  // Every playlist shares one path: Watch later and Liked videos differ here.
   return path === '/playlist' ? `${path}?list=${searchParams.get('list')}` : path
 }
 
@@ -14,7 +12,6 @@ function isCurrentPage(endpoint: HTMLAnchorElement): boolean {
   if (pageKey(endpoint.href) !== pageKey(pageState.url)) return false
   if (pageKey(endpoint.href) !== '/feed/subscriptions') return true
 
-  // Subscriptions and each collection share the subscriptions page.
   const collection = endpoint.getAttribute('collection')
   return collection
     ? collection === pageState.lastSelectedCollection
@@ -37,7 +34,6 @@ export function redirectToEndpoint(href: string): void {
         (link) => link.getAttribute('href') === href,
       )
     : undefined
-  // Clicking YouTube's own link keeps the navigation inside the SPA.
   if (target) {
     target.click()
   } else {
@@ -46,7 +42,6 @@ export function redirectToEndpoint(href: string): void {
   updateEndpointsState()
 }
 
-/** Fills a sidebar row (link or button) with its icons and label. */
 export function fillEndpoint(
   endpoint: HTMLElement,
   title: string,

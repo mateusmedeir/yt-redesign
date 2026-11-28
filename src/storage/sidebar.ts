@@ -2,7 +2,6 @@ import { storage } from 'wxt/utils/storage'
 
 import { logger } from '../utils/logger'
 
-/** Last open/closed state of each sidebar collapsible (`true` = open). */
 export interface SidebarCollapsibles {
   explore: boolean
   collections: boolean
@@ -28,16 +27,12 @@ function defineSidebarItem() {
 
 let item: ReturnType<typeof defineSidebarItem> | undefined
 
-/**
- * `defineItem` reads storage on its own, and nobody can catch that read. So the
- * item is defined on first use, after a read of ours has worked.
- */
+// `defineItem` makes its own uncatchable read: define it only after ours succeeded.
 async function sidebarItem() {
   if (!item) await storage.getItem(KEY)
   return (item ??= defineSidebarItem())
 }
 
-/** Never rejects: unreadable storage means everything closed. */
 export async function readSidebarCollapsibles(): Promise<SidebarCollapsibles> {
   try {
     const stored = await (await sidebarItem()).getValue()
@@ -48,7 +43,6 @@ export async function readSidebarCollapsibles(): Promise<SidebarCollapsibles> {
   }
 }
 
-/** Never rejects: a failed write only loses the remembered state. */
 export async function writeSidebarCollapsibles(
   value: SidebarCollapsibles,
 ): Promise<void> {

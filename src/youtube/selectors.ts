@@ -1,17 +1,3 @@
-/**
- * The only place for YouTube selectors (rule `youtube-dom`, ADR-002).
- *
- * Each `<area>.<thing>` key maps to a fallback list, newest and most stable
- * first. Every entry, the last one included, must be specific enough not to
- * match outside its area. Never select by position or by translated text.
- *
- * API:
- * - `q(key, root?, options?)`: first match of the first entry that matches.
- * - `qAll(key, root?, options?)`: all matches of the first entry that matches.
- *
- * A miss logs `[YTR] selector-miss <key>`. Pass `{ silent: true }` for probes
- * where a miss is expected (optional or signed-in-only elements, retries).
- */
 import { logger } from '../utils/logger'
 
 export const SELECTORS = {
@@ -59,7 +45,6 @@ export const SELECTORS = {
   'aside.expanderLink': [
     'ytd-guide-collapsible-entry-renderer #expander-item a#endpoint',
   ],
-  // Music, Live and Movies.
   'aside.exploreAnchor': [
     'ytd-guide-entry-renderer a#endpoint[href="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ"]',
     'ytd-guide-entry-renderer a#endpoint[href="/channel/UC4R8DWoMoI7CAwX8_LjQHig"]',
@@ -76,13 +61,10 @@ export const SELECTORS = {
 export type SelectorKey = keyof typeof SELECTORS
 
 export interface QueryOptions {
-  /** Suppress selector-miss logging for optional/auth-dependent probes. */
   silent?: boolean
 }
 
 function reportMiss(key: SelectorKey, options?: QueryOptions): void {
-  // `debug`, not `warn`: `warn` is written in production and is reserved for
-  // rare events; misses can repeat on every mount.
   if (!options?.silent) logger.debug('selector-miss', key)
 }
 

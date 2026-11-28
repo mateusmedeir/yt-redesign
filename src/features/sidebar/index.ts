@@ -28,21 +28,14 @@ type SectionName =
 const PROBE: QueryOptions = { silent: true }
 
 interface Session {
-  /** The signal of the mount that created it. */
   mountSignal: AbortSignal
-  /** Aborted with the mount, or earlier when a new session replaces this one. */
   controller: AbortController
-  /** `controller.signal`: everything the session creates is bound to it. */
   signal: AbortSignal
-  /** Reading the stored state, or waiting for YouTube to render the guide. */
   pending: boolean
-  /** `null` until the stored state has been read. */
   open: SidebarCollapsibles | null
-  /** Reverts, in reverse order, what was done to YouTube's elements. */
   undo: (() => void)[]
 }
 
-// Keyed by element, so a drawer YouTube recreates starts over.
 const sessions = new WeakMap<Element, Session>()
 
 function classify(section: Element): SectionName | null {
@@ -76,7 +69,6 @@ function setAttribute(
   session.undo.push(() => element.removeAttribute(name))
 }
 
-/** Moves a YouTube node into one of ours, and back on abort. */
 function adopt(session: Session, node: Element): DocumentFragment {
   const parent = node.parentNode!
   const next = node.nextSibling
@@ -106,7 +98,6 @@ function insert(
   })
   collapsible.dataset.ytrCollapsible = name
   parent.insertBefore(collapsible, before)
-  // Runs before the adopted content is moved back (reverse order).
   session.undo.push(() => collapsible.remove())
 }
 
@@ -116,7 +107,6 @@ function hideSubscriptionsHeader(session: Session, items: Element): void {
     .forEach((header) => setAttribute(session, header, 'data-ytr-hidden'))
 }
 
-/** Collections and Subscriptions. Both exist only when signed in. */
 function buildSubscriptions(session: Session, section: Element): boolean {
   const items = q('aside.sectionItems', section, PROBE)
   const header = items && q('aside.collapsibleSection', items, PROBE)
@@ -148,7 +138,7 @@ function buildSubscriptions(session: Session, section: Element): boolean {
     section,
   )
 
-  // The hidden native link stays in the DOM: our header clicks it.
+  // Hidden, not removed: our Subscriptions header clicks its native link.
   hideSubscriptionsHeader(session, items)
   insert(
     session,
@@ -164,17 +154,17 @@ function buildSubscriptions(session: Session, section: Element): boolean {
     section,
   )
 
-  // YouTube re-renders the list in place, with a new, visible header.
-  const observer = new MutationObserver(() =>
+  const keepRestampedHeaderHidden = new MutationObserver(() =>
     hideSubscriptionsHeader(session, items),
   )
-  observer.observe(items, { childList: true })
-  signal.addEventListener('abort', () => observer.disconnect(), { once: true })
+  keepRestampedHeaderHidden.observe(items, { childList: true })
+  signal.addEventListener('abort', () => keepRestampedHeaderHidden.disconnect(), {
+    once: true,
+  })
 
   return true
 }
 
-/** Marks the sections not handled yet; YouTube may render some of them late. */
 function syncSections(session: Session, container: Element): void {
   qAll('aside.section', container, PROBE)
     .filter((section) => !section.hasAttribute('data-ytr-section'))
@@ -187,7 +177,6 @@ function syncSections(session: Session, container: Element): void {
     })
 }
 
-/** Returns `false`, having changed nothing, while an anchor is missing. */
 function refactorSections(
   session: Session,
   drawer: Element,
@@ -236,7 +225,6 @@ function refactorSections(
 }
 
 async function start(session: Session, drawer: Element): Promise<void> {
-  // Read first, so the collapsibles are born in their stored state.
   session.open = await readSidebarCollapsibles()
   const { signal } = session
   if (signal.aborted) return
@@ -245,7 +233,6 @@ async function start(session: Session, drawer: Element): Promise<void> {
     session.pending = false
     updateEndpointsState()
   }
-  // Only the first attempt reports misses, not one per mutation.
   if (refactorSections(session, drawer, {})) return finish()
 
   const observer = new MutationObserver(() => {
@@ -257,7 +244,6 @@ async function start(session: Session, drawer: Element): Promise<void> {
   signal.addEventListener('abort', () => observer.disconnect(), { once: true })
 }
 
-/** Tears down the drawer's previous session before creating the new one. */
 function createSession(drawer: Element, mountSignal: AbortSignal): Session {
   sessions.get(drawer)?.controller.abort()
 
@@ -272,7 +258,6 @@ function createSession(drawer: Element, mountSignal: AbortSignal): Session {
     undo: [],
   }
   sessions.set(drawer, session)
-  // Detached from the mount signal as soon as the session is aborted.
   mountSignal.addEventListener('abort', () => controller.abort(), { signal })
   // Registered first, so it runs before the observers disconnect.
   signal.addEventListener(
@@ -287,7 +272,6 @@ function createSession(drawer: Element, mountSignal: AbortSignal): Session {
   return session
 }
 
-/** The router calls this on every mutation: keep the repeated path cheap. */
 function mountSidebar({ signal }: FeatureContext): boolean {
   if (signal.aborted) return false
 
@@ -303,7 +287,6 @@ function mountSidebar({ signal }: FeatureContext): boolean {
     return true
   }
 
-  // First mount of this drawer, or YouTube rebuilt the guide inside it.
   if (!session || session.mountSignal !== signal || !session.pending) {
     start(createSession(drawer, signal), drawer).catch((error: unknown) => {
       logger.warn('sidebar: not mounted', error)

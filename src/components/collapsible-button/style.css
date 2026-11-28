@@ -1,4 +1,3 @@
-/* YouTube's own guide entries, matched to ours. */
 ytd-guide-entry-renderer:hover:has(> #endpoint),
 ytd-guide-entry-renderer[active]:has(> #endpoint),
 ytd-mini-guide-entry-renderer[is-active],
@@ -69,7 +68,6 @@ yt-img-shadow.ytd-guide-entry-renderer {
   transform: rotate(180deg);
 }
 
-/* Nothing to expand (no collections yet). */
 .ytr-collapsible:has(.ytr-collapsible__content:empty, .ytr-collapsible__content > *:empty) .ytr-collapsible__toggle,
 .ytr-collapsible:has(.ytr-collapsible__content:empty, .ytr-collapsible__content > *:empty) .ytr-collapsible__divider {
   display: none;

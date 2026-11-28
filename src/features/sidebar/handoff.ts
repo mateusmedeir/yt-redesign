@@ -1,11 +1,6 @@
 import { logger } from '../../utils/logger'
 
-/**
- * Tells the collections and subscriptions features what was clicked in the
- * sidebar.
- * TODO(phase-3): those features still read these keys from YouTube's
- * localStorage; move the handoff off it together with them. Add no new keys.
- */
+// TODO(phase-3): move off YouTube's localStorage with the collections and subscriptions features.
 export function writeHandoff(
   key: 'ytr-selected-collections-tab' | 'yt-collection-selected',
   value: string,
