@@ -58,7 +58,7 @@ export function createButton({
 
   const buttonText = document.createElement('p')
   buttonText.classList.add('ytr-button__text')
-  buttonText.innerHTML = text
+  buttonText.textContent = text
   button.appendChild(buttonText)
 
   if (type === 'submit' && form && validateForm) {

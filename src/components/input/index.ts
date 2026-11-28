@@ -31,7 +31,7 @@ export function createInput({
   const inputLabel = document.createElement('label')
   inputLabel.classList.add('ytr-input__label')
   inputLabel.setAttribute('for', name)
-  inputLabel.innerHTML = label
+  inputLabel.textContent = label
   inputWrapper.appendChild(inputLabel)
 
   const input = document.createElement('input')

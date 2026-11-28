@@ -33,7 +33,7 @@ export function createTabs({
     }
 
     const tabOptionSpan = document.createElement('span')
-    tabOptionSpan.innerHTML = option.label
+    tabOptionSpan.textContent = option.label
     tabOption.appendChild(tabOptionSpan)
 
     tabs.appendChild(tabOption)

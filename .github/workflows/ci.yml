@@ -24,11 +24,12 @@ jobs:
       - name: No agent files in the public repository
         run: |
           # Folders of agent tools, their instruction and config files.
-          dirs='(^|/)(\.agents|\.claude|\.gemini|\.cursor|\.windsurf|\.codex)(/|$)'
+          dirs='(^|/)(\.agents|\.claude|\.gemini|\.cursor|\.windsurf|\.codex|\.clinerules|\.roo|\.kiro|\.junie|\.continue)(/|$)'
           docs='(^|/)(CLAUDE|AGENTS|GEMINI)(\.local)?\.md$'
           dotfiles='(^|/)(\.cursorrules|\.windsurfrules|\.mcp\.json|\.aider[^/]*)(/|$)'
-          copilot='(^|/)\.github/copilot-instructions\.md$'
-          found=$(git ls-files | grep -iE "$dirs|$docs|$dotfiles|$copilot" || true)
+          copilot='(^|/)\.github/(copilot-instructions\.md$|(instructions|prompts|chatmodes)(/|$))'
+          configs='(^|/)(\.vscode/mcp\.json|opencode\.json)$'
+          found=$(git ls-files | grep -iE "$dirs|$docs|$dotfiles|$copilot|$configs" || true)
           if [[ -n "$found" ]]; then
             echo "::error::Agent files must not be committed:"
             echo "$found"

@@ -53,7 +53,7 @@ export function createDialog({
 
   const dialogTitle = document.createElement('h3')
   dialogTitle.classList.add('ytr-dialog__title')
-  dialogTitle.innerHTML = title
+  dialogTitle.textContent = title
   dialogHeaderWrapper.appendChild(dialogTitle)
 
   const dialogCloseButton = document.createElement('button')

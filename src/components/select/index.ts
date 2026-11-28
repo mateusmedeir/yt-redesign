@@ -27,14 +27,14 @@ export function createSelect(
 
   const selectLabel = document.createElement('p')
   selectLabel.classList.add('select__label')
-  selectLabel.innerHTML = label + ':'
+  selectLabel.textContent = label + ':'
   selectLabels.appendChild(selectLabel)
 
   const selectSelectedLabel = document.createElement('p')
   selectSelectedLabel.classList.add('select__selected-label')
   const selected = options.find((option) => option.value === selectedValue)
   // TODO(phase-2): throws when no option matches the selected value.
-  selectSelectedLabel.innerHTML = selected!.label
+  selectSelectedLabel.textContent = selected!.label
   selectLabels.appendChild(selectSelectedLabel)
 
   const selectButtonInput = document.createElement('input')
@@ -64,7 +64,7 @@ export function createSelect(
     selectOption.appendChild(selectOptionInput)
 
     const selectOptionSpan = document.createElement('span')
-    selectOptionSpan.innerHTML = option.label
+    selectOptionSpan.textContent = option.label
     selectOption.appendChild(selectOptionSpan)
 
     selectOptions.appendChild(selectOption)
@@ -85,7 +85,7 @@ export function createSelect(
   selectOptions.addEventListener('click', (event) => {
     const target = event.target as HTMLElement & { 'data-label'?: string }
     if (target.tagName === 'INPUT') {
-      selectSelectedLabel.innerHTML = target['data-label'] as string
+      selectSelectedLabel.textContent = target['data-label'] as string
     }
 
     if (optionalCallback) optionalCallback(event)

@@ -31,7 +31,7 @@ export function upsertCollectionCallback(): void {
     '.collapsible-content .yt-collections__content',
   )
   if (asideCollectionContent) {
-    asideCollectionContent.innerHTML = ''
+    asideCollectionContent.replaceChildren()
     insertAsideCollectionsContent(asideCollectionContent)
   }
   loadChannelToCollectionsMap()
@@ -140,7 +140,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
   const collectionTitle = document.createElement('h3')
   collectionTitle.classList.add('yt-collection__title')
   collectionTitle.classList.add('text-lg')
-  collectionTitle.innerHTML = collection[0]
+  collectionTitle.textContent = collection[0]
   collectionHeader.appendChild(collectionTitle)
 
   const collectionHeaderActions = document.createElement('div')
@@ -199,7 +199,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
     const channelName = document.createElement('p')
     channelName.classList.add('yt-collection__channel-name')
     channelName.classList.add('text-lg')
-    channelName.innerHTML = name
+    channelName.textContent = name
     channelTitle.appendChild(channelName)
 
     // TODO(phase-2): throws when the card has no badge element.
@@ -221,9 +221,9 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
     const channelSubscribers = document.createElement('p')
     channelSubscribers.classList.add('yt-collection__channel-subscribers')
     // TODO(phase-2): throws when the card has no subscriber count.
-    channelSubscribers.innerHTML = channelElement.querySelector(
-      '#metadata #video-count',
-    )!.innerHTML
+    channelSubscribers.textContent = channelElement
+      .querySelector('#metadata #video-count')!
+      .textContent.trim()
     channelMetadata.appendChild(channelSubscribers)
 
     channelInfo.appendChild(channelTitle)
@@ -253,9 +253,8 @@ export function collectionsPageList(
     const collectionToEdit = localStorage.getItem('ytr-collection-to-edit')
     if (!collectionToEdit) return true
 
-    // TODO(phase-2): the name is interpolated without CSS.escape.
     const collectionToEditElement = existingCollections.querySelector(
-      '.yt-collections__collection[collection-name="' + collectionToEdit + '"]',
+      `.yt-collections__collection[collection-name="${CSS.escape(collectionToEdit)}"]`,
     )
     if (!collectionToEditElement) return true
 
