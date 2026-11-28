@@ -1,15 +1,32 @@
 // Checks the built manifests: run `pnpm build && pnpm build:firefox` first.
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const MATCHES = ['https://www.youtube.com/*']
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, 'utf8'))
 
+function readManifest(target: string) {
+  const path = join('.output', target, 'manifest.json')
+  if (!existsSync(path)) {
+    throw new Error(
+      `${path} is missing: run \`pnpm build && pnpm build:firefox\` before \`pnpm test:manifest\`.`,
+    )
+  }
+
+  return readJson(path)
+}
+
+// A `*` in a file name matches any run of characters.
+const fileNamePattern = (glob: string) => {
+  const escaped = glob.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`^${escaped.replace(/\*/g, '.*')}$`)
+}
+
 describe.each(['chrome-mv3', 'firefox-mv3'])('%s manifest', (target) => {
   const dir = join('.output', target)
-  const manifest = readJson(join(dir, 'manifest.json'))
+  const manifest = readManifest(target)
 
   it('is MV3 with the version from package.json', () => {
     expect(manifest.manifest_version).toBe(3)
@@ -44,10 +61,44 @@ describe.each(['chrome-mv3', 'firefox-mv3'])('%s manifest', (target) => {
     )
     expect(Object.keys(manifest.icons)).toEqual(['16', '32', '48', '128'])
   })
+
+  it('ships its background script', () => {
+    const scripts: string[] =
+      target === 'chrome-mv3'
+        ? [manifest.background?.service_worker]
+        : (manifest.background?.scripts ?? [])
+
+    expect(scripts.length).toBeGreaterThan(0)
+    scripts.forEach((file) => {
+      expect(file).toEqual(expect.any(String))
+      expect(existsSync(join(dir, file)), file).toBe(true)
+    })
+  })
+
+  it('ships every web accessible resource', () => {
+    const resources: string[] = (
+      manifest.web_accessible_resources ?? []
+    ).flatMap((entry: { resources: string[] }) => entry.resources)
+
+    expect(resources.length).toBeGreaterThan(0)
+    resources.forEach((resource) => {
+      const folder = dirname(resource)
+      const pattern = fileNamePattern(basename(resource))
+      // Listed from public/, so that a partial copy fails too.
+      const files = readdirSync(join('public', folder)).filter((file) =>
+        pattern.test(file),
+      )
+
+      expect(files.length, resource).toBeGreaterThan(0)
+      files.forEach((file) =>
+        expect(existsSync(join(dir, folder, file)), file).toBe(true),
+      )
+    })
+  })
 })
 
 describe('Firefox settings', () => {
-  const manifest = readJson('.output/firefox-mv3/manifest.json')
+  const manifest = readManifest('firefox-mv3')
 
   it('keeps the add-on id and declares no data collection', () => {
     expect(manifest.browser_specific_settings.gecko).toEqual({
@@ -60,7 +111,7 @@ describe('Firefox settings', () => {
 
 describe('Chrome settings', () => {
   it('has no Firefox block', () => {
-    expect(readJson('.output/chrome-mv3/manifest.json')).not.toHaveProperty(
+    expect(readManifest('chrome-mv3')).not.toHaveProperty(
       'browser_specific_settings',
     )
   })
