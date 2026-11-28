@@ -27,13 +27,16 @@ export function updateEndpointsState(): void {
   })
 }
 
-export function redirectToEndpoint(href: string): void {
+export function findNativeLink(href: string): HTMLElement | undefined {
   const drawer = q('aside.drawer', document, { silent: true })
-  const target = drawer
-    ? qAll<HTMLElement>('aside.entryLink', drawer, { silent: true }).find(
-        (link) => link.getAttribute('href') === href,
-      )
-    : undefined
+  if (!drawer) return undefined
+  return qAll<HTMLElement>('aside.entryLink', drawer, { silent: true }).find(
+    (link) => link.getAttribute('href') === href,
+  )
+}
+
+export function redirectToEndpoint(href: string): void {
+  const target = findNativeLink(href)
   if (target) {
     target.click()
   } else {
@@ -74,7 +77,7 @@ export function createEndpoint(
   title: string,
   icon: string | null,
   iconActive: string | null,
-  onClick: (() => void) | null,
+  onClick: (() => void | Promise<void>) | null,
   isCollection = false,
   signal?: AbortSignal,
 ): HTMLAnchorElement {
@@ -91,9 +94,9 @@ export function createEndpoint(
     'click',
     (event) => {
       event.preventDefault()
-      if (onClick) onClick()
-
-      redirectToEndpoint(href)
+      const pending = onClick?.()
+      if (pending) void pending.then(() => redirectToEndpoint(href))
+      else redirectToEndpoint(href)
     },
     { signal },
   )

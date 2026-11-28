@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setDebug } from '../../src/utils/logger'
 import { q, qAll, SELECTORS, type SelectorKey } from '../../src/youtube/selectors'
@@ -16,11 +16,13 @@ describe('selector map', () => {
   let debug: ReturnType<typeof vi.spyOn>
 
   beforeEach(() => {
-    vi.restoreAllMocks()
     warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     debug = vi.spyOn(console, 'debug').mockImplementation(() => {})
     setDebug(true)
-    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    setDebug(import.meta.env.DEV)
   })
 
   const bothDrawers = `

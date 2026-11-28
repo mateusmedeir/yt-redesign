@@ -2,7 +2,6 @@ import { logger } from '../../utils/logger'
 import { pageState, triggerObserver } from '../../utils/page-state'
 import { type Collections, readStoredCollections } from '../collections/state'
 import { createEndpoint } from './endpoint'
-import { writeHandoff } from './handoff'
 
 function readCollections(): Collections | null {
   try {
@@ -27,7 +26,7 @@ export function insertAsideCollectionsContent(
         null,
         null,
         () => {
-          writeHandoff('yt-collection-selected', key)
+          pageState.selectedCollection = key
           pageState.url = null
           triggerObserver()
         },

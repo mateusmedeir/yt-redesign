@@ -5,7 +5,10 @@ import { fakeBrowser } from 'wxt/testing/fake-browser'
 import { upsertCollectionCallback } from '../../src/features/collections/list'
 import sidebar from '../../src/features/sidebar'
 import { updateEndpointsState } from '../../src/features/sidebar/endpoint'
-import { writeSidebarCollapsibles } from '../../src/storage/sidebar'
+import {
+  readSidebarCollapsibles,
+  writeSidebarCollapsible,
+} from '../../src/storage/sidebar'
 import { pageState } from '../../src/utils/page-state'
 
 type Auth = 'logged-in' | 'logged-out'
@@ -39,31 +42,48 @@ let controller: AbortController
 const mount = () =>
   sidebar.mount({ signal: controller.signal, route: 'other' })
 
-/** Mounts and waits until the stored state is read and the guide rebuilt. */
 async function mounted() {
   mount()
   await vi.waitFor(() => expect(mount()).toBe(true))
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+const untilEarlierStorageReadsResolve = () => readSidebarCollapsibles()
+
+async function afterEarlierObserversRan(target: Element, change: () => void) {
+  let notified = false
+  const sentinel = new MutationObserver(() => {
+    notified = true
+  })
+  sentinel.observe(target, { childList: true, subtree: true })
+  change()
+  await vi.waitFor(() => expect(notified).toBe(true))
+  sentinel.disconnect()
+}
 
 function storeCollections() {
   localStorage.setItem('yt-collections', JSON.stringify({ Gaming: {} }))
 }
 
+const explorePosition = () => {
+  const primary = section('primary').querySelector('#items')!
+  return Array.from(primary.children).map(
+    (child) =>
+      (child as HTMLElement).dataset.ytrCollapsible ??
+      child.querySelector('a')!.title,
+  )
+}
+
+const nativeSection = (index: number) =>
+  $$('ytd-guide-section-renderer')[index]!
+
 beforeEach(() => {
-  fakeBrowser.reset()
-  vi.restoreAllMocks()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
-  localStorage.clear()
-  pageState.url = null
-  pageState.lastSelectedCollection = null
+  pageState.selectedCollection = null
   controller = new AbortController()
 })
 
 afterEach(() => {
   controller.abort()
-  document.body.innerHTML = ''
 })
 
 describe('sidebar, signed in', () => {
@@ -74,14 +94,7 @@ describe('sidebar, signed in', () => {
   it('builds Explore after Shorts, then Collections and Subscriptions', async () => {
     await mounted()
 
-    const primary = section('primary').querySelector('#items')!
-    expect(
-      Array.from(primary.children).map(
-        (child) =>
-          (child as HTMLElement).dataset.ytrCollapsible ??
-          child.querySelector('a')!.title,
-      ),
-    ).toEqual(['Home', 'Shorts', 'explore'])
+    expect(explorePosition()).toEqual(['Home', 'Shorts', 'explore'])
     expect(
       Array.from(
         section('subscriptions').querySelectorAll<HTMLElement>(
@@ -223,27 +236,61 @@ describe('sidebar, signed in', () => {
     expect(isOpen('subscriptions')).toBe(false)
   })
 
-  it('hands the Collections tab and a clicked collection over to their pages', async () => {
+  it('keeps a clicked collection in memory for the Subscriptions page', async () => {
     storeCollections()
     await mounted()
-    link('/feed/subscriptions').addEventListener('click', (e) =>
-      e.preventDefault(),
-    )
+    const clicked = vi.fn((event: Event) => event.preventDefault())
+    link('/feed/subscriptions').addEventListener('click', clicked)
+    pageState.url = location.href
 
     collapsible('collections')
       .querySelector<HTMLElement>('a[collection="Gaming"]')!
       .click()
-    expect(localStorage.getItem('yt-collection-selected')).toBe('Gaming')
 
-    // No native link to /feed/channels: the page itself navigates.
+    expect(pageState.selectedCollection).toBe('Gaming')
+    expect(pageState.url).toBeNull()
+    expect(clicked).toHaveBeenCalledOnce()
+    expect(Object.keys(localStorage)).toEqual(['yt-collections'])
+  })
+
+  it('saves the Collections tab request before the full page load', async () => {
+    await mounted()
+    pageState.url = location.href
+    let storedAtNavigation: Promise<Record<string, unknown>> | undefined
     const assign = vi
       .spyOn(window.location, 'href', 'set')
-      .mockImplementation(() => {})
+      .mockImplementation(() => {
+        storedAtNavigation = fakeBrowser.storage.local.get(null)
+      })
+
     headerOf('collections').click()
-    expect(localStorage.getItem('ytr-selected-collections-tab')).toBe(
-      'collections',
+    expect(assign).not.toHaveBeenCalled()
+    await vi.waitFor(() =>
+      expect(assign).toHaveBeenCalledWith('/feed/channels'),
     )
-    expect(assign).toHaveBeenCalledWith('/feed/channels')
+
+    expect(await storedAtNavigation).toHaveProperty('collectionsPageHandoff')
+    const leavingPageIsNotRoutedAgain = pageState.url === location.href
+    expect(leavingPageIsNotRoutedAgain).toBe(true)
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('saves the Collections tab request and routes again on SPA navigation', async () => {
+    await mounted()
+    const native = link('/feed/subscriptions').cloneNode(true) as HTMLElement
+    native.setAttribute('href', '/feed/channels')
+    link('/feed/subscriptions').after(native)
+    const clicked = vi.fn((event: Event) => event.preventDefault())
+    native.addEventListener('click', clicked)
+    pageState.url = location.href
+
+    headerOf('collections').click()
+    await vi.waitFor(() => expect(clicked).toHaveBeenCalledOnce())
+
+    expect(pageState.url).toBeNull()
+    expect(await fakeBrowser.storage.local.get(null)).toHaveProperty(
+      'collectionsPageHandoff',
+    )
   })
 
   it('lets the collections feature refresh the sidebar list', async () => {
@@ -318,7 +365,7 @@ describe('sidebar, signed in', () => {
 
     mount()
     mount()
-    await settle()
+    await untilEarlierStorageReadsResolve()
 
     expect(document.body.innerHTML).toBe(html)
     chevron('subscriptions').click()
@@ -355,9 +402,161 @@ describe('sidebar, signed in', () => {
     const original = document.body.innerHTML
     mount()
     controller.abort()
-    await settle()
+    await untilEarlierStorageReadsResolve()
 
     expect(document.body.innerHTML).toBe(original)
+  })
+
+  it('hides the native Explore section before the stored state is read', async () => {
+    const explore = nativeSection(3)
+
+    mount()
+
+    expect(explore.hasAttribute('data-ytr-hidden')).toBe(true)
+    expect($$('[data-ytr-collapsible]')).toHaveLength(0)
+    await mounted()
+    expect(explore.hasAttribute('data-ytr-hidden')).toBe(true)
+  })
+
+  it('hides an Explore section rendered while the stored state is being read', async () => {
+    const markup = container().innerHTML
+    container().innerHTML = ''
+    mount()
+
+    await afterEarlierObserversRan(container(), () => {
+      container().innerHTML = markup
+    })
+
+    expect(nativeSection(3).hasAttribute('data-ytr-hidden')).toBe(true)
+  })
+
+  it('does no work on later mounts', async () => {
+    await mounted()
+    headerOf('subscriptions').classList.add('ytr-endpoint--active')
+    const queries = [
+      vi.spyOn(container(), 'querySelector'),
+      vi.spyOn(container(), 'querySelectorAll'),
+      vi.spyOn(document, 'querySelectorAll'),
+    ]
+
+    expect(mount()).toBe(true)
+
+    queries.forEach((query) => expect(query).not.toHaveBeenCalled())
+    expect(
+      headerOf('subscriptions').classList.contains('ytr-endpoint--active'),
+    ).toBe(true)
+  })
+
+  it.each([
+    ['Explore', 3],
+    ['primary', 0],
+    ['Subscriptions', 1],
+  ])(
+    'rebuilds without duplicates when YouTube replaces the %s section',
+    async (_, index) => {
+      const original = document.body.innerHTML
+      const fresh = nativeSection(index).cloneNode(true) as Element
+      await mounted()
+
+      await afterEarlierObserversRan(container(), () =>
+        nativeSection(index).replaceWith(fresh),
+      )
+
+      expect(
+        $$('[data-ytr-collapsible]')
+          .map((el) => el.dataset.ytrCollapsible)
+          .sort(),
+      ).toEqual(['collections', 'explore', 'subscriptions'])
+      expect(explorePosition()).toEqual(['Home', 'Shorts', 'explore'])
+      expect(collapsible('explore').querySelector('a[title="Music"]')).not.toBeNull()
+      expect(
+        collapsible('subscriptions').querySelector('a[title="Channel G"]'),
+      ).not.toBeNull()
+      expect(section('explore').hasAttribute('data-ytr-hidden')).toBe(true)
+      expect($$('ytd-guide-section-renderer')).toHaveLength(6)
+
+      controller.abort()
+      expect(document.body.innerHTML).toBe(original)
+    },
+  )
+
+  it('puts Explore back when YouTube re-renders the primary entries', async () => {
+    await mounted()
+    const items = section('primary').querySelector('#items')!
+    const entries = Array.from(
+      items.querySelectorAll(':scope > ytd-guide-entry-renderer'),
+    )
+
+    await afterEarlierObserversRan(container(), () => items.replaceChildren(...entries))
+
+    expect(explorePosition()).toEqual(['Home', 'Shorts', 'explore'])
+    expect(collapsible('explore').querySelector('a[title="Music"]')).not.toBeNull()
+  })
+
+  it('finds Shorts by its link without an address, wherever it sits', async () => {
+    const extra = link('/feed/subscriptions').closest(
+      'ytd-guide-entry-renderer',
+    )!
+    const clone = extra.cloneNode(true) as Element
+    clone.querySelector('a')!.title = 'Extra'
+    link('/').closest('ytd-guide-entry-renderer')!.after(clone)
+
+    await mounted()
+
+    expect(explorePosition()).toEqual(['Home', 'Extra', 'Shorts', 'explore'])
+  })
+
+  it('puts Explore after Home when Shorts is absent', async () => {
+    $('a#endpoint[title="Shorts"]').closest('ytd-guide-entry-renderer')!.remove()
+
+    await mounted()
+
+    expect(explorePosition()).toEqual(['Home', 'explore'])
+  })
+
+  it.each([
+    ['the Explore section', () => nativeSection(3).remove()],
+    [
+      'the Explore title',
+      () => $('h3:not([hidden])').setAttribute('hidden', ''),
+    ],
+  ])('still builds Collections and Subscriptions without %s', async (_, breakIt) => {
+    breakIt()
+
+    await mounted()
+
+    expect($$('[data-ytr-collapsible]').map((el) => el.dataset.ytrCollapsible))
+      .toEqual(['collections', 'subscriptions'])
+    $$('ytd-guide-section-renderer').forEach((el) =>
+      expect(el.hasAttribute('data-ytr-hidden')).toBe(false),
+    )
+  })
+
+  it('builds Explore when YouTube renders its section late', async () => {
+    const late = nativeSection(3)
+    const next = late.nextSibling
+    late.remove()
+    await mounted()
+
+    await afterEarlierObserversRan(container(), () =>
+      container().insertBefore(late, next),
+    )
+
+    expect(explorePosition()).toEqual(['Home', 'Shorts', 'explore'])
+    expect(late.hasAttribute('data-ytr-hidden')).toBe(true)
+  })
+
+  it('tears the old session down when YouTube replaces the drawer', async () => {
+    const original = $('tp-yt-app-drawer')
+    const markup = original.outerHTML
+    await mounted()
+    const oldMarkup = () => original.outerHTML
+
+    $('tp-yt-app-drawer').outerHTML = markup
+    await mounted()
+
+    expect(oldMarkup()).toBe(markup)
+    expect($$('[data-ytr-collapsible]')).toHaveLength(3)
   })
 
   it('keeps showing re-rendered channels and keeps the new native header hidden', async () => {
@@ -393,14 +592,15 @@ describe('sidebar, signed in', () => {
   })
 
   it('builds Subscriptions when YouTube renders its section late', async () => {
-    const late = $$('ytd-guide-section-renderer')[1]!
+    const late = nativeSection(1)
     const next = late.nextSibling
     late.remove()
     await mounted()
     expect($$('[data-ytr-collapsible]')).toHaveLength(1)
 
-    container().insertBefore(late, next)
-    mount()
+    await afterEarlierObserversRan(container(), () =>
+      container().insertBefore(late, next),
+    )
 
     expect($$('[data-ytr-collapsible]')).toHaveLength(3)
   })
@@ -421,7 +621,6 @@ describe('sidebar, signed in', () => {
     const markup = $('ytd-guide-renderer').outerHTML
     const subscriptionsItems = () =>
       collapsible('subscriptions').querySelector('#items')!
-    /** What a YouTube re-render does: a new header, not hidden yet. */
     const restamp = (items: Element) => {
       const header = items
         .querySelector('ytd-guide-collapsible-section-entry-renderer')!
@@ -440,7 +639,6 @@ describe('sidebar, signed in', () => {
       await mounted()
     }
 
-    // The replaced sessions are torn down: nothing of ours left, no observer.
     const stale = detached.map(({ items }) => restamp(items))
     const live = restamp(subscriptionsItems())
     await vi.waitFor(() =>
@@ -459,8 +657,10 @@ describe('sidebar, signed in', () => {
     controller.abort()
 
     expect(document.body.innerHTML).toBe(original)
-    const afterAbort = restamp(liveItems)
-    await settle()
+    let afterAbort!: Element
+    await afterEarlierObserversRan(liveItems, () => {
+      afterAbort = restamp(liveItems)
+    })
     expect(afterAbort.hasAttribute('data-ytr-hidden')).toBe(false)
   })
 
@@ -470,7 +670,7 @@ describe('sidebar, signed in', () => {
     sections.innerHTML = ''
     const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect')
     mount()
-    await settle()
+    await untilEarlierStorageReadsResolve()
     expect(disconnect).not.toHaveBeenCalled()
 
     sections.innerHTML = markup
@@ -483,11 +683,12 @@ describe('sidebar, signed in', () => {
     const markup = sections.innerHTML
     sections.innerHTML = ''
     mount()
-    await settle()
+    await untilEarlierStorageReadsResolve()
 
     controller.abort()
-    sections.innerHTML = markup
-    await settle()
+    await afterEarlierObserversRan(sections, () => {
+      sections.innerHTML = markup
+    })
 
     expect($$('[data-ytr-collapsible]')).toHaveLength(0)
     expect(container().hasAttribute('data-ytr-sidebar')).toBe(false)
@@ -506,11 +707,8 @@ describe('sidebar, stored state', () => {
   })
 
   it('renders each collapsible in its stored state', async () => {
-    await writeSidebarCollapsibles({
-      explore: true,
-      collections: false,
-      subscriptions: true,
-    })
+    await writeSidebarCollapsible('explore', true)
+    await writeSidebarCollapsible('subscriptions', true)
     await mounted()
 
     expect(['explore', 'collections', 'subscriptions'].filter(isOpen)).toEqual([
@@ -538,6 +736,38 @@ describe('sidebar, stored state', () => {
       ),
     )
     expect(localStorage.length).toBe(0)
+  })
+
+  it('does not overwrite what another tab saved after this one mounted', async () => {
+    await mounted()
+    await fakeBrowser.storage.local.set({
+      sidebarCollapsibles: {
+        explore: false,
+        collections: true,
+        subscriptions: false,
+      },
+    })
+
+    headerOf('explore').click()
+
+    await vi.waitFor(async () =>
+      expect(await readSidebarCollapsibles()).toEqual({
+        explore: true,
+        collections: true,
+        subscriptions: false,
+      }),
+    )
+  })
+
+  it('keeps a toggled state when a replaced section is rebuilt', async () => {
+    await mounted()
+    chevron('explore').click()
+
+    await afterEarlierObserversRan(container(), () =>
+      nativeSection(0).replaceWith(nativeSection(0).cloneNode(true)),
+    )
+
+    expect(isOpen('explore')).toBe(true)
   })
 
   it('mounts closed when the stored state cannot be read', async () => {
@@ -581,20 +811,12 @@ describe('sidebar, degraded', () => {
   it.each([
     ['#sections', () => container().removeAttribute('id')],
     ['the primary section', () => link('/').removeAttribute('href')],
-    [
-      'the Explore section',
-      () => $$('ytd-guide-section-renderer')[3]!.remove(),
-    ],
-    [
-      'the Explore title',
-      () => $('h3:not([hidden])').setAttribute('hidden', ''),
-    ],
   ])('changes nothing and does not throw without %s', async (_, breakIt) => {
     breakIt()
     const html = document.body.innerHTML
 
     expect(mount()).toBe(false)
-    await settle()
+    await untilEarlierStorageReadsResolve()
 
     expect(mount()).toBe(false)
     expect(document.body.innerHTML).toBe(html)

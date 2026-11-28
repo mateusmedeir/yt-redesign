@@ -2,7 +2,6 @@
   display: none !important;
 }
 
-/* Same specificity as the rules below: must stay first. */
 [data-ytr-sidebar] {
   display: flex;
   flex-direction: column;

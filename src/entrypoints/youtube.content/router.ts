@@ -31,9 +31,7 @@ export const PAGE_ROUTES: readonly {
 
 function onPageHandled(): void {
   updateEndpointsState()
-  localStorage.removeItem('yt-collection-selected')
-  localStorage.removeItem('ytr-selected-collections-tab')
-  localStorage.removeItem('ytr-collection-to-edit')
+  pageState.selectedCollection = null
 }
 
 export function startRouter(

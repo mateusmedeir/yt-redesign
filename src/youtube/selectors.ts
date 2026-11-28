@@ -20,6 +20,11 @@ export const SELECTORS = {
     'ytd-guide-entry-renderer a#endpoint',
     'ytd-guide-entry-renderer a.yt-simple-endpoint',
   ],
+  // Shorts is the only guide entry whose link has no address.
+  'aside.shortsLink': [
+    'ytd-guide-entry-renderer a#endpoint:not([href])',
+    'ytd-guide-entry-renderer a.yt-simple-endpoint:not([href])',
+  ],
   'aside.entryTitle': [
     'ytd-guide-entry-renderer yt-formatted-string.title',
     'ytd-guide-entry-renderer #endpoint',

@@ -1,13 +1,11 @@
-import { logger } from '../../utils/logger'
+import { writeCollectionsPageHandoff } from '../../storage/handoff'
+import { pageState, triggerObserver } from '../../utils/page-state'
+import { findNativeLink } from './endpoint'
 
-// TODO(phase-3): move off YouTube's localStorage with the collections and subscriptions features.
-export function writeHandoff(
-  key: 'ytr-selected-collections-tab' | 'yt-collection-selected',
-  value: string,
-): void {
-  try {
-    localStorage.setItem(key, value)
-  } catch (error) {
-    logger.warn('sidebar: handoff not saved', error)
-  }
+export async function openCollectionsTab(): Promise<void> {
+  await writeCollectionsPageHandoff()
+  // Before a full page load, re-running the router would let this page take the handoff.
+  if (!findNativeLink('/feed/channels')) return
+  pageState.url = null
+  triggerObserver()
 }

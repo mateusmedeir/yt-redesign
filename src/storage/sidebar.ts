@@ -43,12 +43,24 @@ export async function readSidebarCollapsibles(): Promise<SidebarCollapsibles> {
   }
 }
 
-export async function writeSidebarCollapsibles(
-  value: SidebarCollapsibles,
+async function mergeIntoStoredState(
+  name: SidebarCollapsibleName,
+  open: boolean,
 ): Promise<void> {
   try {
-    await (await sidebarItem()).setValue(value)
+    const stored = await sidebarItem()
+    await stored.setValue({ ...(await stored.getValue()), [name]: open })
   } catch (error) {
     logger.warn('sidebar: state not saved', error)
   }
+}
+
+let lastWrite = Promise.resolve()
+
+export function writeSidebarCollapsible(
+  name: SidebarCollapsibleName,
+  open: boolean,
+): Promise<void> {
+  lastWrite = lastWrite.then(() => mergeIntoStoredState(name, open))
+  return lastWrite
 }

@@ -1,12 +1,9 @@
 :root {
-  --ytr-accent: #ff0033;
   --ytr-active-bg: rgba(255, 170, 187, 0.14);
   --ytr-divider: var(--yt-spec-10-percent-layer, rgba(0, 0, 0, 0.1));
 }
 
 html[dark] {
-  --ytr-accent: #ff0033;
-  --ytr-active-bg: rgba(255, 170, 187, 0.14);
   --ytr-divider: var(--yt-spec-10-percent-layer, rgba(255, 255, 255, 0.1));
 }
 

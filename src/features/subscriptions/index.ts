@@ -9,7 +9,7 @@ function mountSubscriptionsPage({ signal }: FeatureContext): boolean {
     collectionsState.collections = readStoredCollections()
   }
 
-  const selectedCollection = localStorage.getItem('yt-collection-selected')
+  const { selectedCollection } = pageState
   pageState.lastSelectedCollection = selectedCollection
 
   return subscriptionsPageHeader() && subscriptionsVideos(selectedCollection, signal)

@@ -5,8 +5,7 @@ import { fakeBrowser } from 'wxt/testing/fake-browser'
 const CLOSED = { explore: false, collections: false, subscriptions: false }
 const OPEN_EXPLORE = { ...CLOSED, explore: true }
 
-/** A fresh module: what it does with storage on first use is under test. */
-async function load() {
+async function loadFreshModule() {
   vi.resetModules()
   return import('../../src/storage/sidebar')
 }
@@ -15,21 +14,20 @@ describe('sidebar storage', () => {
   let warn: ReturnType<typeof vi.spyOn>
 
   beforeEach(() => {
-    fakeBrowser.reset()
-    vi.restoreAllMocks()
     warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
 
   it('defaults to everything closed', async () => {
-    const { readSidebarCollapsibles } = await load()
+    const { readSidebarCollapsibles } = await loadFreshModule()
 
     expect(await readSidebarCollapsibles()).toEqual(CLOSED)
   })
 
   it('round-trips through storage.local only', async () => {
-    const { readSidebarCollapsibles, writeSidebarCollapsibles } = await load()
+    const { readSidebarCollapsibles, writeSidebarCollapsible } =
+      await loadFreshModule()
 
-    await writeSidebarCollapsibles(OPEN_EXPLORE)
+    await writeSidebarCollapsible('explore', true)
 
     expect(await readSidebarCollapsibles()).toEqual(OPEN_EXPLORE)
     expect(await fakeBrowser.storage.local.get('sidebarCollapsibles')).toEqual({
@@ -38,12 +36,43 @@ describe('sidebar storage', () => {
     expect(await fakeBrowser.storage.sync.get(null)).toEqual({})
   })
 
+  it('keeps what another tab stored when saving one collapsible', async () => {
+    const { readSidebarCollapsibles, writeSidebarCollapsible } =
+      await loadFreshModule()
+    await readSidebarCollapsibles()
+    await fakeBrowser.storage.local.set({
+      sidebarCollapsibles: { ...CLOSED, collections: true },
+    })
+
+    await writeSidebarCollapsible('explore', true)
+
+    expect(await readSidebarCollapsibles()).toEqual({
+      ...OPEN_EXPLORE,
+      collections: true,
+    })
+  })
+
+  it('loses no write when two collapsibles are saved back to back', async () => {
+    const { readSidebarCollapsibles, writeSidebarCollapsible } =
+      await loadFreshModule()
+
+    await Promise.all([
+      writeSidebarCollapsible('explore', true),
+      writeSidebarCollapsible('subscriptions', true),
+    ])
+
+    expect(await readSidebarCollapsibles()).toEqual({
+      ...OPEN_EXPLORE,
+      subscriptions: true,
+    })
+  })
+
   // Vitest also fails the run on any unhandled rejection raised here.
   it('catches and logs a failing read, from the first use on', async () => {
     vi.spyOn(fakeBrowser.storage.local, 'get').mockRejectedValue(
       new Error('no storage'),
     )
-    const { readSidebarCollapsibles } = await load()
+    const { readSidebarCollapsibles } = await loadFreshModule()
 
     expect(await readSidebarCollapsibles()).toEqual(CLOSED)
     expect(warn).toHaveBeenCalledWith(
@@ -57,9 +86,11 @@ describe('sidebar storage', () => {
     vi.spyOn(fakeBrowser.storage.local, 'set').mockRejectedValue(
       new Error('quota'),
     )
-    const { writeSidebarCollapsibles } = await load()
+    const { writeSidebarCollapsible } = await loadFreshModule()
 
-    await expect(writeSidebarCollapsibles(OPEN_EXPLORE)).resolves.toBeUndefined()
+    await expect(
+      writeSidebarCollapsible('explore', true),
+    ).resolves.toBeUndefined()
     expect(warn).toHaveBeenCalledWith(
       '[YTR]',
       'sidebar: state not saved',
