@@ -78,7 +78,8 @@ describe('background', () => {
     await vi.waitFor(
       () =>
         expect(warn).toHaveBeenCalledWith(
-          '[YTR] background: could not open the changelog',
+          '[YTR]',
+          'background: could not open the changelog',
           error,
         ),
       { interval: 5 },

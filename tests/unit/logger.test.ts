@@ -29,10 +29,11 @@ describe('logger', () => {
       expect(console[method]).toHaveBeenCalledWith('[YTR]', 'message', 1)
     })
 
+  // `warn` is written in every build.
   const expectSilent = (
     logger: Awaited<ReturnType<typeof loadLogger>>['logger'],
   ) =>
-    methods.forEach((method) => {
+    (['debug', 'info', 'error'] as const).forEach((method) => {
       logger[method]('message')
       expect(console[method]).not.toHaveBeenCalled()
     })
@@ -43,10 +44,22 @@ describe('logger', () => {
     expectPrefixed(logger)
   })
 
-  it('is silent by default in production', async () => {
+  it('is silent by default in production, warnings aside', async () => {
     const { logger } = await loadLogger(false)
 
     expectSilent(logger)
+  })
+
+  it.each([
+    ['in production', false],
+    ['with debug switched off', true],
+  ])('still writes warnings with the [YTR] prefix %s', async (_title, dev) => {
+    const { logger, setDebug } = await loadLogger(dev)
+    if (dev) setDebug(false)
+
+    logger.warn('message', 1)
+
+    expect(console.warn).toHaveBeenCalledWith('[YTR]', 'message', 1)
   })
 
   it('writes with the [YTR] prefix once debug is on', async () => {
@@ -56,7 +69,7 @@ describe('logger', () => {
     expectPrefixed(logger)
   })
 
-  it('goes silent when debug is switched off', async () => {
+  it('goes silent, warnings aside, when debug is switched off', async () => {
     const { logger, setDebug } = await loadLogger(true)
     setDebug(false)
 

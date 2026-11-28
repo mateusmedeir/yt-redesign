@@ -1,5 +1,7 @@
 import { browser, defineBackground } from '#imports'
 
+import { logger } from '../utils/logger'
+
 const CHANGELOG_URL = 'https://youtuberedesign.com/changelogs'
 
 export default defineBackground(() => {
@@ -9,8 +11,7 @@ export default defineBackground(() => {
     if (details.previousVersion === browser.runtime.getManifest().version) return
 
     browser.tabs.create({ url: CHANGELOG_URL }).catch((error: unknown) => {
-      // Not through the logger, which is silent in production.
-      console.warn('[YTR] background: could not open the changelog', error)
+      logger.warn('background: could not open the changelog', error)
     })
   })
 })
