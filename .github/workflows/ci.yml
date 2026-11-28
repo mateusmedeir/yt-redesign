@@ -2,8 +2,6 @@ name: CI
 
 on:
   pull_request:
-    # `edited` runs the title check again after a title change.
-    types: [opened, edited, reopened, synchronize]
   push:
     branches: [main]
 
@@ -15,23 +13,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  pr-title:
-    name: PR title
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      # The title becomes the squash commit release-please reads. It is passed
-      # through the environment so that it is never interpreted by the shell.
-      - name: Check the format
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          pattern='^(feat|fix|chore|docs|refactor|test|ci|build|perf|style|revert): :[a-z0-9_+-]+: .+$'
-          if [[ ! "$PR_TITLE" =~ $pattern ]]; then
-            echo "::error::The PR title must be '<type>: :<gitmoji>: <summary>', e.g. 'fix: :bug: fix replies count in comments'."
-            exit 1
-          fi
-
   public-repo:
     name: Public repo gate
     runs-on: ubuntu-latest
@@ -42,7 +23,7 @@ jobs:
 
       - name: No agent files in the public repository
         run: |
-          found=$(git ls-files | grep -E '(^|/)(\.agents|\.claude)(/|$)|(^|/)(CLAUDE|AGENTS|GEMINI)\.md$' || true)
+          found=$(git ls-files | grep -E '(^|/)(\.agents|\.claude|\.gemini|\.cursor)(/|$)|(^|/)(CLAUDE|AGENTS|GEMINI)(\.local)?\.md$' || true)
           if [[ -n "$found" ]]; then
             echo "::error::Agent files must not be committed:"
             echo "$found"

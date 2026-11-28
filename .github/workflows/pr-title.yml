@@ -1,0 +1,30 @@
+name: PR title
+
+# Kept apart from ci.yml: `edited` also fires on body edits, which must not
+# re-run (or cancel) the build checks.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: pr-title-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pr-title:
+    name: PR title
+    runs-on: ubuntu-latest
+    steps:
+      # The title becomes the squash commit release-please reads. It is passed
+      # through the environment so that it is never interpreted by the shell.
+      - name: Check the format
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|chore|docs|refactor|test|ci|build|perf|style|revert): :[a-z0-9_+-]+: .+$'
+          if [[ ! "$PR_TITLE" =~ $pattern ]]; then
+            echo "::error::The PR title must be '<type>: :<gitmoji>: <summary>', e.g. 'fix: :bug: fix replies count in comments'."
+            exit 1
+          fi
