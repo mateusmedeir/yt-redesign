@@ -1,6 +1,6 @@
 // Checks the built manifests: run `pnpm build && pnpm build:firefox` first.
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const MATCHES = ['https://www.youtube.com/*']
@@ -18,10 +18,23 @@ function readManifest(target: string) {
   return readJson(path)
 }
 
-// A `*` in a file name matches any run of characters.
-const fileNamePattern = (glob: string) => {
-  const escaped = glob.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`^${escaped.replace(/\*/g, '.*')}$`)
+// False for a directory, which an empty or `.` path would resolve to.
+const isFile = (path: string) =>
+  statSync(path, { throwIfNoEntry: false })?.isFile() ?? false
+
+/** Every file under `dir`, as `/`-separated paths relative to it. */
+const filesIn = (dir: string) =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      relative(dir, join(entry.parentPath, entry.name)).split(sep).join('/'),
+    )
+
+// In `web_accessible_resources`, `*` matches any run of characters, `/`
+// included.
+const resourcePattern = (glob: string) => {
+  const escaped = glob.replace(/^\//, '').replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`^${escaped.replace(/\*+/g, '.*')}$`)
 }
 
 describe.each(['chrome-mv3', 'firefox-mv3'])('%s manifest', (target) => {
@@ -57,7 +70,7 @@ describe.each(['chrome-mv3', 'firefox-mv3'])('%s manifest', (target) => {
     ]
 
     declared.forEach((file) =>
-      expect(existsSync(join(dir, file)), file).toBe(true),
+      expect(isFile(join(dir, file)), file).toBe(true),
     )
     expect(Object.keys(manifest.icons)).toEqual(['16', '32', '48', '128'])
   })
@@ -71,29 +84,31 @@ describe.each(['chrome-mv3', 'firefox-mv3'])('%s manifest', (target) => {
     expect(scripts.length).toBeGreaterThan(0)
     scripts.forEach((file) => {
       expect(file).toEqual(expect.any(String))
-      expect(existsSync(join(dir, file)), file).toBe(true)
+      expect(isFile(join(dir, file)), file).toBe(true)
     })
   })
 
-  it('ships every web accessible resource', () => {
+  it('ships a file for every web accessible resource', () => {
     const resources: string[] = (
       manifest.web_accessible_resources ?? []
     ).flatMap((entry: { resources: string[] }) => entry.resources)
+    const built = filesIn(dir)
 
     expect(resources.length).toBeGreaterThan(0)
-    resources.forEach((resource) => {
-      const folder = dirname(resource)
-      const pattern = fileNamePattern(basename(resource))
-      // Listed from public/, so that a partial copy fails too.
-      const files = readdirSync(join('public', folder)).filter((file) =>
-        pattern.test(file),
-      )
+    expect(
+      resources.filter((resource) => {
+        const pattern = resourcePattern(resource)
+        return !built.some((file) => pattern.test(file))
+      }),
+    ).toEqual([])
+  })
 
-      expect(files.length, resource).toBeGreaterThan(0)
-      files.forEach((file) =>
-        expect(existsSync(join(dir, folder, file)), file).toBe(true),
-      )
-    })
+  // A glob above is satisfied by a single file: this catches a partial copy.
+  it('copies every file of public/', () => {
+    const sources = filesIn('public')
+
+    expect(sources.length).toBeGreaterThan(0)
+    expect(sources.filter((file) => !isFile(join(dir, file)))).toEqual([])
   })
 })
 
