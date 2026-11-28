@@ -15,6 +15,9 @@ const HANDLED_KEYS = [
   'ytr-collection-to-edit',
 ]
 
+// The observer answers within a tick; the default 50 ms would be idle polling.
+const WAIT = { interval: 5 }
+
 describe('parity router', () => {
   let controller: AbortController
   let stop: () => void
@@ -41,9 +44,6 @@ describe('parity router', () => {
     mounts = []
     runs = []
     ready = { first: true }
-    pageState.url = null
-    pageState.lastSelectedCollection = null
-    history.pushState({}, '', '/')
     document.body.innerHTML = '<div id="page-manager"></div>'
 
     controller = new AbortController()
@@ -79,7 +79,7 @@ describe('parity router', () => {
   async function routerRunsAfter(change: () => void) {
     const before = runs.length
     change()
-    await vi.waitFor(() => expect(runs.length).toBeGreaterThan(before))
+    await vi.waitFor(() => expect(runs.length).toBeGreaterThan(before), WAIT)
   }
 
   const mutate = () => routerRunsAfter(triggerObserver)
@@ -220,7 +220,7 @@ describe('parity router', () => {
     })
     sentinel.observe(document.body, { childList: true })
     triggerObserver()
-    await vi.waitFor(() => expect(delivered).toBe(true))
+    await vi.waitFor(() => expect(delivered).toBe(true), WAIT)
     sentinel.disconnect()
 
     expect(runs).toEqual([])
