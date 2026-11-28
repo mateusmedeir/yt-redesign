@@ -40,7 +40,7 @@ function createSelectedOption(
 
   const selectedOptionLabel = document.createElement('span')
   selectedOptionLabel.classList.add('ytr-mult-select__selected-option-label')
-  selectedOptionLabel.innerHTML = label
+  selectedOptionLabel.textContent = label
   selectedOption.appendChild(selectedOptionLabel)
 
   const selectedOptionRemoveButton = document.createElement('button')
@@ -85,7 +85,7 @@ export function createMultSelect(
   multSelectLabel.classList.add('ytr-input__label')
   multSelectLabel.classList.add('ytr-mult-select__label')
   multSelectLabel.setAttribute('for', name)
-  multSelectLabel.innerHTML = label
+  multSelectLabel.textContent = label
   multSelectWrapper.appendChild(multSelectLabel)
 
   const multSelect = document.createElement('div')
@@ -141,15 +141,14 @@ export function createMultSelect(
 
     const multSelectOptionSpan = document.createElement('span')
     multSelectOptionSpan.classList.add('ytr-mult-select__option-label')
-    multSelectOptionSpan.innerHTML = option.label
+    multSelectOptionSpan.textContent = option.label
     multSelectOption.appendChild(multSelectOptionSpan)
     multSelectOption.onclick = () => {
       const isChecked = !multSelectOptionInput.checked
 
       if (isChecked) {
-        // TODO(phase-2): the value is interpolated without CSS.escape.
         multSelectSelectedOptions
-          .querySelectorAll(`div[value="${option.value}"]`)
+          .querySelectorAll(`div[value="${CSS.escape(option.value)}"]`)
           .forEach((input) => {
             multSelectSelectedOptions.removeChild(input)
           })
@@ -168,7 +167,7 @@ export function createMultSelect(
 
   const multSelectOptionsEmpty = document.createElement('li')
   multSelectOptionsEmpty.classList.add('ytr-mult-select__empty')
-  multSelectOptionsEmpty.innerHTML = 'No results found.'
+  multSelectOptionsEmpty.textContent = 'No results found.'
   multSelectOptions.appendChild(multSelectOptionsEmpty)
 
   multSelectWrapper.addEventListener('reset', () => {
@@ -176,17 +175,16 @@ export function createMultSelect(
       option.hidden = false
     })
 
-    multSelectSelectedOptions.innerHTML = ''
+    multSelectSelectedOptions.replaceChildren()
 
     options
       .filter((option) => {
         return option.checked
       })
       .forEach((option) => {
-        // TODO(phase-2): the value is interpolated without CSS.escape.
         const multSelectOptionInput =
           multSelectOptions.querySelector<HTMLInputElement>(
-            `input[value="${option.value}"]`,
+            `input[value="${CSS.escape(option.value)}"]`,
           )
         if (!multSelectOptionInput) return
 
@@ -232,7 +230,7 @@ export function createMultSelect(
 
     items.forEach((item) => {
       // TODO(phase-2): throws on the empty-state item, which has no span.
-      const label = item.querySelector('span')!.innerHTML.toLowerCase()
+      const label = item.querySelector('span')!.textContent.toLowerCase()
 
       item.hidden = !label.includes(value)
     })

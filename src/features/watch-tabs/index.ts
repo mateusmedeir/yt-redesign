@@ -38,7 +38,7 @@ function createTabOptions(): HTMLUListElement {
     tabOption.appendChild(tabOptionInput)
 
     const tabOptionSpan = document.createElement('span')
-    tabOptionSpan.innerHTML = option.label
+    tabOptionSpan.textContent = option.label
     tabOption.appendChild(tabOptionSpan)
 
     tabOptions.appendChild(tabOption)

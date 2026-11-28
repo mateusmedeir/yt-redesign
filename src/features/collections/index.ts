@@ -22,12 +22,12 @@ function updateSubscribedChannels(): boolean {
   try {
     collectionsState.subscribedChannelsElements.forEach((element) => {
       // TODO(phase-2): a missing element throws, and the page is retried.
-      const name = element.querySelector(
-        '#info #text-container #text',
-      )!.innerHTML
-      const subscribers = element.querySelector(
-        '#metadata #video-count',
-      )!.innerHTML
+      const name = element
+        .querySelector('#info #text-container #text')!
+        .textContent.trim()
+      const subscribers = element
+        .querySelector('#metadata #video-count')!
+        .textContent.trim()
       const img =
         element.querySelector<HTMLImageElement>('#avatar img')!.src
       if (img) hasImg = true

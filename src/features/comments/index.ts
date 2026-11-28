@@ -53,9 +53,9 @@ function createReplyButtons(
   const expanderButtonText = document.createElement('p')
   // TODO(phase-2): locale-dependent (first word), throws without the span, and
   // writes "undefined" into the hidden expander when there are no replies.
-  expanderButtonText.innerHTML = moreRepliesButton
+  expanderButtonText.textContent = moreRepliesButton
     ?.querySelector('.yt-spec-button-shape-next__button-text-content span')!
-    .innerHTML.split(' ')[0] as string
+    .textContent.split(' ')[0] as string
   expanderButton.appendChild(expanderButtonText)
 
   replyAndMoreRepliesWrapper.appendChild(expanderButton)

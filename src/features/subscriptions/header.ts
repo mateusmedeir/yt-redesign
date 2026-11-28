@@ -89,11 +89,11 @@ export function subscriptionsPageHeader(): boolean {
   )
 
   if (selectedCollection) {
-    headerTitleSpan.innerHTML = 'Collection: '
-    headerTitleText.innerHTML = selectedCollection
+    headerTitleSpan.textContent = 'Collection: '
+    headerTitleText.textContent = selectedCollection
   } else {
-    headerTitleSpan.innerHTML = ''
-    headerTitleText.innerHTML = 'Subscriptions'
+    headerTitleSpan.textContent = ''
+    headerTitleText.textContent = 'Subscriptions'
   }
 
   return true

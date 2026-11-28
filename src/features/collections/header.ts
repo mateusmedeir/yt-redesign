@@ -120,7 +120,7 @@ export function collectionsPageHeader(wrapper: Element): boolean {
   )
   if (existingHeader) {
     const existingTab = existingHeader.querySelector<HTMLInputElement>(
-      `.ytr-channel-collections__header .ytr-tabs input[value="${selectedTab}"]`,
+      `.ytr-channel-collections__header .ytr-tabs input[value="${CSS.escape(selectedTab)}"]`,
     )
     if (existingTab) existingTab.checked = true
 
