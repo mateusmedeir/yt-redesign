@@ -54,8 +54,8 @@ describe.each(['chrome-mv3', 'firefox-mv3'])('%s manifest', (target) => {
     )
   })
 
-  it('asks for no permission', () => {
-    expect(manifest.permissions ?? []).toEqual([])
+  it('asks for the storage permission only', () => {
+    expect(manifest.permissions).toEqual(['storage'])
     expect(manifest).not.toHaveProperty('host_permissions')
     expect(manifest).not.toHaveProperty('optional_permissions')
     expect(manifest).not.toHaveProperty('optional_host_permissions')

@@ -19,7 +19,8 @@ export default defineConfig({
   manifest: ({ browser }) => ({
     name: 'Youtube Redesign',
     description: 'Extension based on the Juxtopposed Youtube UI redesign',
-    permissions: [],
+    // `storage`: local UI preferences. No install warning, nothing leaves the device.
+    permissions: ['storage'],
     web_accessible_resources: [
       {
         resources: ['assets/*.svg'],

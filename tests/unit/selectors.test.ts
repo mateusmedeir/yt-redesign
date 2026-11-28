@@ -1,0 +1,101 @@
+import { readFileSync } from 'node:fs'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { setDebug } from '../../src/utils/logger'
+import { q, qAll, SELECTORS, type SelectorKey } from '../../src/youtube/selectors'
+
+const load = (name: string) => {
+  document.body.innerHTML = readFileSync(
+    `tests/fixtures/home/2026-11-28-${name}.html`,
+    'utf8',
+  )
+}
+
+describe('selector map', () => {
+  let warn: ReturnType<typeof vi.spyOn>
+  let debug: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    debug = vi.spyOn(console, 'debug').mockImplementation(() => {})
+    setDebug(true)
+    document.body.innerHTML = ''
+  })
+
+  const bothDrawers = `
+    <div id="content" class="ytd-app"><tp-yt-app-drawer data-n="old"></tp-yt-app-drawer></div>
+    <tp-yt-app-drawer id="guide" data-n="new"></tp-yt-app-drawer>`
+
+  it('q() returns the match of the first entry, not the first in the document', () => {
+    document.body.innerHTML = bothDrawers
+    expect(q('aside.drawer')!.getAttribute('data-n')).toBe('new')
+  })
+
+  it('q() and qAll() fall back to a later entry without logging', () => {
+    document.body.innerHTML =
+      '<div id="content" class="ytd-app"><tp-yt-app-drawer></tp-yt-app-drawer></div>'
+
+    expect(q('aside.drawer')).not.toBeNull()
+    expect(qAll('aside.drawer')).toHaveLength(1)
+    expect(debug).not.toHaveBeenCalled()
+  })
+
+  it('qAll() returns only the matches of the first entry that has any', () => {
+    document.body.innerHTML = bothDrawers
+    expect(qAll('aside.drawer').map((el) => el.getAttribute('data-n'))).toEqual([
+      'new',
+    ])
+  })
+
+  it('logs "[YTR] selector-miss <key>" at debug level on a miss', () => {
+    expect(q('aside.drawer')).toBeNull()
+    expect(qAll('aside.section')).toEqual([])
+
+    expect(warn).not.toHaveBeenCalled()
+    expect(debug.mock.calls).toEqual([
+      ['[YTR]', 'selector-miss', 'aside.drawer'],
+      ['[YTR]', 'selector-miss', 'aside.section'],
+    ])
+  })
+
+  it('logs nothing on a silent miss', () => {
+    expect(q('aside.drawer', document, { silent: true })).toBeNull()
+    expect(qAll('aside.section', document, { silent: true })).toEqual([])
+    expect(debug).not.toHaveBeenCalled()
+  })
+
+  it('writes nothing on a miss when debug is off (production)', () => {
+    setDebug(false)
+    expect(q('aside.drawer')).toBeNull()
+    expect(debug).not.toHaveBeenCalled()
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('does not match guide links outside a guide entry', () => {
+    document.body.innerHTML =
+      '<a id="endpoint" class="yt-simple-endpoint" href="/">logo</a><div id="items"></div>'
+    const keys: SelectorKey[] = [
+      'aside.homeLink',
+      'aside.entryLink',
+      'aside.entryTitle',
+      'aside.sectionItems',
+    ]
+
+    expect(keys.filter((key) => q(key, document, { silent: true }))).toEqual([])
+  })
+
+  const signedInOnly: SelectorKey[] = ['aside.collapsibleSection']
+
+  it.each([
+    ['logged-in', [] as SelectorKey[]],
+    ['logged-out', signedInOnly],
+  ])('every aside.* key resolves on the %s fixture, except the expected', (name, absent) => {
+    load(name)
+    const missing = (Object.keys(SELECTORS) as SelectorKey[]).filter(
+      (key) => !q(key, document, { silent: true }),
+    )
+
+    expect(missing).toEqual(absent)
+  })
+})

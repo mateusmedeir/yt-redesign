@@ -1,14 +1,42 @@
-#ytr-old-subscriptions-button {
+[data-ytr-hidden] {
   display: none !important;
 }
 
-.ytr-subscriptions-collapsible #items #expanded #collapser-item,
-.ytr-subscriptions-collapsible #items #header,
-.ytr-subscriptions-collapsible #items #expanded #expandable-items ytd-guide-entry-renderer:nth-last-child(-n+1),
-.ytr-subscriptions-collapsible #items:not(:has(#expanded)) ytd-guide-entry-renderer:nth-last-child(-n+1) {
-  display: none !important;
+/*
+ * Visual order only: YouTube's sections keep their place in the DOM.
+ * The equal-specificity default must stay first.
+ */
+[data-ytr-sidebar] {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-ytr-sidebar] > * {
+  order: 6;
+}
+
+[data-ytr-sidebar] > [data-ytr-section="primary"] {
+  order: 1;
+}
+
+/* The sign-in promo takes the subscriptions place when signed out. */
+[data-ytr-sidebar] > [data-ytr-section="subscriptions"],
+[data-ytr-sidebar] > ytd-guide-signin-promo-renderer {
+  order: 2;
+}
+
+[data-ytr-sidebar] > [data-ytr-section="you"] {
+  order: 3;
+}
+
+[data-ytr-sidebar] > [data-ytr-section="more"] {
+  order: 4;
+}
+
+[data-ytr-sidebar] > [data-ytr-section="report"] {
+  order: 5;
 }
 
 ytd-guide-renderer.ytd-app #footer {
-    display: none !important;
+  display: none !important;
 }

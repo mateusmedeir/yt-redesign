@@ -1,42 +1,77 @@
 import { pageState } from '../../utils/page-state'
+import { q, qAll } from '../../youtube/selectors'
+
+/** Pathname without trailing slash, plus the parameters that name the page. */
+function pageKey(url: string): string {
+  const { pathname, searchParams } = new URL(url, location.origin)
+  const path = pathname.replace(/\/+$/, '') || '/'
+  // Every playlist shares one path: Watch later and Liked videos differ here.
+  return path === '/playlist' ? `${path}?list=${searchParams.get('list')}` : path
+}
+
+function isCurrentPage(endpoint: HTMLAnchorElement): boolean {
+  if (!pageState.url) return false
+  if (pageKey(endpoint.href) !== pageKey(pageState.url)) return false
+  if (pageKey(endpoint.href) !== '/feed/subscriptions') return true
+
+  // Subscriptions and each collection share the subscriptions page.
+  const collection = endpoint.getAttribute('collection')
+  return collection
+    ? collection === pageState.lastSelectedCollection
+    : !pageState.lastSelectedCollection
+}
 
 export function updateEndpointsState(): void {
   const endpoints =
     document.querySelectorAll<HTMLAnchorElement>('a.ytr-endpoint')
 
   endpoints.forEach((endpoint) => {
-    // `String(null)` is what `endsWith(null)` compares against.
-    if (endpoint.href.endsWith(String(pageState.url))) {
-      if (endpoint.href.includes('/feed/subscriptions')) {
-        const endpointCollection = endpoint.getAttribute('collection')
-        if (endpointCollection) {
-          if (endpointCollection == pageState.lastSelectedCollection)
-            endpoint.classList.add('ytr-endpoint--active')
-          else endpoint.classList.remove('ytr-endpoint--active')
-        } else {
-          if (!pageState.lastSelectedCollection)
-            endpoint.classList.add('ytr-endpoint--active')
-          else endpoint.classList.remove('ytr-endpoint--active')
-        }
-      } else endpoint.classList.add('ytr-endpoint--active')
-    } else {
-      endpoint.classList.remove('ytr-endpoint--active')
-    }
+    endpoint.classList.toggle('ytr-endpoint--active', isCurrentPage(endpoint))
   })
 }
 
 export function redirectToEndpoint(href: string): void {
-  const target = document.querySelector<HTMLElement>(
-    `#content.ytd-app tp-yt-app-drawer .yt-simple-endpoint.ytd-guide-entry-renderer[href="${CSS.escape(
-      href,
-    )}"]`,
-  )
+  const drawer = q('aside.drawer', document, { silent: true })
+  const target = drawer
+    ? qAll<HTMLElement>('aside.entryLink', drawer, { silent: true }).find(
+        (link) => link.getAttribute('href') === href,
+      )
+    : undefined
+  // Clicking YouTube's own link keeps the navigation inside the SPA.
   if (target) {
     target.click()
   } else {
     window.location.href = href
   }
   updateEndpointsState()
+}
+
+/** Fills a sidebar row (link or button) with its icons and label. */
+export function fillEndpoint(
+  endpoint: HTMLElement,
+  title: string,
+  icon: string | null,
+  iconActive: string | null,
+): void {
+  endpoint.classList.add('ytr-endpoint')
+
+  const appendIcon = (src: string, className: string) => {
+    const image = document.createElement('img')
+    image.src = src
+    image.alt = ''
+    image.classList.add(className)
+    endpoint.appendChild(image)
+  }
+
+  if (icon) {
+    if (iconActive) appendIcon(iconActive, 'ytr-endpoint__a-icon')
+    appendIcon(icon, 'ytr-endpoint__icon')
+  }
+
+  const endpointText = document.createElement('p')
+  endpointText.classList.add('ytr-endpoint__text')
+  endpointText.textContent = title
+  endpoint.appendChild(endpointText)
 }
 
 export function createEndpoint(
@@ -46,41 +81,27 @@ export function createEndpoint(
   iconActive: string | null,
   onClick: (() => void) | null,
   isCollection = false,
+  signal?: AbortSignal,
 ): HTMLAnchorElement {
   const endpoint = document.createElement('a')
-  endpoint.classList.add('ytr-endpoint')
   endpoint.href = href
 
   if (isCollection) {
     endpoint.setAttribute('collection', title)
   }
 
-  if (icon) {
-    const endpointIcon = document.createElement('img')
-    endpointIcon.src = icon
-    endpointIcon.classList.add('ytr-endpoint__icon')
-    if (iconActive) {
-      const endpointAIcon = document.createElement('img')
-      endpointAIcon.src = iconActive
-      endpointAIcon.classList.add('ytr-endpoint__a-icon')
+  fillEndpoint(endpoint, title, icon, iconActive)
 
-      endpoint.appendChild(endpointAIcon)
-    }
+  endpoint.addEventListener(
+    'click',
+    (event) => {
+      event.preventDefault()
+      if (onClick) onClick()
 
-    endpoint.appendChild(endpointIcon)
-  }
-
-  const endpointText = document.createElement('p')
-  endpointText.classList.add('ytr-endpoint__text')
-  endpointText.textContent = title
-  endpoint.appendChild(endpointText)
-
-  endpoint.onclick = (event) => {
-    event.preventDefault()
-    if (onClick) onClick()
-
-    redirectToEndpoint(href)
-  }
+      redirectToEndpoint(href)
+    },
+    { signal },
+  )
 
   return endpoint
 }
