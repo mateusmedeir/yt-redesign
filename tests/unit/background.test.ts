@@ -5,13 +5,11 @@ import { fakeBrowser } from 'wxt/testing/fake-browser'
 import background from '../../src/entrypoints/background'
 
 const VERSION = '0.6.0'
+const CHANGELOG_URL = 'https://youtuberedesign.com/changelogs'
+const SENTINEL_URL = 'about:sentinel'
 
 describe('background', () => {
-  const create = vi.fn()
-
   beforeEach(() => {
-    create.mockReset().mockResolvedValue({})
-    vi.spyOn(fakeBrowser.tabs, 'create').mockImplementation(create)
     // fakeBrowser does not implement getManifest.
     vi.spyOn(fakeBrowser.runtime, 'getManifest').mockReturnValue({
       manifest_version: 3,
@@ -20,6 +18,18 @@ describe('background', () => {
     })
     background.main()
   })
+
+  const tabUrls = async () =>
+    (await fakeBrowser.tabs.query({})).map((tab) => tab.url)
+
+  /** URLs of the tabs opened since `before`. */
+  async function openedSince(before: unknown[]) {
+    // A tab shows up a few ticks after `create` is called. Tabs are added in
+    // call order, so once this later one is there, any earlier one is too.
+    await fakeBrowser.tabs.create({ url: SENTINEL_URL })
+
+    return (await tabUrls()).slice(before.length)
+  }
 
   // `browser_update` is Firefox's name for Chrome's `chrome_update`; the
   // typings only list Chrome's.
@@ -30,41 +40,48 @@ describe('background', () => {
     })
 
   it('opens the changelog when the extension is updated', async () => {
+    const before = await tabUrls()
+
     await installed('update')
 
-    expect(create).toHaveBeenCalledExactlyOnceWith({
-      url: 'https://youtuberedesign.com/changelogs',
-    })
+    expect(await openedSince(before)).toEqual([CHANGELOG_URL, SENTINEL_URL])
   })
 
   it('opens nothing on a reload that keeps the version', async () => {
+    const before = await tabUrls()
+
     await installed('update', VERSION)
 
-    expect(create).not.toHaveBeenCalled()
+    expect(await openedSince(before)).toEqual([SENTINEL_URL])
   })
 
   it.each(['install', 'chrome_update', 'browser_update'])(
     'opens nothing on %s',
     async (reason) => {
+      const before = await tabUrls()
+
       await installed(reason)
 
-      expect(create).not.toHaveBeenCalled()
+      expect(await openedSince(before)).toEqual([SENTINEL_URL])
     },
   )
 
-  it('handles a changelog tab that cannot be opened', async () => {
+  // In every build, production included.
+  it('warns when the changelog tab cannot be opened', async () => {
     const error = new Error('No current window')
-    create.mockRejectedValue(error)
-    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {})
+    // fakeBrowser's tabs cannot be made to fail.
+    vi.spyOn(fakeBrowser.tabs, 'create').mockRejectedValue(error)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     await installed('update')
 
-    await vi.waitFor(() =>
-      expect(debug).toHaveBeenCalledWith(
-        '[YTR]',
-        'background: could not open the changelog',
-        error,
-      ),
+    await vi.waitFor(
+      () =>
+        expect(warn).toHaveBeenCalledWith(
+          '[YTR] background: could not open the changelog',
+          error,
+        ),
+      { interval: 5 },
     )
   })
 })
