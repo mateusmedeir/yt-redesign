@@ -1,0 +1,61 @@
+import { createSelect } from '../../components/select'
+import { logger } from '../../utils/logger'
+import { defineFeature } from '../types'
+import {
+  applyFilter,
+  resultsFilters,
+  setSelectedFiltersFromUrl,
+} from './filters'
+
+function createFilters(): boolean {
+  const existingFiltersContainer = document.querySelector('.yt-results-filters')
+  if (existingFiltersContainer) return true
+
+  const searchContainer = document.querySelector('ytd-search #container')
+
+  if (searchContainer) {
+    if (setSelectedFiltersFromUrl()) {
+      resultsFilters.type.options.forEach((option) => {
+        if (option.label != 'Video' && option.label != 'Movie') {
+          // TODO(phase-3): never reset; the module is rebuilt then.
+          option.disabled = true
+        }
+      })
+    }
+
+    const filtersContainer = document.createElement('div')
+    filtersContainer.classList.add('yt-results-filters')
+
+    for (const filter of Object.values(resultsFilters)) {
+      const select = createSelect(
+        filter.label,
+        filter.name,
+        filter.options,
+        filter.selected,
+        applyFilter,
+      )
+      filtersContainer.appendChild(select)
+    }
+
+    searchContainer.insertBefore(filtersContainer, searchContainer.firstChild)
+
+    return true
+  }
+
+  return false
+}
+
+function mountSearchFilters(): boolean {
+  try {
+    return createFilters()
+  } catch (error) {
+    logger.debug('search filters', error)
+    return false
+  }
+}
+
+export default defineFeature({
+  name: 'search-filters',
+  routes: ['results'],
+  mount: mountSearchFilters,
+})
