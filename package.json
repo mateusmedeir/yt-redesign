@@ -1,0 +1,36 @@
+{
+  "name": "yt-redesign",
+  "version": "0.5.4",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "postinstall": "wxt prepare",
+    "dev": "wxt",
+    "dev:firefox": "wxt -b firefox",
+    "build": "wxt build",
+    "build:firefox": "wxt build -b firefox",
+    "zip": "wxt zip",
+    "zip:firefox": "wxt zip -b firefox",
+    "submit": "wxt submit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:manifest": "vitest run --config vitest.manifest.config.ts",
+    "lint": "eslint .",
+    "lint:firefox": "addons-linter .output/firefox-mv3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
+    "addons-linter": "^10.16.0",
+    "eslint": "^10.16.0",
+    "happy-dom": "^21.0.4",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2",
+    "wxt": "^0.21.5"
+  }
+}

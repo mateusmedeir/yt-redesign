@@ -1,7 +1,0 @@
-ytd-browse[page-subtype='subscriptions-channels'] #header #page-header-container #page-header {
-    display: none !important;
-}
-
-ytd-browse[page-subtype='subscriptions-channels'] #primary.ytd-two-column-browse-results-renderer #header-container #header {
-    display: none !important;
-}

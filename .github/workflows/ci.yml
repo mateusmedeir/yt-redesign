@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  public-repo:
+    name: Public repo gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: No agent files in the public repository
+        run: |
+          # Folders of agent tools, their instruction and config files.
+          dirs='(^|/)(\.agents|\.claude|\.gemini|\.cursor|\.windsurf|\.codex)(/|$)'
+          docs='(^|/)(CLAUDE|AGENTS|GEMINI)(\.local)?\.md$'
+          dotfiles='(^|/)(\.cursorrules|\.windsurfrules|\.mcp\.json|\.aider[^/]*)(/|$)'
+          copilot='(^|/)\.github/copilot-instructions\.md$'
+          found=$(git ls-files | grep -iE "$dirs|$docs|$dotfiles|$copilot" || true)
+          if [[ -n "$found" ]]; then
+            echo "::error::Agent files must not be committed:"
+            echo "$found"
+            exit 1
+          fi
+
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      # pnpm at the version in the `packageManager` field of package.json.
+      - run: corepack enable
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm build:firefox
+      - run: pnpm test:manifest
+      - run: pnpm lint:firefox
