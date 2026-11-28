@@ -7,6 +7,8 @@ export default defineConfig({
   srcDir: 'src',
   publicDir: 'public',
   manifestVersion: 3,
+  // No ambient globals: a missing import has to fail the type check.
+  imports: false,
   vite: () => ({
     build: {
       // Minifiers merge rules and drop fallback declarations. The stylesheets
