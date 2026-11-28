@@ -20,26 +20,37 @@ const PAGES = {
 /** Runs the router once on a page, with the real registry and inert mounts. */
 async function mountedOn(route: keyof typeof PAGES) {
   const [path, html] = PAGES[route]
-  const mounted: string[] = []
   for (const feature of features) {
     vi.spyOn(feature, 'mount').mockImplementation((context) => {
-      mounted.push(`${feature.name}:${context.route}`)
+      // Each mount leaves a mark. In <head>, which the router does not
+      // observe: in <body> it would run the router again.
+      const marker = document.createElement('meta')
+      marker.dataset.ytrMounted = `${feature.name}:${context.route}`
+      document.head.append(marker)
       return true
     })
   }
+  /** `name:route` of every mark, in the order the page was changed. */
+  const marks = () =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>('[data-ytr-mounted]'),
+      (marker) => marker.dataset.ytrMounted,
+    )
 
   history.pushState({}, '', path)
   document.body.innerHTML = `<div id="page-manager">${html}</div>`
   const controller = new AbortController()
   const stop = startRouter(features, controller.signal)
-  triggerObserver()
-  await vi.waitFor(() => expect(mounted.length).toBeGreaterThan(1), {
-    interval: 5,
-  })
-  stop()
-  controller.abort()
-
-  return mounted
+  try {
+    triggerObserver()
+    await vi.waitFor(() => expect(marks().length).toBeGreaterThan(1), {
+      interval: 5,
+    })
+    return marks()
+  } finally {
+    stop()
+    controller.abort()
+  }
 }
 
 describe('feature registry', () => {
