@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import collectionsFeature from '../../src/features/collections'
 import { collectionsPageHeader } from '../../src/features/collections/header'
@@ -6,6 +6,7 @@ import { collectionsPageList } from '../../src/features/collections/list'
 import {
   collectionsState,
   findSubscribedChannelElement,
+  LEGACY_NAMES_MIGRATED,
   readStoredCollections,
 } from '../../src/features/collections/state'
 import {
@@ -101,6 +102,8 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
     const xssCollection = '<img src="x" onerror="window.__xss=1">Coll'
     const xssChannel = '<img src="x" onerror="window.__xss=2">Chan & Co'
     const xssSubs = '<img src="x" onerror="window.__xss=3">10K'
+    // Saved by the current version, so the legacy-name migration must not run.
+    localStorage.setItem(LEGACY_NAMES_MIGRATED, '1')
 
     const browse = mountChannelsPageDom([
       {
@@ -194,6 +197,15 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
     expect(collectionsOfChannel('Tom & Jerry')).toEqual(['Cartoons'])
   })
 
+  it('keeps a channel name whose text contains "&amp;" after the one-time migration', () => {
+    expect(readStoredCollections()).toBeNull()
+
+    const data = { subscribers: '1K', img: '', url: 'https://www.youtube.com/@lit' }
+    localStorage.setItem('yt-collections', JSON.stringify({ Mixed: { 'Rock &amp; Roll': data } }))
+
+    expect(readStoredCollections()?.Mixed).toHaveProperty('Rock &amp; Roll')
+  })
+
   it('escapes CSS-special characters in collection-to-edit and selected-collections-tab', () => {
     // Backslash breaks attribute matching without CSS.escape() (happy-dom
     // rejects `\"` in quoted attribute selectors, so `\` + brackets is used).
@@ -224,28 +236,18 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
 
     // Re-entering collectionsPageList with an existing list and tricky ytr-collection-to-edit
     localStorage.setItem('ytr-collection-to-edit', trickyCollection)
-    const manageButton = browse.querySelector<HTMLButtonElement>(
-      '.yt-collection__header-manage button',
-    )!
-    const clickSpy = vi.spyOn(manageButton, 'click').mockImplementation(() => {})
+    expect(document.querySelector('dialog[open]')).toBeNull()
 
     expect(collectionsPageList(browse)).toBe(true)
-    expect(clickSpy).toHaveBeenCalledTimes(1)
+    expect(document.querySelector('dialog[open]')).not.toBeNull()
 
     // Re-entering collectionsPageHeader with an existing header escapes selectedTab
-    // (nested .ytr-channel-collections__header matches the current selector until PR 3 fixes it)
     const trickyTab = 'tab\\with[brackets]'
-    const existingHeader = browse.querySelector('.ytr-channel-collections__header')!
-    const nested = document.createElement('div')
-    nested.className = 'ytr-channel-collections__header'
-    const tabsList = document.createElement('div')
-    tabsList.className = 'ytr-tabs'
+    const tabsList = browse.querySelector('.ytr-channel-collections__header .ytr-tabs')!
     const tabInput = document.createElement('input')
     tabInput.type = 'radio'
     tabInput.value = trickyTab
     tabsList.appendChild(tabInput)
-    nested.appendChild(tabsList)
-    existingHeader.appendChild(nested)
 
     localStorage.setItem('ytr-selected-collections-tab', trickyTab)
     expect(collectionsPageHeader(browse)).toBe(true)

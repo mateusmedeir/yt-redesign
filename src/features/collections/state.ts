@@ -17,22 +17,14 @@ export const collectionsState: {
   subscribedChannelsElements: [],
 }
 
-const HTML_ENTITIES: Record<string, string> = {
-  '&amp;': '&',
-  '&lt;': '<',
-  '&gt;': '>',
-  '&nbsp;': '\u00a0',
-}
+// Versions before the textContent switch stored names as escaped, untrimmed innerHTML.
+export const LEGACY_NAMES_MIGRATED = 'ytr-collections-names-migrated'
 
-/**
- * Earlier versions saved channel names as `innerHTML`, untrimmed and with these
- * characters escaped. The page is now read as trimmed `textContent`. One pass,
- * so `&amp;lt;` stays the text `&lt;`.
- */
-function normalizeChannelName(name: string): string {
-  return name
-    .replace(/&(amp|lt|gt|nbsp);/g, (entity) => HTML_ENTITIES[entity]!)
-    .trim()
+function decodeLegacyName(name: string): string {
+  // DOMParser documents are inert: nothing in the string runs or loads.
+  return (
+    new DOMParser().parseFromString(name, 'text/html').body.textContent ?? ''
+  ).trim()
 }
 
 export function readStoredCollections(): Collections | null {
@@ -42,13 +34,20 @@ export function readStoredCollections(): Collections | null {
     localStorage.getItem('yt-collections') as string,
   ) as Collections | null
 
-  for (const [collection, channels] of Object.entries(collections ?? {})) {
-    collections![collection] = Object.fromEntries(
-      Object.entries(channels ?? {}).map(([name, data]) => [
-        normalizeChannelName(name),
-        data,
-      ]),
-    )
+  // Once only, so a name that really contains "&amp;" is not decoded again.
+  if (localStorage.getItem(LEGACY_NAMES_MIGRATED) !== '1') {
+    if (collections) {
+      for (const [collection, channels] of Object.entries(collections)) {
+        collections[collection] = Object.fromEntries(
+          Object.entries(channels ?? {}).map(([name, data]) => [
+            decodeLegacyName(name),
+            data,
+          ]),
+        )
+      }
+      localStorage.setItem('yt-collections', JSON.stringify(collections))
+    }
+    localStorage.setItem(LEGACY_NAMES_MIGRATED, '1')
   }
 
   return collections
