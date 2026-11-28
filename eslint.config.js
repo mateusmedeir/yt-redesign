@@ -23,7 +23,15 @@ const NETWORK_GLOBALS = [
   // A worker loads its script from a URL.
   'Worker',
   'SharedWorker',
+  'importScripts',
+  'WebTransport',
+  'fetchLater',
+  // Contacts STUN and TURN servers, and peers.
+  'RTCPeerConnection',
 ]
+
+const GLOBAL_OBJECT = '/^(window|globalThis|self)$/'
+const NETWORK_PROPERTY = `ObjectPattern > Property[key.name=/^(${NETWORK_GLOBALS.join('|')})$/]`
 
 const restrictSyntax = (selectors, message) => ({
   selector: selectors.join(', '),
@@ -53,10 +61,20 @@ const networkRules = {
     'error',
     restrictSyntax(
       [
-        // `const { fetch } = window`, which `checkGlobalObject` does not see.
-        `VariableDeclarator[init.name=/^(window|globalThis|self)$/] > ObjectPattern > Property[key.name=/^(${NETWORK_GLOBALS.join('|')})$/]`,
+        // `const { fetch } = window` and `({ fetch: f } = window)`, which
+        // `checkGlobalObject` does not see.
+        `VariableDeclarator[init.name=${GLOBAL_OBJECT}] > ${NETWORK_PROPERTY}`,
+        `AssignmentExpression[right.name=${GLOBAL_OBJECT}] > ${NETWORK_PROPERTY}`,
       ],
       'Network API taken from the global object.',
+    ),
+    restrictSyntax(
+      [
+        // `navigator.serviceWorker.register`, also from a destructured
+        // `serviceWorker` and with `['register']`.
+        'MemberExpression:matches([property.name="register"], [property.value="register"]):matches([object.name="serviceWorker"], [object.property.name="serviceWorker"], [object.property.value="serviceWorker"])',
+      ],
+      'Service worker registration.',
     ),
   ],
 }

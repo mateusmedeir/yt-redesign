@@ -53,6 +53,7 @@ export default {
       import: 'External import. {{reason}}',
       attribute: 'External URL in src, href, srcset or action. {{reason}}',
       setAttribute: 'External URL set with setAttribute. {{reason}}',
+      audio: 'External URL loaded by new Audio(). {{reason}}',
       text: 'External asset in CSS or markup text. {{reason}}',
     },
   },
@@ -96,6 +97,11 @@ export default {
         ) {
           check(value, 'setAttribute')
         }
+      },
+      // `new Audio(url)` and `new window.Audio(url)` load the file at once.
+      NewExpression(node) {
+        const name = node.callee.name ?? node.callee.property?.name
+        if (name === 'Audio') check(node.arguments[0], 'audio')
       },
       Literal(node) {
         if (typeof node.value === 'string' && EXTERNAL_IN_TEXT.test(node.value))
