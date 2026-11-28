@@ -27,8 +27,8 @@ const NETWORK_GLOBALS = [
 // first `/`, so slashes are written as \x2F.
 const EXTERNAL = String.raw`/^\s*(https?:)?\x2F\x2F/i`
 const URL_ATTRIBUTES = '/^(src|href|srcset|action)$/i'
-// An external `@import` / `url()`, or a `src` in markup, inside a string.
-const EXTERNAL_IN_TEXT = String.raw`/(@import\s+(url\(\s*)?|url\(\s*|<[a-z][^>]*\ssrc(set)?\s*=\s*)["']?\s*(https?:)?\x2F\x2F/i`
+// An external `@import` / `url()`, `src` or `<link href>` inside a string.
+const EXTERNAL_IN_TEXT = String.raw`/(@import\s+(url\(\s*)?|url\(\s*|(<[a-z][^>]*\ssrc(set)?|<link\b[^>]*\shref)\s*=\s*)["']?\s*(https?:)?\x2F\x2F/i`
 
 // An external URL that is the value at `at`, or the start of it: the left side
 // of a concatenation and either result of `?:`, `||` and `??`.
@@ -68,6 +68,13 @@ const networkRules = {
   ],
   'no-restricted-syntax': [
     'error',
+    restrictSyntax(
+      [
+        // `const { fetch } = window`, which `checkGlobalObject` does not see.
+        `VariableDeclarator[init.name=/^(window|globalThis|self)$/] > ObjectPattern > Property[key.name=/^(${NETWORK_GLOBALS.join('|')})$/]`,
+      ],
+      'Network API taken from the global object.',
+    ),
     restrictSyntax(
       [
         ...externalValue('ImportExpression > .source'),

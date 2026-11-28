@@ -16,6 +16,8 @@ const FORBIDDEN = [
   "globalThis.fetch('/a')",
   "self['fetch']('/a')",
   'export const request = fetch',
+  'export const { fetch: request } = window',
+  'export const { WebSocket } = globalThis',
   'new XMLHttpRequest()',
   'new window.XMLHttpRequest()',
   "new WebSocket('wss://example.com')",
@@ -54,6 +56,7 @@ const FORBIDDEN = [
   "style.textContent = '@import \"https://example.com/a.css\";'",
   'style.textContent = `.a { background: url(//example.com/${id}) }`',
   'el.innerHTML = \'<img src="https://example.com/a.png">\'',
+  'el.innerHTML = \'<link rel="stylesheet" href="//example.com/a.css">\'',
 ]
 
 const ALLOWED = [
@@ -64,6 +67,8 @@ const ALLOWED = [
   "import('./a')",
   "export const matches = ['https://www.youtube.com/*']",
   "browser.tabs.create({ url: 'https://youtuberedesign.com/changelogs' })",
+  'el.innerHTML = \'<a href="https://example.com">a</a>\'',
+  'export const { location } = window',
   'export let socket: WebSocket | undefined',
   'export const store = { fetch: () => 1 }; store.fetch()',
 ]
