@@ -45,6 +45,10 @@ function startsExternal(node) {
 
 const nameOf = (key) => key?.name ?? key?.value
 
+/** The value under any TypeScript wrapper: `as`, `satisfies`, `!`, `<T>`. */
+const unwrapTS = (node) =>
+  node?.type.startsWith('TS') ? unwrapTS(node.expression) : node
+
 /** `createElement('link')` and `createElementNS(namespace, 'use')`. */
 function createsHrefLoader(node) {
   const method = node.callee?.property?.name
@@ -96,19 +100,19 @@ export default {
     // Only known when this file creates the element: the type of any other
     // value is not in the syntax tree.
     const isHrefLoader = (node) => {
-      if (node?.type.startsWith('TS')) return isHrefLoader(node.expression)
-      if (node?.type === 'CallExpression') return createsHrefLoader(node)
-      if (node?.type !== 'Identifier') return false
+      const element = unwrapTS(node)
+      if (element?.type === 'CallExpression') return createsHrefLoader(element)
+      if (element?.type !== 'Identifier') return false
 
       const variable = findVariable(
-        context.sourceCode.getScope(node),
-        node.name,
+        context.sourceCode.getScope(element),
+        element.name,
       )
       // Its initializer and every later assignment.
-      return !!variable?.references.some(
-        ({ writeExpr }) =>
-          writeExpr?.type === 'CallExpression' && createsHrefLoader(writeExpr),
-      )
+      return !!variable?.references.some(({ writeExpr }) => {
+        const value = unwrapTS(writeExpr)
+        return value?.type === 'CallExpression' && createsHrefLoader(value)
+      })
     }
 
     /** Whether `name`, set on the element `target`, makes a request. */

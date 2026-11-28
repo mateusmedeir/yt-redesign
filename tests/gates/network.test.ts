@@ -98,6 +98,11 @@ const FORBIDDEN_TS = [
   "img.src = ('https://example.com/' + id) as string",
   "img.src = <string>'https://example.com/a.png'",
   "img.src = 'https://example.com/a.png'!",
+  // A wrapper around the element's creation.
+  "const use = document.createElementNS(SVG, 'use') as SVGUseElement; use.setAttribute('href', 'https://example.com/a.svg#a')",
+  "const link = document.createElement('link')!; link.href = 'https://example.com/a.css'",
+  "const link = <HTMLLinkElement>document.createElement('link'); link.href = 'https://example.com/a.css'",
+  "let el; el = document.createElement('link') satisfies Element; el.href = 'https://example.com/a.css'",
 ]
 
 const INLINE_DISABLED = [
