@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 async function loadLogger(dev: boolean) {
   vi.stubEnv('DEV', dev)
   vi.resetModules()
-  return import('../src/utils/logger')
+  return import('../../src/utils/logger')
 }
 
 describe('logger', () => {

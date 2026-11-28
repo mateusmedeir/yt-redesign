@@ -5,6 +5,9 @@ export default defineConfig({
   plugins: [WxtVitest()],
   test: {
     environment: 'happy-dom',
+    // The router matches youtube.com URLs, reached with `history.pushState`.
+    environmentOptions: { happyDOM: { url: 'https://www.youtube.com/' } },
+    setupFiles: ['tests/setup.ts'],
     include: ['tests/**/*.test.ts'],
     // Needs both builds in .output/; runs through `pnpm test:manifest`.
     exclude: [...configDefaults.exclude, 'tests/manifest/**'],

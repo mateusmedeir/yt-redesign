@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { startRouter } from '../src/entrypoints/youtube.content/router'
-import type { Feature } from '../src/features/types'
-import { pageState, triggerObserver } from '../src/utils/page-state'
+import { startRouter } from '../../src/entrypoints/youtube.content/router'
+import type { Feature } from '../../src/features/types'
+import { pageState, triggerObserver } from '../../src/utils/page-state'
 
 // MutationObserver callbacks run asynchronously.
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))

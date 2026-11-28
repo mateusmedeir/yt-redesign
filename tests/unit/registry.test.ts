@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { features } from '../src/features/registry'
-import { defineFeature, type PageRoute } from '../src/features/types'
+import { features } from '../../src/features/registry'
+import { defineFeature, type PageRoute } from '../../src/features/types'
 
 const PAGE_ROUTES: PageRoute[] = [
   'results',
