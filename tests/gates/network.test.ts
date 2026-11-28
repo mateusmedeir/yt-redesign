@@ -1,0 +1,118 @@
+// @vitest-environment node
+// Policy gate: runs the network rules of eslint.config.js on in-memory snippets,
+// so a rule that stops matching fails here. `pnpm lint` applies them to src/.
+import { ESLint } from 'eslint'
+import { describe, expect, it } from 'vitest'
+
+const GATE_RULES = [
+  'no-restricted-globals',
+  'no-restricted-properties',
+  'no-restricted-syntax',
+]
+
+const FORBIDDEN = [
+  "fetch('/a')",
+  "window.fetch('/a')",
+  "globalThis.fetch('/a')",
+  "self['fetch']('/a')",
+  'export const request = fetch',
+  'new XMLHttpRequest()',
+  'new window.XMLHttpRequest()',
+  "new WebSocket('wss://example.com')",
+  "new globalThis.WebSocket('wss://example.com')",
+  "new EventSource('/events')",
+  "new window.EventSource('/events')",
+  'export const Source = globalThis.EventSource',
+  "navigator.sendBeacon('/a')",
+  "window.navigator.sendBeacon('/a')",
+  'export const { sendBeacon } = navigator',
+  "new Worker('https://example.com/w.js')",
+  "new SharedWorker(new URL('https://example.com/w.js'))",
+  "new self.Worker('/w.js')",
+  "import('https://example.com/a.js')",
+  "import('//example.com/a.js')",
+  'import(`https://example.com/${location.hash}.js`)',
+  "import('https://' + location.hash)",
+  "import 'https://example.com/a.js'",
+  "export * from 'https://example.com/a.js'",
+  "export { a } from '//example.com/a.js'",
+  "img.src = 'https://example.com/a.png'",
+  "img.src = 'HTTP://example.com/a.png'",
+  "img['src'] = '//example.com/a.png'",
+  'img.src = `https://example.com/${id}.png`',
+  "img.src = 'https://example.com/' + id",
+  "img.src = id ? '//example.com/a.png' : local",
+  "img.src = local ?? 'https://example.com/a.png'",
+  "link.href = 'https://example.com/a.css'",
+  "img.srcset = 'https://example.com/a.png 2x'",
+  "form.action = 'https://example.com/submit'",
+  "Object.assign(img, { src: 'https://example.com/a.png' })",
+  "el.setAttribute('src', 'https://example.com/a.png')",
+  "el.setAttribute('href', `//example.com/${id}`)",
+  "el.setAttribute('srcset', 'https://example.com/a.png 2x')",
+  "el.setAttribute('action', 'http://example.com/submit')",
+  "style.textContent = '@import \"https://example.com/a.css\";'",
+  'style.textContent = `.a { background: url(//example.com/${id}) }`',
+  'el.innerHTML = \'<img src="https://example.com/a.png">\'',
+]
+
+const ALLOWED = [
+  'img.src = icons.x()',
+  "link.href = '/feed/subscriptions'",
+  "el.setAttribute('src', browser.runtime.getURL('/assets/x.svg'))",
+  "el.setAttribute('data-url', 'https://example.com')",
+  "import('./a')",
+  "export const matches = ['https://www.youtube.com/*']",
+  "browser.tabs.create({ url: 'https://youtuberedesign.com/changelogs' })",
+  'export let socket: WebSocket | undefined',
+  'export const store = { fetch: () => 1 }; store.fetch()',
+]
+
+const eslint = new ESLint()
+
+async function gateViolations(code: string, filePath: string) {
+  const [result] = await eslint.lintText(code, { filePath })
+  const messages = result!.messages
+
+  // A snippet that does not parse would otherwise look allowed.
+  expect(
+    messages.filter((message) => message.fatal),
+    code,
+  ).toEqual([])
+
+  return messages.filter((message) => GATE_RULES.includes(message.ruleId!))
+}
+
+const snippetsWhere = async (
+  snippets: string[],
+  filePath: string,
+  flagged: boolean,
+) => {
+  const matches: string[] = []
+  for (const code of snippets) {
+    const found = (await gateViolations(code, filePath)).length > 0
+    if (found === flagged) matches.push(code)
+  }
+  return matches
+}
+
+describe('network gate (ESLint)', () => {
+  it.each(['src/features/a.ts', 'src/features/a.js', 'src/features/a.mjs'])(
+    'reports every kind of network use in %s',
+    async (filePath) => {
+      expect(await snippetsWhere(FORBIDDEN, filePath, false)).toEqual([])
+    },
+  )
+
+  it('accepts local URLs, runtime values and visible tabs', async () => {
+    expect(
+      await snippetsWhere(ALLOWED, 'src/entrypoints/a.ts', true),
+    ).toEqual([])
+  })
+
+  it('allows the network in src/remote/', async () => {
+    expect(
+      await snippetsWhere(FORBIDDEN, 'src/remote/a.ts', true),
+    ).toEqual([])
+  })
+})
