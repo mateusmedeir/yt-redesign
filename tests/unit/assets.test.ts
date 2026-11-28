@@ -1,17 +1,22 @@
 // @vitest-environment node
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { fakeBrowser } from 'wxt/testing/fake-browser'
 
-describe('icon assets', () => {
-  const source = readFileSync('src/utils/assets.ts', 'utf8')
-  const referenced = [...source.matchAll(/'\/assets\/([\w-]+\.svg)'/g)].map(
-    (match) => match[1]!,
-  )
+import { icons } from '../../src/utils/assets'
 
-  it('ships exactly the SVGs the getters point at', () => {
-    expect([...referenced].sort()).toEqual(readdirSync('public/assets').sort())
-    referenced.forEach((file) =>
-      expect(existsSync(`public/assets/${file}`)).toBe(true),
+describe('icons', () => {
+  it('returns one extension URL for each SVG in public/assets', () => {
+    const urls = Object.values(icons).map((getter) => new URL(getter()))
+
+    urls.forEach((url) => {
+      expect(url.protocol).toBe('chrome-extension:')
+      expect(url.host).toBe(fakeBrowser.runtime.id)
+    })
+    expect(urls.map((url) => url.pathname).sort()).toEqual(
+      readdirSync('public/assets')
+        .map((file) => `/assets/${file}`)
+        .sort(),
     )
   })
 })

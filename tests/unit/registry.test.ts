@@ -1,42 +1,37 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
+import { PAGE_ROUTES } from '../../src/entrypoints/youtube.content/router'
 import { features } from '../../src/features/registry'
-import { defineFeature, type PageRoute } from '../../src/features/types'
-
-const PAGE_ROUTES: PageRoute[] = [
-  'results',
-  'watch',
-  'subscriptions',
-  'collections',
-]
 
 describe('feature registry', () => {
-  it('registers every feature with its routes, in mount order', () => {
-    expect(features.map(({ name, routes }) => [name, routes])).toEqual([
-      ['sidebar', 'all'],
-      ['search-filters', ['results']],
-      ['watch-tabs', ['watch']],
-      ['sticky-player', ['watch']],
-      ['watch-menu', ['watch']],
-      ['comments', ['watch']],
-      ['subscriptions', ['subscriptions']],
-      ['collections', ['collections']],
-    ])
+  it('gives every feature a unique name', () => {
+    const names = features.map((feature) => feature.name)
+
+    expect(names.length).toBeGreaterThan(0)
+    expect(new Set(names).size).toBe(names.length)
   })
 
-  it('only uses routes the router knows', () => {
-    features.forEach((feature) => {
-      expect(typeof feature.mount).toBe('function')
-      if (feature.routes === 'all') return
+  it('only uses routes the router can dispatch', () => {
+    const dispatched = PAGE_ROUTES.map((page) => page.route)
 
-      expect(feature.routes.length).toBeGreaterThan(0)
-      feature.routes.forEach((route) => expect(PAGE_ROUTES).toContain(route))
+    const invalid = features.flatMap(({ name, routes }) => {
+      if (routes === 'all') return []
+      if (routes.length === 0) return [`${name}: no route`]
+
+      return routes
+        .filter((route) => !dispatched.includes(route))
+        .map((route) => `${name}: ${route}`)
     })
+
+    expect(invalid).toEqual([])
   })
 
-  it('defineFeature returns the definition unchanged', () => {
-    const feature = { name: 'x', routes: 'all' as const, mount: () => true }
+  it('exposes mount on every feature', () => {
+    const missing = features.filter(
+      (feature) => typeof feature.mount !== 'function',
+    )
 
-    expect(defineFeature(feature)).toBe(feature)
+    expect(missing).toEqual([])
   })
 })

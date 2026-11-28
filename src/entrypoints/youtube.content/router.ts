@@ -10,7 +10,7 @@ import { pageState } from '../../utils/page-state'
 
 // In priority order: the first route whose element exists and whose path is in
 // the URL handles the page.
-const PAGE_ROUTES: readonly {
+export const PAGE_ROUTES: readonly {
   route: PageRoute
   path: string
   element: string
