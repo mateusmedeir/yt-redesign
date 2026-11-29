@@ -1,4 +1,5 @@
 import { logger } from '../../utils/logger'
+import { entriesWhere, isPlainObject } from '../../utils/object'
 
 export interface ChannelData {
   subscribers: string
@@ -51,23 +52,8 @@ function decodeNamesSavedAsInnerHtmlOnce(collections: Collections | null): void 
   }
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 function isChannelData(value: unknown): value is ChannelData {
   return isPlainObject(value)
-}
-
-function entriesWhere<T>(
-  record: Record<string, unknown>,
-  isValid: (value: unknown) => value is T,
-): Record<string, T> {
-  return Object.fromEntries(
-    Object.entries(record).filter((entry): entry is [string, T] =>
-      isValid(entry[1]),
-    ),
-  )
 }
 
 function validCollectionsOf(record: Record<string, unknown>): Collections {
