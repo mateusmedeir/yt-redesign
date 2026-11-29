@@ -93,3 +93,8 @@ html[dark] .ytr-button:where(:not([variant="ghost"])):hover,
 .ytr-button:focus-visible {
   outline: 2px solid var(--yt-spec-text-primary);
 }
+
+.ytr-button[variant="ghost"]:focus-visible {
+  outline-color: currentColor;
+  outline-offset: 2px;
+}
