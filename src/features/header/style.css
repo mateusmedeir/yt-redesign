@@ -51,6 +51,19 @@
         background: transparent !important;
     }
 
+    #masthead #center [data-ytr-header-search-button] {
+        border-radius: 38px 0 0 38px !important;
+    }
+
+    /* YouTube's outer focus ring covers the pill border; a transparent outline still shows in forced colors. */
+    #masthead #center [data-ytr-header-search-button]:focus-visible,
+    #masthead #center:has([data-ytr-header-search-row]) #voice-search-button button:focus-visible {
+        border: none !important;
+        outline: 2px solid transparent !important;
+        outline-offset: -2px;
+        background: var(--yt-sys-color-baseline--tonal-background, rgba(128, 128, 128, 0.2)) !important;
+    }
+
     #masthead #center [data-ytr-header-search-inner-icon] {
         display: none !important;
     }
@@ -74,15 +87,27 @@
     }
 }
 
+/* Between 40px boxes, an 8px gap leaves 24px from one 24px icon to the next. */
 #masthead #end #buttons {
-    gap: 24px;
+    gap: 8px;
 }
 
 #masthead #end #buttons > * {
     margin: 0 !important;
 }
 
-#masthead #avatar-btn,
+/* The 28px avatar sits 2px closer to its box edge than an icon does. */
+#masthead #avatar-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px !important;
+    height: 40px !important;
+    margin: 0 0 0 3px !important;
+    padding: 0 !important;
+    border-radius: 50%;
+}
+
 #masthead #avatar-btn yt-img-shadow,
 #masthead #avatar-btn img {
     width: 28px !important;
@@ -102,7 +127,7 @@
 }
 
 #masthead [data-ytr-header-create]:hover {
-    background: var(--yt-spec-10-percent-layer) !important;
+    background: var(--yt-sys-color-baseline--tonal-background, rgba(128, 128, 128, 0.2)) !important;
 }
 
 #masthead [data-ytr-header-create] > div {
