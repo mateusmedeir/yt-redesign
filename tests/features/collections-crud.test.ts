@@ -448,8 +448,13 @@ describe('deleting a collection', () => {
     expect(
       confirmation!.querySelector('.ytr-dialog__content')!.textContent,
     ).toBe(
-      'Are you sure you want to delete the collection "Second"? This can\'t be undone.',
+      "Are you sure you want to delete the collection Second? This can't be undone.",
     )
+    expect(
+      confirmation!.querySelector('.ytr-collections__delete-message strong')!
+        .textContent,
+    ).toBe('Second')
+    expect(confirmation!.classList.contains('ytr-dialog--compact')).toBe(true)
     expect(
       Array.from(
         confirmation!.querySelectorAll('.ytr-dialog__buttons button'),
@@ -479,7 +484,10 @@ describe('deleting a collection', () => {
 
     const confirmation = openConfirmationIn(dialog)
 
-    expect(confirmation.textContent).toContain('"Second"')
+    expect(
+      confirmation.querySelector('.ytr-collections__delete-message strong')!
+        .textContent,
+    ).toBe('Second')
     expect(confirmation.textContent).not.toContain('Typed')
   })
 
@@ -492,8 +500,10 @@ describe('deleting a collection', () => {
     const message = confirmation.querySelector(
       '.ytr-collections__delete-message',
     )!
-    expect(message.textContent).toContain(`"${nameWithMarkup}"`)
-    expect(message.children).toHaveLength(0)
+    const name = message.querySelector('strong')!
+    expect(name.textContent).toBe(nameWithMarkup)
+    expect(name.children).toHaveLength(0)
+    expect(message.querySelector('img')).toBeNull()
   })
 
   it('deletes on Delete and refreshes the page and sidebar lists', async () => {

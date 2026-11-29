@@ -9,6 +9,7 @@ export interface DialogOptions {
   submitText?: string
   headerAction?: HTMLButtonElement | null
   initialFocus?: 'close' | 'cancel'
+  size?: 'regular' | 'compact'
   validateForm?: ((form: HTMLElement) => boolean) | null
 }
 
@@ -20,10 +21,12 @@ export function createDialog({
   submitText = 'Submit',
   headerAction = null,
   initialFocus = 'close',
+  size = 'regular',
   validateForm = null,
 }: DialogOptions): HTMLDialogElement {
   const dialog = document.createElement('dialog')
   dialog.classList.add('ytr-dialog')
+  dialog.classList.toggle('ytr-dialog--compact', size === 'compact')
 
   dialog.onclick = (event) => {
     if (event.target === dialog) {

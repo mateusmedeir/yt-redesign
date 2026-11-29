@@ -8,7 +8,13 @@ function openDeleteConfirmation(
 ): void {
   const message = document.createElement('p')
   message.classList.add('ytr-collections__delete-message')
-  message.textContent = `Are you sure you want to delete the collection "${collectionName}"? This can't be undone.`
+  const name = document.createElement('strong')
+  name.textContent = collectionName
+  message.append(
+    'Are you sure you want to delete the collection ',
+    name,
+    "? This can't be undone.",
+  )
 
   let confirmed = false
   const confirmation = createDialog({
@@ -16,6 +22,7 @@ function openDeleteConfirmation(
     content: message,
     submitText: 'Delete',
     initialFocus: 'cancel',
+    size: 'compact',
     onSubmit: () => {
       confirmed = true
       return onConfirmed
