@@ -426,6 +426,8 @@ describe('deleting a collection', () => {
       'ytr-dialog__close-button',
     )
     expect(button.type).toBe('button')
+    expect(button.getAttribute('variant')).toBe('ghost')
+    expect(button.getAttribute('size')).toBe('icon')
     expect(button.textContent).toBe('')
     expect(button.getAttribute('aria-label')).toBe('Delete collection')
     expect(button.title).toBe('Delete collection')

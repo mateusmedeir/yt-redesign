@@ -6,6 +6,25 @@ import { createFormContent } from '../../src/components/form'
 import { createInput } from '../../src/components/input'
 import { createMultSelect } from '../../src/components/mult-select'
 
+const namedIconButton = {
+  size: 'icon',
+  icon: 'x.svg',
+  ariaLabel: 'Close',
+} as const
+
+export const rejectedByTheTypeChecker = () => [
+  // @ts-expect-error icon button without ariaLabel
+  createButton({ size: 'icon', icon: 'x.svg' }),
+  // @ts-expect-error icon button without icon
+  createButton({ size: 'icon', ariaLabel: 'Close' }),
+  // @ts-expect-error icon button with text
+  createButton({ ...namedIconButton, text: 'Close' }),
+  // @ts-expect-error icon button with textSize
+  createButton({ ...namedIconButton, textSize: 'small' }),
+  // @ts-expect-error text button with size icon
+  createButton({ text: 'Close', size: 'icon' }),
+]
+
 function createFormDialog(headerAction: HTMLButtonElement | null = null) {
   return createDialog({
     title: 'Manage',
@@ -28,6 +47,57 @@ describe('buttons and dialogs', () => {
       expect(createButton({ text: 'Go', type }).getAttribute('type')).toBe(type)
     },
   )
+
+  it('builds an icon button out of a decorative image and no text', () => {
+    const button = createButton({ ...namedIconButton, variant: 'ghost' })
+
+    expect(button.type).toBe('button')
+    expect(button.getAttribute('variant')).toBe('ghost')
+    expect(button.getAttribute('size')).toBe('icon')
+    expect(button.getAttribute('aria-label')).toBe('Close')
+    expect(button.hasAttribute('title')).toBe(false)
+    expect(button.textContent).toBe('')
+    expect(Array.from(button.children, (child) => child.outerHTML)).toEqual([
+      '<img class="ytr-button__icon" data-color="white" src="x.svg" alt="">',
+    ])
+  })
+
+  it('sets the title and icon colour of an icon button when given', () => {
+    const button = createButton({
+      ...namedIconButton,
+      title: 'Close the panel',
+      iconColor: 'black',
+    })
+
+    expect(button.title).toBe('Close the panel')
+    expect(button.querySelector('img')!.getAttribute('data-color')).toBe(
+      'black',
+    )
+  })
+
+  it('runs the click handler of an icon button with the default prevented', () => {
+    const defaultsPrevented: boolean[] = []
+    const button = createButton({
+      ...namedIconButton,
+      onclick: (event) => defaultsPrevented.push(event.defaultPrevented),
+    })
+
+    button.querySelector('img')!.click()
+
+    expect(defaultsPrevented).toEqual([true])
+  })
+
+  it('treats the icon of a text button as decoration and keeps its text', () => {
+    const button = createButton({ text: 'Manage', icon: 'manage.svg' })
+
+    expect(button.querySelector('img')!.getAttribute('alt')).toBe('')
+    expect(button.querySelector('.ytr-button__text')!.textContent).toBe(
+      'Manage',
+    )
+    expect(button.getAttribute('size')).toBe('medium')
+    expect(button.getAttribute('text-size')).toBe('medium')
+    expect(button.hasAttribute('aria-label')).toBe(false)
+  })
 
   it('makes Submit the button that Enter presses in a modal form', () => {
     const form = createFormDialog().querySelector('form')!
@@ -52,8 +122,6 @@ describe('buttons and dialogs', () => {
         dialog.querySelector('.ytr-dialog__header-actions')!.children,
       ),
     ).toEqual([extra, close])
-    expect(extra.classList).toContain('ytr-dialog__icon-button')
-    expect(close.classList).toContain('ytr-dialog__icon-button')
     expect(close.hasAttribute('autofocus')).toBe(true)
     expect(extra.hasAttribute('autofocus')).toBe(false)
   })
@@ -80,6 +148,8 @@ describe('buttons and dialogs', () => {
 
     expect(close.getAttribute('aria-label')).toBe('Close')
     expect(close.getAttribute('title')).toBe('Close')
+    expect(close.getAttribute('variant')).toBe('ghost')
+    expect(close.getAttribute('size')).toBe('icon')
     expect(close.querySelector('img')!.getAttribute('alt')).toBe('')
   })
 

@@ -1,5 +1,6 @@
 import { icons } from '../../utils/assets'
 import { uniqueDomId } from '../../utils/dom-id'
+import { createButton } from '../button'
 
 export interface MultSelectOption {
   label: string
@@ -53,25 +54,20 @@ function createSelectedOption(
   selectedOptionLabel.textContent = label
   selectedOption.appendChild(selectedOptionLabel)
 
-  const selectedOptionRemoveButton = document.createElement('button')
-  selectedOptionRemoveButton.type = 'button'
-  selectedOptionRemoveButton.classList.add('button')
-  selectedOptionRemoveButton.classList.add(
-    'ytr-mult-select__selected-option-remove',
-  )
-  selectedOptionRemoveButton.setAttribute('aria-label', `Remove ${label}`)
-  selectedOptionRemoveButton.onclick = (event) => {
-    event.preventDefault()
-    selectedOptions.removeChild(selectedOption)
-    optionInput.checked = false
-    optionInput.dispatchEvent(new Event('input', { bubbles: true }))
-  }
+  const selectedOptionRemoveButton = createButton({
+    icon: icons.x(),
+    iconColor: 'black',
+    ariaLabel: `Remove ${label}`,
+    variant: 'ghost',
+    size: 'icon',
+    className: 'ytr-mult-select__selected-option-remove',
+    onclick: () => {
+      selectedOptions.removeChild(selectedOption)
+      optionInput.checked = false
+      optionInput.dispatchEvent(new Event('input', { bubbles: true }))
+    },
+  })
   selectedOption.appendChild(selectedOptionRemoveButton)
-
-  const removeIcon = document.createElement('img')
-  removeIcon.src = icons.x()
-  removeIcon.alt = ''
-  selectedOptionRemoveButton.appendChild(removeIcon)
 
   selectedOptions.appendChild(selectedOption)
 }

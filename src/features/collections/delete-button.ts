@@ -1,3 +1,4 @@
+import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
 import { icons } from '../../utils/assets'
 
@@ -39,18 +40,16 @@ export function createDeleteButton(
   collectionName: string,
   onConfirmed: () => void,
 ): HTMLButtonElement {
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.classList.add('button', 'ytr-collections__delete')
-  button.setAttribute('aria-label', 'Delete collection')
-  button.title = 'Delete collection'
-  button.onclick = () =>
-    openDeleteConfirmation(collectionName, button, onConfirmed)
-
-  const icon = document.createElement('img')
-  icon.src = icons.delete()
-  icon.alt = ''
-  button.appendChild(icon)
+  const button = createButton({
+    icon: icons.delete(),
+    ariaLabel: 'Delete collection',
+    title: 'Delete collection',
+    variant: 'ghost',
+    size: 'icon',
+    className: 'ytr-collections__delete',
+    onclick: () =>
+      openDeleteConfirmation(collectionName, button, onConfirmed),
+  })
 
   return button
 }

@@ -153,6 +153,20 @@ describe('mult-select', () => {
     ).toEqual(['', ''])
   })
 
+  it('draws the chip remove icon in the colour that contrasts with the chip', () => {
+    const wrapper = mountMultSelect([option('Alpha', true)])
+
+    const remove = wrapper.querySelector(
+      '.ytr-mult-select__selected-option-remove',
+    )!
+
+    expect(remove.getAttribute('variant')).toBe('ghost')
+    expect(remove.getAttribute('size')).toBe('icon')
+    expect(remove.querySelector('img')!.getAttribute('data-color')).toBe(
+      'black',
+    )
+  })
+
   it.each([
     [false, true],
     [true, false],
