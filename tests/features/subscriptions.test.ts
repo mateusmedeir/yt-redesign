@@ -8,6 +8,7 @@ import subscriptionsFeature from '../../src/features/subscriptions'
 import { loadChannelToCollectionsMap } from '../../src/features/subscriptions/channel-map'
 import { subscriptionsPageHeader } from '../../src/features/subscriptions/header'
 import { subscriptionsVideos } from '../../src/features/subscriptions/videos'
+import { pageState } from '../../src/utils/page-state'
 
 const SUBSCRIPTIONS_FIXTURE = readFileSync(
   resolve(__dirname, '../fixtures/subscriptions/2026-11-28.html'),
@@ -123,7 +124,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
         },
       }),
     )
-    localStorage.setItem('yt-collection-selected', 'Focus')
+    pageState.selectedCollection = 'Focus'
 
     expect(subscriptionsFeature.mount(mountContext())).toBe(true)
 
@@ -153,7 +154,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
     brokenHeader.className = 'ytr-subscriptions__header'
     grid.parentElement!.insertBefore(brokenHeader, grid)
 
-    localStorage.setItem('yt-collection-selected', 'Tech')
+    pageState.selectedCollection = 'Tech'
 
     expect(subscriptionsPageHeader()).toBe(true)
     expect(

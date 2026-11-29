@@ -85,10 +85,6 @@ yt-chip-cloud-chip-renderer[chip-style=STYLE_HOME_FILTER][selected] #chip-contai
     background-color: var(--yt-spec-icon-inactive) !important;
 }
 
-#sections ytd-guide-section-renderer:nth-child(n+3) {
-    display: none !important;
-}
-
 .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--tonal {
     background-color: var(--yt-spec-badge-chip-background) !important;
 }

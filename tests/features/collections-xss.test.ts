@@ -1,8 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import collectionsFeature from '../../src/features/collections'
 import { collectionsPageHeader } from '../../src/features/collections/header'
-import { collectionsPageList } from '../../src/features/collections/list'
 import {
   collectionsState,
   findSubscribedChannelElement,
@@ -13,6 +12,8 @@ import {
   loadChannelToCollectionsMap,
 } from '../../src/features/subscriptions/channel-map'
 import { subscriptionsPageHeader } from '../../src/features/subscriptions/header'
+import { writeCollectionsPageHandoff } from '../../src/storage/handoff'
+import { pageState } from '../../src/utils/page-state'
 
 function mountChannelsPageDom(channels: Array<{ name: string; subscribers: string; url: string; img: string }>) {
   const browse = document.createElement('ytd-browse')
@@ -139,7 +140,7 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
 
   it('renders malicious selected collection name safely in subscriptions header', () => {
     const xssCollection = '<img src="x" onerror="window.__xss=1">My Feed'
-    localStorage.setItem('yt-collection-selected', xssCollection)
+    pageState.selectedCollection = xssCollection
 
     const browse = document.createElement('ytd-browse')
     browse.setAttribute('page-subtype', 'subscriptions')
@@ -207,7 +208,7 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
     expect(readStoredCollections()?.Mixed).toHaveProperty('Rock &amp; Roll')
   })
 
-  it('escapes CSS-special characters in collection-to-edit and selected-collections-tab', () => {
+  it('opens the editor of a collection whose name needs CSS escaping', async () => {
     const collectionNeedingCssEscape = 'Rock\\Roll [1]'
     const browse = mountChannelsPageDom([
       {
@@ -232,22 +233,13 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
     )
 
     expect(collectionsFeature.mount(mountContext())).toBe(true)
-
-    localStorage.setItem('ytr-collection-to-edit', collectionNeedingCssEscape)
     expect(document.querySelector('dialog[open]')).toBeNull()
 
-    expect(collectionsPageList(browse)).toBe(true)
-    expect(document.querySelector('dialog[open]')).not.toBeNull()
-
-    const tabNeedingCssEscape = 'tab\\with[brackets]'
-    const tabsList = browse.querySelector('.ytr-channel-collections__header .ytr-tabs')!
-    const tabInput = document.createElement('input')
-    tabInput.type = 'radio'
-    tabInput.value = tabNeedingCssEscape
-    tabsList.appendChild(tabInput)
-
-    localStorage.setItem('ytr-selected-collections-tab', tabNeedingCssEscape)
+    await writeCollectionsPageHandoff(collectionNeedingCssEscape)
     expect(collectionsPageHeader(browse)).toBe(true)
-    expect(tabInput.checked).toBe(true)
+
+    await vi.waitFor(() =>
+      expect(document.querySelector('dialog[open]')).not.toBeNull(),
+    )
   })
 })

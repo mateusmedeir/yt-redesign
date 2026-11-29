@@ -1,50 +1,78 @@
-import { createEndpoint } from '../../features/sidebar/endpoint'
+import { createEndpoint, fillEndpoint } from '../../features/sidebar/endpoint'
 import { icons } from '../../utils/assets'
 import { pageState, triggerObserver } from '../../utils/page-state'
 
+const TOGGLE_HEADER_CLASS = 'ytr-endpoint--toggle'
+
+export interface CollapsibleOptions {
+  open?: boolean
+  signal?: AbortSignal
+  onToggle?: (open: boolean) => void
+}
+
 export function createCollapsible(
-  title: Node,
+  header: HTMLElement,
   content: Node | null,
+  { open = false, signal, onToggle }: CollapsibleOptions = {},
 ): HTMLDivElement {
-  const collapsibleWrapper = document.createElement('div')
-  collapsibleWrapper.classList.add('collapsible')
+  const wrapper = document.createElement('div')
+  wrapper.classList.add('ytr-collapsible')
 
-  const collapsibleTitle = document.createElement('div')
-  collapsibleTitle.classList.add('collapsible-title')
-  collapsibleTitle.appendChild(title)
+  const title = document.createElement('div')
+  title.classList.add('ytr-collapsible__title')
+  title.appendChild(header)
 
-  const collapsibleHr = document.createElement('hr')
-  collapsibleHr.classList.add('divider--vertical')
-  collapsibleHr.classList.add('collapsible--hr')
+  const divider = document.createElement('span')
+  divider.classList.add('ytr-collapsible__divider')
 
-  const collapsibleButton = document.createElement('button')
-  collapsibleButton.classList.add('button')
-  collapsibleButton.classList.add('collapsible-button')
-  collapsibleButton.onclick = () => {
-    collapsibleWrapper.classList.toggle('collapsible--open')
+  const chevron = document.createElement('button')
+  chevron.type = 'button'
+  chevron.classList.add('ytr-collapsible__toggle')
+  chevron.setAttribute('aria-label', header.textContent ?? '')
+
+  const chevronIcon = document.createElement('img')
+  chevronIcon.src = icons.arrowDown()
+  chevronIcon.alt = ''
+  chevron.appendChild(chevronIcon)
+
+  const headerRow = document.createElement('div')
+  headerRow.classList.add('ytr-collapsible__header')
+  headerRow.append(title, divider, chevron)
+
+  const contentWrapper = document.createElement('div')
+  // The collections feature finds its sidebar list through `collapsible-content`.
+  contentWrapper.classList.add(
+    'ytr-collapsible__content',
+    'collapsible-content',
+  )
+  if (content) contentWrapper.appendChild(content)
+
+  wrapper.append(headerRow, contentWrapper)
+
+  const toggles: HTMLElement[] = [chevron]
+  if (header.classList.contains(TOGGLE_HEADER_CLASS)) toggles.push(header)
+
+  const render = (isOpen: boolean) => {
+    wrapper.classList.toggle('ytr-collapsible--open', isOpen)
+    toggles.forEach((toggle) =>
+      toggle.setAttribute('aria-expanded', String(isOpen)),
+    )
   }
+  render(open)
 
-  const collapsibleButtonIcon = document.createElement('img')
-  collapsibleButtonIcon.src = icons.arrowDown()
-  collapsibleButton.appendChild(collapsibleButtonIcon)
+  toggles.forEach((toggle) =>
+    toggle.addEventListener(
+      'click',
+      () => {
+        const isOpen = !wrapper.classList.contains('ytr-collapsible--open')
+        render(isOpen)
+        onToggle?.(isOpen)
+      },
+      { signal },
+    ),
+  )
 
-  const collapsibleHeader = document.createElement('div')
-  collapsibleHeader.classList.add('collapsible-header')
-  collapsibleHeader.appendChild(collapsibleTitle)
-  collapsibleHeader.appendChild(collapsibleHr)
-  collapsibleHeader.appendChild(collapsibleButton)
-
-  collapsibleWrapper.appendChild(collapsibleHeader)
-
-  const collapsibleContent = document.createElement('div')
-  collapsibleContent.classList.add('collapsible-content')
-  if (content) {
-    collapsibleContent.appendChild(content)
-  }
-
-  collapsibleWrapper.appendChild(collapsibleContent)
-
-  return collapsibleWrapper
+  return wrapper
 }
 
 export function createCollapsibleButton({
@@ -53,18 +81,42 @@ export function createCollapsibleButton({
   icon = null,
   iconActive = null,
   onClick = null,
+  signal,
 }: {
   title: string
   endpoint: string
   icon?: string | null
   iconActive?: string | null
   onClick?: (() => void) | null
+  signal?: AbortSignal
 }): HTMLAnchorElement {
-  return createEndpoint(endpoint, title, icon, iconActive, () => {
-    if (onClick) {
-      onClick()
-    }
-    pageState.url = null
-    triggerObserver()
-  })
+  return createEndpoint(
+    endpoint,
+    title,
+    icon,
+    iconActive,
+    () => {
+      if (onClick) {
+        onClick()
+      }
+      pageState.url = null
+      triggerObserver()
+    },
+    false,
+    signal,
+  )
+}
+
+export function createCollapsibleToggle({
+  title,
+  icon = null,
+}: {
+  title: string
+  icon?: string | null
+}): HTMLButtonElement {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.classList.add(TOGGLE_HEADER_CLASS)
+  fillEndpoint(button, title, icon, null)
+  return button
 }

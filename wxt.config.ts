@@ -19,7 +19,7 @@ export default defineConfig({
   manifest: ({ browser }) => ({
     name: 'Youtube Redesign',
     description: 'Extension based on the Juxtopposed Youtube UI redesign',
-    permissions: [],
+    permissions: ['storage'],
     web_accessible_resources: [
       {
         resources: ['assets/*.svg'],

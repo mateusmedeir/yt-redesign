@@ -3,9 +3,11 @@ export const pageState: {
   /** Last URL handled by the router. `null` forces the page to be handled again. */
   url: string | null
   lastSelectedCollection: string | null
+  selectedCollection: string | null
 } = {
   url: null,
   lastSelectedCollection: null,
+  selectedCollection: null,
 }
 
 /** Mutates the body so that the router observer runs again. */

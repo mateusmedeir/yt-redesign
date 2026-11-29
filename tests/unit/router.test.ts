@@ -9,12 +9,6 @@ const WATCH = '<ytd-watch-flexy></ytd-watch-flexy>'
 const SUBSCRIPTIONS = '<ytd-browse page-subtype="subscriptions"></ytd-browse>'
 const BROWSE = '<ytd-browse page-subtype="channels"></ytd-browse>'
 
-const HANDLED_KEYS = [
-  'yt-collection-selected',
-  'ytr-selected-collections-tab',
-  'ytr-collection-to-edit',
-]
-
 // The observer answers within a tick; the default 50 ms would be idle polling.
 const WAIT = { interval: 5 }
 
@@ -89,13 +83,6 @@ describe('parity router', () => {
       document.querySelector('#page-manager')!.innerHTML = html
     })
 
-  const seedHandledKeys = () =>
-    [...HANDLED_KEYS, 'yt-collections'].forEach((key) =>
-      localStorage.setItem(key, 'value'),
-    )
-
-  const storedKeys = () => Object.keys(localStorage).sort()
-
   it.each([
     ['/results?search_query=a', RESULTS, ['results:results']],
     ['/watch?v=a', WATCH, ['first:watch', 'second:watch']],
@@ -167,39 +154,39 @@ describe('parity router', () => {
     expect(mounts).toEqual([])
   })
 
-  it('clears the one-shot keys and updates the endpoints once a page is handled', async () => {
+  it('clears the selected collection and updates the endpoints once a page is handled', async () => {
     document.body.insertAdjacentHTML(
       'beforeend',
       '<a class="ytr-endpoint" href="https://www.youtube.com/watch?v=c">a</a>',
     )
-    seedHandledKeys()
+    pageState.selectedCollection = 'Gaming'
     visit('/watch?v=c')
     await render(WATCH)
 
-    expect(storedKeys()).toEqual(['yt-collections'])
+    expect(pageState.selectedCollection).toBeNull()
     expect(document.querySelector('.ytr-endpoint')!.className).toContain(
       'ytr-endpoint--active',
     )
   })
 
-  it('clears the one-shot keys on a page without features', async () => {
-    seedHandledKeys()
+  it('clears the selected collection on a page without features', async () => {
+    pageState.selectedCollection = 'Gaming'
     await mutate()
 
-    expect(storedKeys()).toEqual(['yt-collections'])
+    expect(pageState.selectedCollection).toBeNull()
     expect(mounts).toEqual([])
   })
 
   it.each([
     ['the page element is missing', '<div></div>', true],
     ['a feature is not ready', WATCH, false],
-  ])('keeps the one-shot keys while %s', async (_title, html, succeeds) => {
+  ])('keeps the selected collection while %s', async (_title, html, succeeds) => {
     ready.first = succeeds
-    seedHandledKeys()
+    pageState.selectedCollection = 'Gaming'
     visit('/watch?v=d')
     await render(html)
 
-    expect(storedKeys()).toEqual([...HANDLED_KEYS, 'yt-collections'].sort())
+    expect(pageState.selectedCollection).toBe('Gaming')
   })
 
   it('runs global features on every mutation', async () => {

@@ -1,170 +1,387 @@
 import {
   createCollapsible,
   createCollapsibleButton,
+  createCollapsibleToggle,
 } from '../../components/collapsible-button'
+import {
+  readSidebarCollapsibles,
+  type SidebarCollapsibleName,
+  type SidebarCollapsibles,
+  writeSidebarCollapsible,
+} from '../../storage/sidebar'
 import { icons } from '../../utils/assets'
-import { defineFeature } from '../types'
+import { logger } from '../../utils/logger'
+import { q, qAll, type QueryOptions } from '../../youtube/selectors'
+import { defineFeature, type FeatureContext } from '../types'
 import { insertAsideCollectionsContent } from './collections-list'
-import { updateEndpointsState } from './endpoint'
+import { createEndpoint, updateEndpointsState } from './endpoint'
+import { openCollectionsTab } from './handoff'
 
-function getSectionTitles(section: Element): NodeListOf<HTMLElement> {
-  const titles = section.querySelectorAll<HTMLElement>(
-    '#items #header yt-formatted-string',
-  )
-  if (titles.length > 0) return titles
+type SectionName =
+  | 'primary'
+  | 'subscriptions'
+  | 'you'
+  | 'explore'
+  | 'more'
+  | 'report'
 
-  return section.querySelectorAll<HTMLElement>('h3 yt-formatted-string')
+const PROBE: QueryOptions = { silent: true }
+
+interface Scope {
+  signal: AbortSignal
+  undo: (() => void)[]
+  dispose(): void
 }
 
-function extractSectionData(sections: NodeListOf<Element>, position: number) {
-  const section = sections[position]
+interface Part {
+  scope: Scope
+  mustStayInGuide: Element[]
+  built: boolean
+}
+
+interface Session extends Scope {
+  drawer: Element
+  mountSignal: AbortSignal
+  open: SidebarCollapsibles | null
+  container: Element | null
+  explore: Part | null
+  subscriptions: (Part & { items: Element }) | null
+}
+
+let current: Session | null = null
+
+function classify(section: Element): SectionName | null {
+  const has = (key: Parameters<typeof q>[0]) => !!q(key, section, PROBE)
+
+  if (has('aside.homeLink')) return 'primary'
+  if (has('aside.collapsibleSection')) {
+    if (has('aside.subscriptionsLink')) return 'subscriptions'
+    if (has('aside.youLink')) return 'you'
+  }
+  if (sectionTitle(section)) {
+    if (has('aside.exploreAnchor')) return 'explore'
+    if (has('aside.moreFromYouTubeAnchor')) return 'more'
+    if (has('aside.collapsibleEntry')) return 'explore'
+  }
+  if (has('aside.reportHistoryLink')) return 'report'
+  return null
+}
+
+function sectionTitle(section: Element): string {
+  return q('aside.sectionTitle', section, PROBE)?.textContent?.trim() ?? ''
+}
+
+function createScope(parent: AbortSignal): Scope {
+  const controller = new AbortController()
+  const { signal } = controller
+  const undo: Scope['undo'] = []
+  parent.addEventListener('abort', () => controller.abort(), { signal })
+  signal.addEventListener(
+    'abort',
+    () => undo.splice(0).reverse().forEach((revert) => revert()),
+    { once: true },
+  )
+  return { signal, undo, dispose: () => controller.abort() }
+}
+
+function setAttribute(
+  scope: Scope,
+  element: Element,
+  name: string,
+  value = '',
+): void {
+  element.setAttribute(name, value)
+  scope.undo.push(() => element.removeAttribute(name))
+}
+
+function adopt(scope: Scope, node: Element): DocumentFragment {
+  const parent = node.parentNode!
+  const next = node.nextSibling
+  scope.undo.push(() => {
+    parent.insertBefore(node, next?.parentNode === parent ? next : null)
+  })
+  const fragment = document.createDocumentFragment()
+  fragment.appendChild(node)
+  return fragment
+}
+
+function insert(
+  session: Session,
+  scope: Scope,
+  name: SidebarCollapsibleName,
+  header: HTMLElement,
+  content: Node,
+  parent: Element,
+  before: ChildNode | null = null,
+): HTMLElement {
+  const collapsible = createCollapsible(header, content, {
+    open: session.open![name],
+    signal: scope.signal,
+    onToggle: (open) => {
+      session.open = { ...session.open!, [name]: open }
+      void writeSidebarCollapsible(name, open)
+    },
+  })
+  collapsible.dataset.ytrCollapsible = name
+  parent.insertBefore(collapsible, before)
+  scope.undo.push(() => collapsible.remove())
+  return collapsible
+}
+
+function keepIfIntact<P extends Part>(
+  part: P | null,
+  container: Element,
+): P | null {
+  if (!part) return null
+  if (part.mustStayInGuide.every((node) => container.contains(node)))
+    return part
+  part.scope.dispose()
+  return null
+}
+
+function findPrimary(sections: Element[], options: QueryOptions) {
+  const section = sections.find((item) => classify(item) === 'primary')
   if (!section) return null
 
-  const title = getSectionTitles(section)[0]
-  const content = section.querySelector('div#items')
+  const items = q('aside.sectionItems', section, options)
+  if (!items) return null
+
+  const entries = qAll('aside.entry', items, options)
+  const homeLink = q('aside.homeLink', items, options)
+  const homeEntry = entries.find((entry) => entry.contains(homeLink))
+  if (!homeEntry) return null
+
+  const shortsLink = q('aside.shortsLink', items, PROBE)
+  const shortsEntry = entries.find((entry) => entry.contains(shortsLink))
+  return { exploreAfter: shortsEntry ?? homeEntry }
+}
+
+function findExplore(sections: Element[]) {
+  const section = sections.find((item) => classify(item) === 'explore')
+  if (!section) return null
+
+  const items = q('aside.sectionItems', section, PROBE)
+  const title = sectionTitle(section)
+  return items && title ? { section, items, title } : null
+}
+
+function hideNativeSection(session: Session, section: Element): Part {
+  const scope = createScope(session.signal)
+  setAttribute(scope, section, 'data-ytr-hidden')
+  return { scope, mustStayInGuide: [section], built: false }
+}
+
+function syncExplore(
+  session: Session,
+  container: Element,
+  sections: Element[],
+): void {
+  session.explore = keepIfIntact(session.explore, container)
+  if (session.explore?.built) return
+  session.explore?.scope.dispose()
+  session.explore = null
+
+  const primary = findPrimary(sections, PROBE)
+  const explore = primary && findExplore(sections)
+  if (!primary || !explore) return
+
+  const hiddenAtOnce = hideNativeSection(session, explore.section)
+  session.explore = hiddenAtOnce
+  const stateIsStillBeingRead = !session.open
+  if (stateIsStillBeingRead) return
+
+  const { scope } = hiddenAtOnce
+  setAttribute(scope, explore.section, 'data-ytr-section', 'explore')
+  const collapsible = insert(
+    session,
+    scope,
+    'explore',
+    createCollapsibleToggle({ title: explore.title, icon: icons.explore() }),
+    adopt(scope, explore.items),
+    primary.exploreAfter.parentElement!,
+    primary.exploreAfter.nextSibling,
+  )
+  hiddenAtOnce.mustStayInGuide.push(collapsible)
+  hiddenAtOnce.built = true
+}
+
+function hideSubscriptionsHeader(scope: Scope, items: Element): void {
+  qAll('aside.collapsibleSection', items, PROBE)
+    .filter((header) => !header.hasAttribute('data-ytr-hidden'))
+    .forEach((header) => setAttribute(scope, header, 'data-ytr-hidden'))
+}
+
+function buildSubscriptions(
+  session: Session,
+  section: Element,
+): Session['subscriptions'] {
+  const items = q('aside.sectionItems', section, PROBE)
+  const header = items && q('aside.collapsibleSection', items, PROBE)
+  const link = header && q('aside.subscriptionsLink', header, PROBE)
+  if (!items || !link) return null
+
+  const title =
+    q('aside.entryTitle', header, PROBE)?.textContent?.trim() ||
+    'Subscriptions'
+
+  const scope = createScope(session.signal)
+  const { signal } = scope
+  const collectionsContent = document.createElement('div')
+  collectionsContent.classList.add('yt-collections__content')
+  insertAsideCollectionsContent(collectionsContent, signal)
+
+  setAttribute(scope, section, 'data-ytr-section', 'subscriptions')
+  const collections = insert(
+    session,
+    scope,
+    'collections',
+    createEndpoint(
+      '/feed/channels',
+      'Collections',
+      icons.collections(),
+      icons.collectionsActive(),
+      openCollectionsTab,
+      false,
+      signal,
+    ),
+    collectionsContent,
+    section,
+  )
+
+  // Hidden, not removed: our Subscriptions header clicks its native link.
+  hideSubscriptionsHeader(scope, items)
+  const subscriptions = insert(
+    session,
+    scope,
+    'subscriptions',
+    createCollapsibleButton({
+      title,
+      endpoint: '/feed/subscriptions',
+      icon: icons.subscriptions(),
+      iconActive: icons.subscriptionsActive(),
+      signal,
+    }),
+    adopt(scope, items),
+    section,
+  )
 
   return {
-    section,
-    title: title ? title.innerText : null,
-    content,
+    scope,
+    mustStayInGuide: [section, collections, subscriptions, items],
+    built: true,
+    items,
   }
 }
 
-function refactorSections(): boolean {
-  const sections = document.querySelectorAll(
-    'ytd-guide-renderer#guide-renderer div#sections.style-scope.ytd-guide-renderer ytd-guide-section-renderer',
-  )
-  if (sections.length < 3) return false
-
-  // TODO(phase-2): the length check above guarantees the first two sections.
-  const firstItems = sections[0]!.querySelector('div#items')
-  if (!firstItems) return false
-
-  const oldSubscriptionsButton = firstItems.children[2]
-  if (!oldSubscriptionsButton) return false
-
-  let subscriptionsExists = 1
-  const oldSubscriptionsButtonA =
-    oldSubscriptionsButton.querySelector<HTMLAnchorElement>('a#endpoint')
-
-  if (
-    !oldSubscriptionsButtonA ||
-    !oldSubscriptionsButtonA.href.includes('/feed/subscriptions')
-  )
-    subscriptionsExists = 0
-  else oldSubscriptionsButton.id = 'ytr-old-subscriptions-button'
-
-  // TODO(phase-2): throws when the anchor is missing.
-  const subscriptionsTitle = oldSubscriptionsButtonA!.getAttribute('title')
-  const subscriptionsSectionTitle = Array.from(
-    getSectionTitles(sections[1]!),
-  ).find((title) => title.innerText === subscriptionsTitle)
-  if (!subscriptionsSectionTitle) subscriptionsExists = 0
-
-  const explore = extractSectionData(sections, 1 + subscriptionsExists)
-  if (!explore || !explore.title) return false
-  explore.section.classList.add('ytr-hidden')
-
-  if (subscriptionsExists) {
-    const subscriptions = extractSectionData(sections, 1)
-    if (!subscriptions || !subscriptions.title) return false
-
-    // TODO(phase-2): throws when the section has no div#items.
-    const showMore = subscriptions.content!.querySelector(
-      'ytd-guide-collapsible-entry-renderer',
-    )
-    if (showMore && showMore.getAttribute('can-show-more') === '') {
-      const showMoreLink = showMore.querySelector<HTMLElement>('a#endpoint')
-
-      // TODO(phase-2): throws when the link is missing.
-      showMoreLink!.click()
-    }
-
-    // TODO(phase-2): positional removal, throws on an empty section.
-    subscriptions.section.children[0]!.remove()
-
-    subscriptions.section.insertBefore(
-      createCollapsible(
-        createCollapsibleButton({
-          title: subscriptions.title,
-          endpoint: '/feed/subscriptions',
-          icon: icons.subscriptions(),
-          iconActive: icons.subscriptionsActive(),
-        }),
-        subscriptions.content,
-      ),
-      subscriptions.section.firstChild,
-    )
-    // The collapsible inserted above.
-    ;(subscriptions.section.firstChild as Element).classList.add(
-      'ytr-subscriptions-collapsible',
-    )
-
-    const collectionsContent = document.createElement('div')
-    collectionsContent.classList.add('yt-collections__content')
-
-    insertAsideCollectionsContent(collectionsContent)
-
-    subscriptions.section.insertBefore(
-      createCollapsible(
-        createCollapsibleButton({
-          title: 'Collections',
-          endpoint: '/feed/channels',
-          icon: icons.collections(),
-          iconActive: icons.collectionsActive(),
-          onClick: () => {
-            localStorage.setItem('ytr-selected-collections-tab', 'collections')
-          },
-        }),
-        collectionsContent,
-      ),
-      subscriptions.section.firstChild,
-    )
+function syncSubscriptions(
+  session: Session,
+  container: Element,
+  sections: Element[],
+): { addedEndpoints: boolean } {
+  session.subscriptions = keepIfIntact(session.subscriptions, container)
+  if (session.subscriptions) {
+    const { scope, items } = session.subscriptions
+    hideSubscriptionsHeader(scope, items)
+    return { addedEndpoints: false }
   }
-  firstItems.insertBefore(
-    createCollapsible(
-      createCollapsibleButton({
-        title: explore.title,
-        endpoint: '/feed/trending?bp=6gQJRkVleHBsb3Jl',
-        icon: icons.explore(),
-        iconActive: icons.exploreActive(),
-      }),
-      explore.content,
-    ),
-    // `null` appends, as an out-of-range child did.
-    firstItems.children[1] ?? null,
-  )
 
+  const section = sections.find((item) => classify(item) === 'subscriptions')
+  session.subscriptions = section ? buildSubscriptions(session, section) : null
+  return { addedEndpoints: !!session.subscriptions }
+}
+
+function markSections(session: Session, sections: Element[]): void {
+  sections
+    .filter((section) => !section.hasAttribute('data-ytr-section'))
+    .forEach((section) => {
+      const name = classify(section)
+      if (!name || name === 'explore' || name === 'subscriptions') return
+      setAttribute(session, section, 'data-ytr-section', name)
+    })
+}
+
+function reconcile(session: Session, container: Element) {
+  const sections = qAll('aside.section', container, PROBE)
+  syncExplore(session, container, sections)
+  markSections(session, sections)
+  return syncSubscriptions(session, container, sections)
+}
+
+function keepInSync(session: Session, container: Element): void {
+  const observer = new MutationObserver(() => {
+    if (reconcile(session, container).addedEndpoints) updateEndpointsState()
+  })
+  observer.observe(container, { childList: true, subtree: true })
+  session.signal.addEventListener('abort', () => observer.disconnect(), {
+    once: true,
+  })
+}
+
+function build(session: Session, options: QueryOptions): boolean {
+  const container = q('aside.sectionsContainer', session.drawer, options)
+  if (!container) return false
+
+  const sections = qAll('aside.section', container, options)
+  if (!findPrimary(sections, options)) return false
+
+  if (!session.open) {
+    syncExplore(session, container, sections)
+    return false
+  }
+
+  setAttribute(session, container, 'data-ytr-sidebar')
+  session.container = container
+  reconcile(session, container)
+  keepInSync(session, container)
+  updateEndpointsState()
   return true
 }
 
-function observeSections(): boolean {
-  if (refactorSections()) {
-    updateEndpointsState()
-    return true
-  }
-  return false
+async function start(session: Session): Promise<void> {
+  const stored = readSidebarCollapsibles()
+  const waiting = new MutationObserver(() => {
+    if (build(session, PROBE)) waiting.disconnect()
+  })
+  waiting.observe(session.drawer, { childList: true, subtree: true })
+  session.signal.addEventListener('abort', () => waiting.disconnect(), {
+    once: true,
+  })
+  build(session, PROBE)
+
+  session.open = await stored
+  if (session.signal.aborted) return
+  if (build(session, {})) waiting.disconnect()
 }
 
-let sidebarObserved = false
+function createSession(drawer: Element, mountSignal: AbortSignal): Session {
+  return {
+    ...createScope(mountSignal),
+    drawer,
+    mountSignal,
+    open: null,
+    container: null,
+    explore: null,
+    subscriptions: null,
+  }
+}
 
-function mountSidebar(): boolean {
-  if (sidebarObserved) return true
+function mountSidebar({ signal }: FeatureContext): boolean {
+  if (signal.aborted) return false
 
-  const drawer = document.querySelector('#content.ytd-app tp-yt-app-drawer')
+  const drawer = q('aside.drawer', document, PROBE)
   if (!drawer) return false
 
-  sidebarObserved = true
-  const drawerObserver = new MutationObserver(() => {
-    if (observeSections()) {
-      drawerObserver.disconnect()
-    }
+  if (current?.drawer === drawer && current.mountSignal === signal) {
+    if (!current.container) return false
+    if (drawer.contains(current.container)) return true
+  }
+
+  current?.dispose()
+  current = createSession(drawer, signal)
+  start(current).catch((error: unknown) => {
+    logger.warn('sidebar: not mounted', error)
   })
-  drawerObserver.observe(drawer, {
-    childList: true,
-    subtree: true,
-  })
-  return true
+  return false
 }
 
 export default defineFeature({
