@@ -36,7 +36,8 @@
     #masthead #center [data-ytr-header-search-input-box] {
         height: 38px;
         margin: 0 !important;
-        padding: 0 4px 0 10px !important;
+        padding-block: 0 !important;
+        padding-inline: 10px 4px !important;
         border: none !important;
         background: transparent !important;
         box-shadow: none !important;
@@ -46,13 +47,13 @@
         box-sizing: border-box;
         width: 39px !important;
         height: 38px !important;
-        padding: 0 0 0 15px !important;
+        padding: 0 !important;
+        padding-inline-start: 15px !important;
         border: none !important;
+        border-radius: 0 !important;
+        border-start-start-radius: 38px !important;
+        border-end-start-radius: 38px !important;
         background: transparent !important;
-    }
-
-    #masthead #center [data-ytr-header-search-button] {
-        border-radius: 38px 0 0 38px !important;
     }
 
     /* YouTube's outer focus ring covers the pill border; a transparent outline still shows in forced colors. */
@@ -68,7 +69,7 @@
         display: none !important;
     }
 
-    #masthead #center:has([data-ytr-header-search-row]) #voice-search-button {
+    #masthead #center:has([data-ytr-header-search-row]) #voice-search-button:has(button) {
         display: flex;
         width: 64px;
         height: 38px;
@@ -87,23 +88,24 @@
     }
 }
 
-/* Between 40px boxes, an 8px gap leaves 24px from one 24px icon to the next. */
 #masthead #end #buttons {
-    gap: 8px;
+    --ytr-header-button-gap: 8px;
+    gap: var(--ytr-header-button-gap);
 }
 
 #masthead #end #buttons > * {
     margin: 0 !important;
 }
 
-/* The avatar photo fills its box, while the icons have about 3px of inner padding. */
 #masthead #avatar-btn {
+    --ytr-header-avatar-optical-offset: 5px;
     display: flex;
     align-items: center;
     justify-content: center;
     width: 40px !important;
     height: 40px !important;
-    margin: 0 0 0 5px !important;
+    margin: 0 !important;
+    margin-inline-start: var(--ytr-header-avatar-optical-offset) !important;
     padding: 0 !important;
     border-radius: 50%;
 }

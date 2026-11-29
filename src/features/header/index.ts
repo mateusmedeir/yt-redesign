@@ -13,10 +13,17 @@ const HOOKS = {
 
 const PROBE: QueryOptions = { silent: true }
 
+interface Part {
+  slot: SelectorKey
+  sync(session: Session): boolean
+}
+
 interface Session {
   masthead: Element
+  signal: AbortSignal
   mountSignal: AbortSignal
   anchors: Set<Element>
+  partsWithoutSlot: Set<Part>
   keepInSync: MutationObserver
   dispose(): void
 }
@@ -82,10 +89,28 @@ function syncEndButtons(session: Session): boolean {
   return true
 }
 
-function sync(session: Session): boolean {
-  const searchReady = syncSearch(session)
-  const endButtonsReady = syncEndButtons(session)
-  return searchReady && endButtonsReady
+const PARTS: readonly Part[] = [
+  { slot: 'header.center', sync: syncSearch },
+  { slot: 'header.end', sync: syncEndButtons },
+]
+
+function waitUntilReady(session: Session, slot: Element, part: Part): void {
+  if (part.sync(session)) return
+  const waiting = new MutationObserver(() => {
+    if (part.sync(session)) waiting.disconnect()
+  })
+  waiting.observe(slot, { childList: true, subtree: true })
+  session.signal.addEventListener('abort', () => waiting.disconnect())
+}
+
+function attachParts(session: Session): void {
+  session.partsWithoutSlot.forEach((part) => {
+    const slot = q(part.slot, session.masthead, PROBE)
+    if (!slot) return
+    session.partsWithoutSlot.delete(part)
+    session.anchors.add(slot)
+    waitUntilReady(session, slot, part)
+  })
 }
 
 function createSession(masthead: Element, mountSignal: AbortSignal): Session {
@@ -93,26 +118,23 @@ function createSession(masthead: Element, mountSignal: AbortSignal): Session {
   const { signal } = controller
   const session: Session = {
     masthead,
+    signal,
     mountSignal,
     anchors: new Set(),
-    keepInSync: new MutationObserver(() => sync(session)),
+    partsWithoutSlot: new Set(PARTS),
+    keepInSync: new MutationObserver(() =>
+      PARTS.forEach((part) => part.sync(session)),
+    ),
     dispose: () => controller.abort(),
   }
-  const waitForAnchors = new MutationObserver(() => {
-    if (sync(session)) waitForAnchors.disconnect()
-  })
 
   mountSignal.addEventListener('abort', session.dispose, { signal })
   signal.addEventListener('abort', () => {
-    waitForAnchors.disconnect()
     session.keepInSync.disconnect()
     removeHooks(masthead)
     if (current === session) current = null
   })
 
-  if (!sync(session)) {
-    waitForAnchors.observe(masthead, { childList: true, subtree: true })
-  }
   return session
 }
 
@@ -133,10 +155,11 @@ function mountHeader({ signal }: FeatureContext): boolean {
 
   const masthead = q('header.masthead', document, PROBE)
   if (!masthead) return false
-  if (current && isStillMounted(current, masthead, signal)) return true
-
-  current?.dispose()
-  current = createSession(masthead, signal)
+  if (!current || !isStillMounted(current, masthead, signal)) {
+    current?.dispose()
+    current = createSession(masthead, signal)
+  }
+  attachParts(current)
   return true
 }
 

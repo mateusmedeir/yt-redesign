@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import header from '../../src/features/header'
+import { SELECTORS } from '../../src/youtube/selectors'
 
 const FIXTURES = {
   'logged-in': '2026-11-29-masthead-logged-in',
@@ -175,6 +176,60 @@ describe.each(['logged-in', 'logged-out'] as const)('header, %s', (auth) => {
         element.removeAttribute('data-ytr-header-search-row'),
       )
     searchbox.replaceWith(recreated)
+
+    mount()
+
+    expect(hooked('search-row')).toHaveLength(1)
+  })
+
+  it('matches only the inner search icon with its structural selector', () => {
+    const [structural] = SELECTORS['header.searchInnerIcon']
+
+    expect($$(structural)).toEqual($$('.ytSearchboxComponentInnerSearchIcon'))
+  })
+
+  it('marks the buttons and the search box rendered apart from each other', async () => {
+    const renderSearchbox = detach('yt-searchbox')
+    const renderButtons = detach('#end #buttons')
+    mount()
+
+    await afterEarlierObserversRan(renderSearchbox)
+    expect(hooked('search-row')).toHaveLength(1)
+
+    await afterEarlierObserversRan(renderButtons)
+    expect(hooked('create')).toHaveLength(auth === 'logged-in' ? 1 : 0)
+  })
+
+  it('does not watch outside #center and #end while waiting for the search box', async () => {
+    const searchbox = $('yt-searchbox')
+    searchbox.remove()
+    mount()
+
+    await afterEarlierObserversRan(() => $('#start').append(searchbox))
+
+    expect(hooked('search-row')).toHaveLength(0)
+  })
+
+  it('marks the search box while #end is missing', () => {
+    $('#end').remove()
+
+    mount()
+
+    expect(hooked('search-row')).toHaveLength(1)
+  })
+
+  it('marks Create, when signed in, while #center is missing', () => {
+    $('#center').remove()
+
+    mount()
+
+    expect(hooked('create')).toHaveLength(auth === 'logged-in' ? 1 : 0)
+  })
+
+  it('attaches a #center rendered after the mount on the next mount', () => {
+    const renderCenter = detach('#center')
+    mount()
+    renderCenter()
 
     mount()
 

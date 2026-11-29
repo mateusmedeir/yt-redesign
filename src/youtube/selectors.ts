@@ -62,6 +62,8 @@ export const SELECTORS = {
     'ytd-guide-entry-renderer a#endpoint[href="/labs"]',
   ],
   'header.masthead': ['ytd-masthead#masthead', '#masthead'],
+  'header.center': ['ytd-masthead #center', '#masthead #center'],
+  'header.end': ['ytd-masthead #end', '#masthead #end'],
   'header.searchbox': [
     '#masthead yt-searchbox',
     'yt-searchbox[role="search"]',
@@ -84,8 +86,8 @@ export const SELECTORS = {
     'yt-searchbox button.ytSearchboxComponentSearchButton',
   ],
   'header.searchInnerIcon': [
-    'yt-searchbox .ytSearchboxComponentInnerSearchIcon',
     'yt-searchbox form[action="/results"] > div:not(:has(input))',
+    'yt-searchbox .ytSearchboxComponentInnerSearchIcon',
   ],
   'header.searchSuggestions': [
     'yt-searchbox [role="listbox"]',
