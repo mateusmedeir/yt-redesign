@@ -77,6 +77,10 @@
         background: transparent !important;
     }
 
+    #masthead #center:has([data-ytr-header-search-row]) #voice-search-button:not(:has(button)) {
+        display: none !important;
+    }
+
     #masthead #center:has([data-ytr-header-search-row]) #voice-search-button ytd-button-renderer {
         width: 100%;
     }
