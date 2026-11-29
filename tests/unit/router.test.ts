@@ -225,4 +225,32 @@ describe('parity router', () => {
 
     expect(runs).toEqual([])
   })
+
+  it('logs a repeated feature error through logger.warn only once', async () => {
+    stop()
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const boom = new Error('boom')
+    let mounts = 0
+
+    stop = startRouter(
+      [
+        {
+          name: 'broken',
+          routes: 'all',
+          mount: () => {
+            mounts++
+            throw boom
+          },
+        },
+      ],
+      controller.signal,
+    )
+
+    for (const expectedMounts of [1, 2, 3]) {
+      triggerObserver()
+      await vi.waitFor(() => expect(mounts).toBe(expectedMounts), WAIT)
+    }
+
+    expect(warnSpy.mock.calls).toEqual([['[YTR]', 'router', boom]])
+  })
 })

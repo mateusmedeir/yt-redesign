@@ -17,14 +17,12 @@ export function getMultSelectValue(multSelectWrapper: Element) {
       value: option.getAttribute('value') as string,
     }
   })
-  // TODO(phase-2): throws when the attribute is missing.
-  const defaultValue = multSelectWrapper
-    .getAttribute('data-default-value')!
-    .split(',')
+  const rawDefaultValue = multSelectWrapper.getAttribute('data-default-value')
+  const defaultValue = rawDefaultValue ? rawDefaultValue.split(',') : []
 
   return {
     value: selectedValues,
-    defaultValue: defaultValue,
+    defaultValue,
   }
 }
 

@@ -15,6 +15,67 @@ function createManageCollectionButton(
   })
 }
 
+function createSubscriptionsHeader(
+  parent: Element,
+  wrapper: Element,
+  selectedCollection: string | null,
+): {
+  header: Element
+  titleSpan: HTMLSpanElement
+  titleText: HTMLSpanElement
+} {
+  const header = document.createElement('div')
+  header.classList.add('ytr-subscriptions__header')
+  parent.insertBefore(header, wrapper)
+
+  const headerTitle = document.createElement('h2')
+  headerTitle.classList.add('text', 'text-xl', 'ytr-subscriptions__title')
+  header.appendChild(headerTitle)
+
+  const titleSpan = document.createElement('span')
+  titleSpan.classList.add('ytr-subscriptions__title-span')
+  headerTitle.appendChild(titleSpan)
+
+  const titleText = document.createElement('span')
+  titleText.classList.add('ytr-subscriptions__title-text')
+  headerTitle.appendChild(titleText)
+
+  header.appendChild(
+    createButton({
+      text: 'Manage Subscriptions',
+      textSize: 'small',
+      href: '/feed/channels',
+      className: 'ytr-subscriptions__manage-subscriptions',
+    }),
+  )
+  header.appendChild(createManageCollectionButton(selectedCollection))
+
+  return { header, titleSpan, titleText }
+}
+
+function reuseSubscriptionsHeader(
+  existingHeader: Element,
+  selectedCollection: string | null,
+): {
+  header: Element
+  titleSpan: Element
+  titleText: Element
+} | null {
+  const titleSpan = existingHeader.querySelector(
+    '.ytr-subscriptions__title-span',
+  )
+  const titleText = existingHeader.querySelector(
+    '.ytr-subscriptions__title-text',
+  )
+  const manageButton = existingHeader.querySelector(
+    '.ytr-subscriptions__manage-collection',
+  )
+  if (!titleSpan || !titleText || !manageButton) return null
+
+  manageButton.replaceWith(createManageCollectionButton(selectedCollection))
+  return { header: existingHeader, titleSpan, titleText }
+}
+
 export function subscriptionsPageHeader(): boolean {
   const selectedCollection = localStorage.getItem('yt-collection-selected')
 
@@ -26,74 +87,27 @@ export function subscriptionsPageHeader(): boolean {
   // A matched descendant of ytd-browse always has a parent element.
   const parent = wrapper.parentElement!
 
-  let subscriptionsHeader = parent.querySelector('.ytr-subscriptions__header')
-  let headerTitleSpan: Element
-  let headerTitleText: Element
+  const existingHeader = parent.querySelector('.ytr-subscriptions__header')
+  const reused = existingHeader
+    ? reuseSubscriptionsHeader(existingHeader, selectedCollection)
+    : null
 
-  if (!subscriptionsHeader) {
-    subscriptionsHeader = document.createElement('div')
-    subscriptionsHeader.classList.add('ytr-subscriptions__header')
-    parent.insertBefore(subscriptionsHeader, wrapper)
-
-    const headerTitle = document.createElement('h2')
-    headerTitle.classList.add('text')
-    headerTitle.classList.add('text-xl')
-    headerTitle.classList.add('ytr-subscriptions__title')
-    subscriptionsHeader.appendChild(headerTitle)
-
-    headerTitleSpan = document.createElement('span')
-    headerTitleSpan.classList.add('ytr-subscriptions__title-span')
-    headerTitle.appendChild(headerTitleSpan)
-
-    headerTitleText = document.createElement('span')
-    headerTitleText.classList.add('ytr-subscriptions__title-text')
-    headerTitle.appendChild(headerTitleText)
-
-    const headerManageSubscriptionsButton = createButton({
-      text: 'Manage Subscriptions',
-      textSize: 'small',
-      href: '/feed/channels',
-      className: 'ytr-subscriptions__manage-subscriptions',
-    })
-    subscriptionsHeader.appendChild(headerManageSubscriptionsButton)
-
-    subscriptionsHeader.appendChild(
-      createManageCollectionButton(selectedCollection),
-    )
-  } else {
-    // TODO(phase-2): throws when the existing header is incomplete.
-    headerTitleSpan = subscriptionsHeader.querySelector(
-      '.ytr-subscriptions__title-span',
-    )!
-    headerTitleText = subscriptionsHeader.querySelector(
-      '.ytr-subscriptions__title-text',
-    )!
-
-    subscriptionsHeader.removeChild(
-      subscriptionsHeader.querySelector(
-        '.ytr-subscriptions__manage-collection',
-      )!,
-    )
-    subscriptionsHeader.appendChild(
-      createManageCollectionButton(selectedCollection),
-    )
+  if (existingHeader && !reused) {
+    existingHeader.remove()
   }
 
-  subscriptionsHeader.setAttribute(
-    'collection-selected',
-    selectedCollection || '',
-  )
-  subscriptionsHeader.setAttribute(
-    'is-collection-selected',
-    String(!!selectedCollection),
-  )
+  const { header, titleSpan, titleText } =
+    reused ?? createSubscriptionsHeader(parent, wrapper, selectedCollection)
+
+  header.setAttribute('collection-selected', selectedCollection || '')
+  header.setAttribute('is-collection-selected', String(!!selectedCollection))
 
   if (selectedCollection) {
-    headerTitleSpan.textContent = 'Collection: '
-    headerTitleText.textContent = selectedCollection
+    titleSpan.textContent = 'Collection: '
+    titleText.textContent = selectedCollection
   } else {
-    headerTitleSpan.textContent = ''
-    headerTitleText.textContent = 'Subscriptions'
+    titleSpan.textContent = ''
+    titleText.textContent = 'Subscriptions'
   }
 
   return true

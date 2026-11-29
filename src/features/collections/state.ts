@@ -1,3 +1,6 @@
+import { logger } from '../../utils/logger'
+import { entriesWhere, isPlainObject } from '../../utils/object'
+
 export interface ChannelData {
   subscribers: string
   img: string
@@ -37,17 +40,81 @@ function decodeNamesSavedAsInnerHtmlOnce(collections: Collections | null): void 
         ]),
       )
     }
-    localStorage.setItem('yt-collections', JSON.stringify(collections))
   }
-  localStorage.setItem(INNER_HTML_NAMES_DECODED, '1')
+
+  try {
+    if (collections) {
+      localStorage.setItem('yt-collections', JSON.stringify(collections))
+    }
+    localStorage.setItem(INNER_HTML_NAMES_DECODED, '1')
+  } catch (error) {
+    logger.debug('collections: decoded names not saved, retrying later', error)
+  }
+}
+
+function isChannelData(value: unknown): value is ChannelData {
+  return isPlainObject(value)
+}
+
+function validCollectionsOf(record: Record<string, unknown>): Collections {
+  return Object.fromEntries(
+    Object.entries(entriesWhere(record, isPlainObject)).map(
+      ([collection, channels]) => [
+        collection,
+        entriesWhere(channels, isChannelData),
+      ],
+    ),
+  )
+}
+
+const CORRUPT_COLLECTIONS_BACKUP = 'yt-collections-corrupt'
+
+let rawWhoseBackupFailed: string | null = null
+
+function backUpCorruptCollectionsOnce(raw: string, reason: string): void {
+  if (localStorage.getItem(CORRUPT_COLLECTIONS_BACKUP) === raw) return
+
+  try {
+    localStorage.setItem(CORRUPT_COLLECTIONS_BACKUP, raw)
+    logger.warn(
+      `collections: ${reason}, backed up to ${CORRUPT_COLLECTIONS_BACKUP}`,
+    )
+  } catch (error) {
+    if (rawWhoseBackupFailed === raw) return
+    rawWhoseBackupFailed = raw
+    logger.warn(`collections: ${reason}, backup failed`, error)
+  }
 }
 
 export function readStoredCollections(): Collections | null {
-  // A missing item reaches JSON.parse as null, which parses to null.
-  // TODO(phase-2): invalid JSON throws.
-  const collections = JSON.parse(
-    localStorage.getItem('yt-collections') as string,
-  ) as Collections | null
+  const raw = localStorage.getItem('yt-collections')
+  if (raw === null) {
+    decodeNamesSavedAsInnerHtmlOnce(null)
+    return null
+  }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    backUpCorruptCollectionsOnce(raw, 'invalid stored JSON')
+    return null
+  }
+
+  if (parsed === null) {
+    decodeNamesSavedAsInnerHtmlOnce(null)
+    return null
+  }
+
+  if (!isPlainObject(parsed)) {
+    backUpCorruptCollectionsOnce(raw, 'stored value has an unexpected shape')
+    return null
+  }
+
+  const collections = validCollectionsOf(parsed)
+  if (JSON.stringify(collections) !== JSON.stringify(parsed)) {
+    backUpCorruptCollectionsOnce(raw, 'dropped invalid collection entries')
+  }
 
   decodeNamesSavedAsInnerHtmlOnce(collections)
   return collections
@@ -57,10 +124,9 @@ export function findSubscribedChannelElement(
   channelName: string,
 ): Element | undefined {
   return collectionsState.subscribedChannelsElements.find((element) => {
-    // TODO(phase-2): throws when the card has no name element.
     const name = element
-      .querySelector('#info #text-container #text')!
-      .textContent.trim()
+      .querySelector('#info #text-container #text')
+      ?.textContent?.trim()
     return name === channelName
   })
 }

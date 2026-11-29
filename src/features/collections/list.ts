@@ -19,13 +19,12 @@ import {
 type CollectionEntry = [string, Record<string, ChannelData>]
 
 export function upsertCollectionCallback(): void {
-  // TODO(phase-2): throws when the collections page is not in the DOM.
-  collectionsPageList(
-    document.querySelector(
-      "ytd-browse[page-subtype='subscriptions-channels']",
-    )!,
-    true,
+  const wrapper = document.querySelector(
+    "ytd-browse[page-subtype='subscriptions-channels']",
   )
+  if (wrapper) {
+    collectionsPageList(wrapper, true)
+  }
 
   const asideCollectionContent = document.querySelector(
     '.collapsible-content .yt-collections__content',
@@ -181,8 +180,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
     channelWrapper.classList.add('button')
     channelWrapper.classList.add('yt-collection__channel')
     channelWrapper.onclick = () => {
-      // TODO(phase-2): throws when the card has no link.
-      channelElement.querySelector<HTMLElement>('a#main-link')!.click()
+      channelElement.querySelector<HTMLElement>('a#main-link')?.click()
     }
 
     const channelAvatar = document.createElement('img')
@@ -202,12 +200,10 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
     channelName.textContent = name
     channelTitle.appendChild(channelName)
 
-    // TODO(phase-2): throws when the card has no badge element.
-    if (
-      !channelElement.querySelector<HTMLElement>(
-        'ytd-badge-supported-renderer.ytd-channel-name',
-      )!.hidden
-    ) {
+    const verifiedBadge = channelElement.querySelector<HTMLElement>(
+      'ytd-badge-supported-renderer.ytd-channel-name',
+    )
+    if (verifiedBadge && !verifiedBadge.hidden) {
       const channelVerified = document.createElement('img')
       channelVerified.classList.add('yt-collection__channel-verified')
       channelVerified.src = icons.verified()
@@ -220,10 +216,10 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
 
     const channelSubscribers = document.createElement('p')
     channelSubscribers.classList.add('yt-collection__channel-subscribers')
-    // TODO(phase-2): throws when the card has no subscriber count.
-    channelSubscribers.textContent = channelElement
-      .querySelector('#metadata #video-count')!
-      .textContent.trim()
+    channelSubscribers.textContent =
+      channelElement
+        .querySelector('#metadata #video-count')
+        ?.textContent?.trim() || data.subscribers
     channelMetadata.appendChild(channelSubscribers)
 
     channelInfo.appendChild(channelTitle)
@@ -265,10 +261,14 @@ export function collectionsPageList(
     if (collectionToEditDialogButton) collectionToEditDialogButton.click()
 
     return true
-  } else if (existingCollections && isUpdate)
-    existingCollections.remove()
+  }
 
-  const content = wrapper.querySelector('#primary')
+  const container = wrapper.querySelector('#primary')?.firstElementChild
+  if (!container) return false
+
+  if (existingCollections && isUpdate) {
+    existingCollections.remove()
+  }
 
   const collectionsWrapper = document.createElement('div')
   collectionsWrapper.classList.add('yt-collections__collections')
@@ -277,8 +277,6 @@ export function collectionsPageList(
     collectionsWrapper.appendChild(createListItem(collection))
   })
 
-  // TODO(phase-2): throws when #primary is missing or empty.
-  const container = content!.firstChild!
   container.insertBefore(collectionsWrapper, container.firstChild)
 
   return true

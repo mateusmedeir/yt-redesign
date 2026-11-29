@@ -50,8 +50,6 @@ export function startRouter(
     if (location.href === pageState.url) return
 
     const pageManager = document.querySelector('#page-manager')
-    // TODO(phase-2): this ran after the element lookups, so a missing
-    // #page-manager threw and was swallowed. Returning early is equivalent.
     if (!pageManager) return
 
     const matched = PAGE_ROUTES.map((page) => ({
@@ -81,6 +79,14 @@ export function startRouter(
     }
   }
 
+  const warnedErrors = new Set<string>()
+  function warnOncePerError(error: unknown): void {
+    const key = String(error)
+    if (warnedErrors.has(key)) return
+    warnedErrors.add(key)
+    logger.warn('router', error)
+  }
+
   const observer = new MutationObserver(() => {
     try {
       globalFeatures.forEach((feature) =>
@@ -88,8 +94,7 @@ export function startRouter(
       )
       handleNavigation()
     } catch (error) {
-      // TODO(phase-2): errors are only visible with debug on.
-      logger.debug('router', error)
+      warnOncePerError(error)
     }
   })
 

@@ -33,8 +33,7 @@ export function createSelect(
   const selectSelectedLabel = document.createElement('p')
   selectSelectedLabel.classList.add('select__selected-label')
   const selected = options.find((option) => option.value === selectedValue)
-  // TODO(phase-2): throws when no option matches the selected value.
-  selectSelectedLabel.textContent = selected!.label
+  selectSelectedLabel.textContent = selected?.label ?? options[0]?.label ?? ''
   selectLabels.appendChild(selectSelectedLabel)
 
   const selectButtonInput = document.createElement('input')
