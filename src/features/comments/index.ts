@@ -4,7 +4,7 @@ import { parseReplyCount } from './parse'
 
 const THREAD = 'ytd-comment-thread-renderer'
 const OWN_REPLIES_EXPANDER =
-  ':scope > #replies > ytd-comment-replies-renderer > #expander'
+  ':scope > #replies:not([hidden]) > ytd-comment-replies-renderer > #expander'
 const HIDDEN = 'yt-watch-comment__expander--hidden'
 
 interface CommentControls {
@@ -192,7 +192,10 @@ function observeComments(commentsWrapper: Element, signal: AbortSignal): void {
   })
 
   commentsObserver.observe(commentsWrapper, { childList: true, subtree: true })
-  commentsWrapper.addEventListener('click', toggleReplies, { signal })
+  commentsWrapper.addEventListener('click', toggleReplies, {
+    signal,
+    capture: true,
+  })
   signal.addEventListener(
     'abort',
     () => {

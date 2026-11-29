@@ -378,6 +378,53 @@ describe('comments feature on the watch fixture', () => {
     await vi.waitFor(() => expect(pillCount(thread!)).toBe('986'), WAIT)
   })
 
+  it('shows no pill for a thread whose replies section is hidden but still holds an old label', () => {
+    const [thread] = loadFixture()
+    find(thread!, ':scope > #replies').setAttribute('hidden', '')
+
+    mount()
+
+    expect(hasRepliesPill(thread!)).toBe(false)
+  })
+
+  it('drops the pill when a recycled thread hides its replies section', async () => {
+    const [thread] = loadFixture()
+    mount()
+    expect(hasRepliesPill(thread!)).toBe(true)
+
+    find(thread!, ':scope > #replies').setAttribute('hidden', '')
+    threadList().appendChild(document.createElement('div'))
+
+    await vi.waitFor(() => expect(hasRepliesPill(thread!)).toBe(false), WAIT)
+  })
+
+  it('does not rewrite an unchanged pill count on later observer passes', async () => {
+    const [thread] = loadFixture(keepFirstThreads(FIXTURE_COMMENTS, 1))
+    mount()
+    const count = find(thread!, '.yt-watch-comment__expander p')
+
+    const shownCount = count.textContent
+    let countWrites = 0
+    Object.defineProperty(count, 'textContent', {
+      configurable: true,
+      get: () => shownCount,
+      set: () => {
+        countWrites++
+      },
+    })
+    let passTriggered = false
+    const passWatcher = new MutationObserver(() => {
+      passTriggered = true
+    })
+    passWatcher.observe(threadList(), { childList: true })
+
+    threadList().appendChild(document.createElement('div'))
+    await vi.waitFor(() => expect(passTriggered).toBe(true), WAIT)
+    passWatcher.disconnect()
+
+    expect(countWrites).toBe(0)
+  })
+
   it('restores the native replies controls when the count stops being readable', async () => {
     const [thread] = loadFixture()
     mount()
@@ -389,8 +436,11 @@ describe('comments feature on the watch fixture', () => {
 
   it.each<[string, (button: HTMLElement) => void, string]>([
     [
-      'the text span over other text in the button',
-      (button) => button.prepend('Studio42 '),
+      'the text span over the aria-label and other text in the button',
+      (button) => {
+        button.prepend('Studio42 ')
+        button.setAttribute('aria-label', '7 replies')
+      },
       '985',
     ],
     [

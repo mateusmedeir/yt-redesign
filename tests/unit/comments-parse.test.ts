@@ -23,6 +23,10 @@ describe('parseReplyCount', () => {
     ['답글 1.5천개', '1.5천'],
     ['١٢ ردًا', '١٢'],
     ['\u200f12\u200f תגובות', '12'],
+    ['\u202b985\u202c תגובות', '985'],
+    ['2 Mr yanıt', '2 Mr'],
+    ['48 லட்சம் பதில்கள்', '48 லட்சம்'],
+    ['2 கோடி பதில்கள்', '2 கோடி'],
   ])('reads the count of %j as %j', (label, count) => {
     expect(parseReplyCount(label)).toBe(count)
   })
