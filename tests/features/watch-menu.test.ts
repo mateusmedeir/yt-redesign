@@ -557,13 +557,13 @@ describe('watch-menu when the description expands', () => {
     expect(shownStats()).toEqual(['12 views', 'May 1, 2026'])
   })
 
-  it('keeps a magnitude written as a word', async () => {
+  it('formats the full count when the collapsed magnitude was a word', async () => {
     setVisibleLine('7 mil visualizações', 'há 6 dias')
     mount()
 
     await expandDescription('7.034 visualizações', '23 de nov. de 2026')
 
-    expect(shownStats()).toEqual(['7 mil visualizações', '23 de nov. de 2026'])
+    expect(shownStats()).toEqual([compact(7034), '23 de nov. de 2026'])
   })
 
   it('formats the full count compactly when it never saw the collapsed line', () => {
@@ -600,6 +600,183 @@ describe('watch-menu when the description expands', () => {
     setVisibleLine('2,345 watching now', 'Started streaming 2 hours ago')
 
     await vi.waitFor(() => expect(shownStats()[0]).toBe(compact(2345)), WAIT)
+  })
+})
+
+describe('watch-menu on a live video', () => {
+  const started = 'Started streaming on Nov 27, 2026'
+
+  beforeEach(() => {
+    document.body.innerHTML = fixtures.public
+  })
+
+  const countLabel = () => $('#view-count', infoText())
+
+  function renderCollapsedLive(count: string, date = started): void {
+    metadata().setAttribute('description-collapsed', '')
+    countLabel().setAttribute('aria-label', `${count}  `)
+    setVisibleLine(date, '', '', '')
+    const tooltip = document.createElement('tp-yt-paper-tooltip')
+    tooltip.innerHTML = '<div id="tooltip"></div>'
+    tooltip.firstElementChild!.textContent = `${count} • ${date} • #news`
+    infoText().append(tooltip)
+  }
+
+  async function expandLive(): Promise<void> {
+    await afterEarlierObserversRan(() => {
+      metadata().removeAttribute('description-collapsed')
+      $('tp-yt-paper-tooltip', infoText()).remove()
+    })
+  }
+
+  it.each([
+    ['under a thousand', '696 watching now', () => '696 watching now'],
+    ['over a thousand', '1,696 watching now', () => compact(1696)],
+  ])(
+    'keeps the block while the description is expanded, %s',
+    async (_, count, shown) => {
+      renderCollapsedLive(count)
+      mount()
+      const collapsed = shownStats()
+
+      await expandLive()
+
+      expect(collapsed).toEqual([shown(), started])
+      expect(shownStats()).toEqual(collapsed)
+      expect(blocks()).toHaveLength(1)
+      expect(nativeLineIsHidable()).toBe(true)
+    },
+  )
+
+  it('follows the count while expanded, when only the label changes', async () => {
+    renderCollapsedLive('696 watching now')
+    mount()
+    await expandLive()
+
+    countLabel().setAttribute('aria-label', '702 watching now')
+
+    await vi.waitFor(
+      () => expect(shownStats()).toEqual(['702 watching now', started]),
+      WAIT,
+    )
+  })
+
+  it('follows the label of a count node YouTube re-created', async () => {
+    renderCollapsedLive('696 watching now')
+    mount()
+    await expandLive()
+    const replacement = countLabel().cloneNode(true) as HTMLElement
+    await afterEarlierObserversRan(() => countLabel().replaceWith(replacement))
+
+    replacement.setAttribute('aria-label', '702 watching now')
+
+    await vi.waitFor(
+      () => expect(shownStats()[0]).toBe('702 watching now'),
+      WAIT,
+    )
+  })
+
+  it('stops following the label on abort', async () => {
+    renderCollapsedLive('696 watching now')
+    mount()
+    controller.abort()
+
+    await afterEarlierObserversRan(() => {
+      countLabel().setAttribute('aria-label', '702 watching now')
+      infoText().append(document.createElement('span'))
+    })
+
+    expect(blocks()).toEqual([])
+    expect(nativeLineIsHidable()).toBe(false)
+  })
+
+  it.each(['2026/11/27 に配信開始', '2026年11月27日にライブ配信開始'])(
+    'does not take a date that opens with digits for the count: %s',
+    async (date) => {
+      renderCollapsedLive('696 watching now', date)
+      mount()
+
+      await expandLive()
+
+      expect(shownStats()).toEqual(['696 watching now', date])
+    },
+  )
+
+  it('does not freeze a count written in the line while expanded', async () => {
+    setVisibleLine('856 watching now', started)
+    mount()
+    await expandDescription('856 watching now', started)
+
+    setVisibleLine('902 watching now', started)
+
+    await vi.waitFor(
+      () => expect(shownStats()[0]).toBe('902 watching now'),
+      WAIT,
+    )
+  })
+})
+
+describe('watch-menu when YouTube re-creates the metadata in two steps', () => {
+  beforeEach(() => {
+    document.body.innerHTML = fixtures.public
+  })
+
+  async function removeInfoLine(): Promise<() => void> {
+    const wrapper = $('#bottom-row')
+    const content = Array.from(wrapper.children)
+    const restamped = content.map((child) => child.cloneNode(true) as Element)
+    restamped.forEach((child) => {
+      for (const element of [child, ...child.querySelectorAll('*')]) {
+        element.removeAttribute('data-ytr-watch-info-text')
+      }
+    })
+    const emptyWrapper = wrapper.cloneNode(false) as Element
+    await afterEarlierObserversRan(() => wrapper.replaceWith(emptyWrapper))
+    return () => emptyWrapper.append(...restamped)
+  }
+
+  it('removes the stale block at once and recovers when the nodes arrive', async () => {
+    mount()
+    const stale = infoText()
+
+    const fillWrapper = await removeInfoLine()
+
+    expect(blocks()).toEqual([])
+    expect(stale.hasAttribute('data-ytr-watch-info-text')).toBe(false)
+    expect(collapsedButtons()).toEqual([])
+
+    await afterEarlierObserversRan(fillWrapper)
+
+    expect(blocks()).toHaveLength(1)
+    expect(nativeLineIsHidable()).toBe(true)
+    expect(collapsedButtons()).toHaveLength(4)
+  })
+
+  it('stops waiting for the nodes on abort', async () => {
+    mount()
+    const fillWrapper = await removeInfoLine()
+
+    controller.abort()
+    await afterEarlierObserversRan(fillWrapper)
+
+    expect(blocks()).toEqual([])
+    expect(hookedElements()).toEqual([])
+  })
+
+  it('stops waiting once a mount finds the nodes first', async () => {
+    mount()
+    const fillWrapper = await removeInfoLine()
+    const nextNavigation = new AbortController()
+
+    fillWrapper()
+    mount(nextNavigation.signal)
+    await afterEarlierObserversRan(() =>
+      metadata().append(document.createElement('div')),
+    )
+    nextNavigation.abort()
+
+    expect(blocks()).toEqual([])
+    expect(hookedElements()).toEqual([])
   })
 })
 

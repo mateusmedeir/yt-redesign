@@ -82,6 +82,7 @@ export const SELECTORS = {
     '.yt-spec-button-shape-next__button-text-content',
   ],
   'watch.infoText': ['#ytd-watch-info-text', 'ytd-watch-info-text'],
+  'watch.viewCount': ['#view-count'],
   'watch.infoTooltip': ['tp-yt-paper-tooltip #tooltip', '#tooltip'],
   'watch.infoSegment': ['#info > span', 'yt-formatted-string > span'],
   // The stylesheet targets these stable anchors directly; listed for the canary.

@@ -33,6 +33,7 @@ interface StatsBlock {
 }
 
 let current: Session | null = null
+let recovery: AbortController | null = null
 
 function anchorsIn(metadata: Element): Anchors | null {
   const topRow = q('watch.topRow', metadata, PROBE)
@@ -146,9 +147,26 @@ function observeReplacements(
 }
 
 function startSession(anchors: Anchors, mountSignal: AbortSignal): void {
+  recovery?.abort()
   current?.dispose()
   current = createSession(anchors, mountSignal)
   current.sync()
+}
+
+function recoverWhenStamped(
+  metadata: Element,
+  mountSignal: AbortSignal,
+): void {
+  const controller = new AbortController()
+  const { signal } = controller
+  recovery = controller
+  const observer = new MutationObserver(() => {
+    const anchors = findAnchors()
+    if (anchors) startSession(anchors, mountSignal)
+  })
+  observer.observe(metadata, { childList: true, subtree: true })
+  signal.addEventListener('abort', () => observer.disconnect())
+  mountSignal.addEventListener('abort', () => controller.abort(), { signal })
 }
 
 function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
@@ -156,8 +174,17 @@ function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
   const { signal } = controller
   const block = createStatsBlock()
   const readStats = createStatsReader(anchors.metadata)
-  const refreshStats = () =>
+  const countLabelObserver = new MutationObserver(() => refreshStats())
+  const refreshStats = () => {
+    const viewCount = q('watch.viewCount', anchors.infoText, PROBE)
+    if (viewCount) {
+      countLabelObserver.observe(viewCount, {
+        attributes: true,
+        attributeFilter: ['aria-label'],
+      })
+    }
     syncStats(anchors, block, readStats(anchors.infoText))
+  }
 
   const statsObserver = new MutationObserver(refreshStats)
   statsObserver.observe(anchors.infoText, {
@@ -171,8 +198,10 @@ function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
   // YouTube may re-create the anchors without a navigation, so without a mount.
   const replacementObserver = new MutationObserver(() => {
     if (anchors.actions.isConnected && anchors.infoText.isConnected) return
+    session.dispose()
     const replacements = findAnchors()
     if (replacements) startSession(replacements, mountSignal)
+    else recoverWhenStamped(anchors.metadata, mountSignal)
   })
   observeReplacements(replacementObserver, anchors)
 
@@ -191,6 +220,7 @@ function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
     statsObserver.disconnect()
     buttonsObserver.disconnect()
     replacementObserver.disconnect()
+    countLabelObserver.disconnect()
     block.root.remove()
     removeHooks(anchors)
     if (current === session) current = null

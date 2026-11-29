@@ -14,6 +14,8 @@ const GROUPED_EXACT_COUNT =
 const ABBREVIATED_COUNT =
   /(?<!\d|\d[.,])\d+(?:[.,]\d+)?(?:[KMB](?!\p{L})|[천만억万萬億亿])/u
 const OPENS_WITH_COUNT = /^\d/
+const DATE_OPENING_WITH_DIGITS =
+  /^(?:\d{1,4}[./-]\s?\d{1,2}[./-]\s?\d|\d{4}\s?[年년])/
 const HASHTAG_OR_ADDRESS = /^(?:#|https?:)/
 const SMALLEST_COMPACTED_COUNT = 1000
 
@@ -42,6 +44,14 @@ function fromExactCount(segment: string): string | undefined {
   return count < SMALLEST_COMPACTED_COUNT ? segment : compact(count)
 }
 
+function hasCount(segment: string): boolean {
+  return (
+    GROUPED_EXACT_COUNT.test(segment) ||
+    ABBREVIATED_COUNT.test(segment) ||
+    (OPENS_WITH_COUNT.test(segment) && !DATE_OPENING_WITH_DIGITS.test(segment))
+  )
+}
+
 function isDate(segment: string): boolean {
   return (
     !!segment &&
@@ -51,12 +61,20 @@ function isDate(segment: string): boolean {
   )
 }
 
-function toStats([views = '', ...rest]: string[]): Stats {
-  return { views, date: rest.find(isDate) ?? '' }
+function toStats(segments: string[]): Stats {
+  const [first = '', ...rest] = segments
+  return hasCount(first)
+    ? { views: first, date: rest.find(isDate) ?? '' }
+    : { views: '', date: segments.find(isDate) ?? '' }
 }
 
 function isLink(segment: Element): boolean {
   return Array.from(segment.children).some((child) => child.localName === 'a')
+}
+
+function viewCountLabel(infoText: Element): string {
+  const viewCount = q('watch.viewCount', infoText, PROBE)
+  return viewCount?.getAttribute('aria-label')?.trim() ?? ''
 }
 
 function tooltipLine(infoText: Element): Stats {
@@ -83,11 +101,7 @@ function wholeCount(views: string): string | undefined {
 export function createStatsReader(
   metadata: Element,
 ): (infoText: Element) => Stats | null {
-  let lastCollapsed: {
-    video: string | null
-    views: string
-    abbreviatedByYouTube: boolean
-  } | null = null
+  let lastAbbreviation: { video: string | null; views: string } | null = null
 
   return (infoText) => {
     const video = metadata.getAttribute('video-id')
@@ -96,26 +110,25 @@ export function createStatsReader(
 
     const abbreviated = visible.views.match(ABBREVIATED_COUNT)?.[0]
     const fullCount = visible.views.match(GROUPED_EXACT_COUNT)?.[0]
-    const remembered = lastCollapsed?.video === video ? lastCollapsed : null
     // YouTube may write the full count before it drops the collapsed attribute.
-    const fullCountReplacedAbbreviation =
-      !!fullCount && !!remembered?.abbreviatedByYouTube
-    const showsExpandedLine =
-      !metadata.hasAttribute('description-collapsed') ||
-      fullCountReplacedAbbreviation
+    const lineMayBeExpanded =
+      !!fullCount || !metadata.hasAttribute('description-collapsed')
+    const remembered =
+      lineMayBeExpanded && lastAbbreviation?.video === video
+        ? lastAbbreviation.views
+        : undefined
 
     const views =
-      (showsExpandedLine ? remembered?.views : undefined) ??
       abbreviated ??
+      remembered ??
+      fromExactCount(viewCountLabel(infoText)) ??
       fromExactCount(tooltip.views) ??
       (fullCount ? compact(numberOf(fullCount)) : undefined) ??
       wholeCount(visible.views)
     const date = tooltip.date || visible.date
     if (!views || !date) return null
 
-    if (!showsExpandedLine) {
-      lastCollapsed = { video, views, abbreviatedByYouTube: !!abbreviated }
-    }
+    if (abbreviated) lastAbbreviation = { video, views: abbreviated }
     return { views, date }
   }
 }
