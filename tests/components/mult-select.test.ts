@@ -117,6 +117,23 @@ describe('mult-select', () => {
     },
   )
 
+  it('closes only the open dropdown, not its dialog, on a backdrop click', () => {
+    const content = createMultSelect('Channels', 'channels', 'Search', [
+      option('Alpha'),
+    ])
+    const dialog = createDialog({ title: 'Manage', content, onSubmit: () => {} })
+    onTestFinished(() => dialog.remove())
+    dialog.showModal()
+    const multSelect = content.querySelector('.ytr-mult-select')!
+    content.querySelector<HTMLInputElement>('.ytr-mult-select__input')!.focus()
+    expect(multSelect.getAttribute('active')).toBe('true')
+
+    dialog.click()
+
+    expect(dialog.open).toBe(true)
+    expect(multSelect.getAttribute('active')).toBe('false')
+  })
+
   it('names each chip remove button after its channel', () => {
     const wrapper = mountMultSelect([
       option('Alpha', true),

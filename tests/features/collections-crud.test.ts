@@ -15,6 +15,9 @@ const CHANNELS_FIXTURE = readFileSync(
   resolve(__dirname, '../fixtures/channels/2026-11-28.html'),
   'utf8',
 )
+const CHANNELS_PAGE = Object.assign(document.createElement('template'), {
+  innerHTML: CHANNELS_FIXTURE,
+})
 const PLACEHOLDER_AVATAR =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
 
@@ -69,7 +72,7 @@ afterEach(() => mounted.abort())
 function mountChannelsPage(stored: Collections = STORED): void {
   localStorage.setItem('ytr-collections-names-migrated', '1')
   localStorage.setItem('yt-collections', JSON.stringify(stored))
-  document.body.innerHTML = CHANNELS_FIXTURE
+  document.body.replaceChildren(document.importNode(CHANNELS_PAGE.content, true))
   document
     .querySelectorAll<HTMLImageElement>('ytd-channel-renderer #avatar img')
     .forEach((img) => {

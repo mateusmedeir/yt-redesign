@@ -215,18 +215,18 @@ export function createMultSelect(
       })
   })
 
-  window.addEventListener(
-    'click',
-    (event) => {
-      if (
-        multSelect.getAttribute('active') === 'true' &&
-        !multSelect.contains(event.target as Node | null)
-      ) {
-        multSelect.setAttribute('active', 'false')
-      }
-    },
-    { capture: true },
+  const clicksInsideMultSelect = new WeakSet<Event>()
+  multSelect.addEventListener('click', (event) =>
+    clicksInsideMultSelect.add(event),
   )
+  window.addEventListener('click', (event) => {
+    if (
+      multSelect.getAttribute('active') === 'true' &&
+      !clicksInsideMultSelect.has(event)
+    ) {
+      multSelect.setAttribute('active', 'false')
+    }
+  })
 
   window.addEventListener('keydown', (event) => {
     if (
