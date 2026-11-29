@@ -39,9 +39,16 @@ function decodeNamesSavedAsInnerHtmlOnce(collections: Collections | null): void 
         ]),
       )
     }
-    localStorage.setItem('yt-collections', JSON.stringify(collections))
   }
-  localStorage.setItem(INNER_HTML_NAMES_DECODED, '1')
+
+  try {
+    if (collections) {
+      localStorage.setItem('yt-collections', JSON.stringify(collections))
+    }
+    localStorage.setItem(INNER_HTML_NAMES_DECODED, '1')
+  } catch (error) {
+    logger.debug('collections: decoded names not saved, retrying later', error)
+  }
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -76,6 +83,8 @@ function validCollectionsOf(record: Record<string, unknown>): Collections {
 
 const CORRUPT_COLLECTIONS_BACKUP = 'yt-collections-corrupt'
 
+let rawWhoseBackupFailed: string | null = null
+
 function backUpCorruptCollectionsOnce(raw: string, reason: string): void {
   if (localStorage.getItem(CORRUPT_COLLECTIONS_BACKUP) === raw) return
 
@@ -85,7 +94,9 @@ function backUpCorruptCollectionsOnce(raw: string, reason: string): void {
       `collections: ${reason}, backed up to ${CORRUPT_COLLECTIONS_BACKUP}`,
     )
   } catch (error) {
-    logger.debug(`collections: ${reason}, backup failed`, error)
+    if (rawWhoseBackupFailed === raw) return
+    rawWhoseBackupFailed = raw
+    logger.warn(`collections: ${reason}, backup failed`, error)
   }
 }
 

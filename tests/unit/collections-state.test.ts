@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   collectionsState,
@@ -10,6 +10,10 @@ beforeEach(() => {
   collectionsState.collections = null
   collectionsState.subscribedChannels = {}
   collectionsState.subscribedChannelsElements = []
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
 })
 
 describe('collections state', () => {
@@ -47,21 +51,24 @@ describe('collections state', () => {
     },
   )
 
-  it('still reads the collections when the backup cannot be written', () => {
-    const setItem = Storage.prototype.setItem
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
-      this: Storage,
-      key: string,
-      value: string,
-    ) {
-      if (key === 'yt-collections-corrupt') {
-        throw new DOMException('quota', 'QuotaExceededError')
-      }
-      setItem.call(this, key, value)
+  it('still reads the collections and warns once when the backup cannot be written', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const storage = localStorage
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.getItem(key),
+      setItem: (key: string, value: string) => {
+        if (key === 'yt-collections-corrupt') {
+          throw new DOMException('quota', 'QuotaExceededError')
+        }
+        storage.setItem(key, value)
+      },
     })
-    localStorage.setItem('yt-collections', '{"Broken":null,"Music":{}}')
+    storage.setItem('yt-collections', '{"Broken":null,"Music":{}}')
 
     expect(readStoredCollections()).toEqual({ Music: {} })
+    expect(readStoredCollections()).toEqual({ Music: {} })
+    expect(storage.getItem('yt-collections-corrupt')).toBeNull()
+    expect(warnSpy.mock.calls).toHaveLength(1)
   })
 
   it('backs up unreadable collections once and warns once across repeated reads', () => {

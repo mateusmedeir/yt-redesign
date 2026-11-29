@@ -272,6 +272,47 @@ describe('subscriptions feature null safety and resilient observers', () => {
     },
   )
 
+  it.each([['CodeTV'], ['とCodeTV']])(
+    'does not match a saved channel that ends a word inside the collaborator "%s"',
+    (collaboratorText) => {
+      const card = createCollaborationCard(['Codecon', collaboratorText])
+      expect(selectionOfCard(card, 'Foco', ['TV'])).toBe('false')
+    },
+  )
+
+  it('matches a collaborator written without any conjunction', () => {
+    const card = createCollaborationCard(['Codecon', 'Curso em Vídeo'])
+    expect(selectionOfCard(card, 'Foco', ['Curso em Vídeo'])).toBe('true')
+  })
+
+  it('matches saved names with irregular spaces and a main channel wrapped in bidi isolates', () => {
+    const collaborationCard = createCollaborationCard(['Codecon', 'and Foo Bar'])
+    expect(selectionOfCard(collaborationCard, 'Foco', ['Foo\u00a0Bar'])).toBe(
+      'true',
+    )
+
+    const isolatedMainChannel = createCollaborationCard([
+      '\u2068Curso em Vídeo\u2069',
+      'and Codecon',
+    ])
+    expect(
+      selectionOfCard(isolatedMainChannel, 'Foco', ['Curso em Vídeo']),
+    ).toBe('true')
+  })
+
+  it('reads collaborators only from the first byline row', () => {
+    const card = createCollaborationCard(['Codecon', 'e Curso em Vídeo'])
+    const secondRow = document.createElement('div')
+    secondRow.setAttribute('role', 'group')
+    const unrelatedText = document.createElement('span')
+    unrelatedText.setAttribute('role', 'text')
+    unrelatedText.textContent = 'Vídeo'
+    secondRow.appendChild(unrelatedText)
+    card.querySelector('yt-content-metadata-view-model')!.appendChild(secondRow)
+
+    expect(selectionOfCard(card, 'Foco', ['Vídeo'])).toBe('false')
+  })
+
   it('does not match a saved channel whose name is only the last word of a collaborator', () => {
     const card = createCollaborationCard(['Codecon', 'e Curso em Vídeo'])
     expect(selectionOfCard(card, 'Foco', ['Vídeo'])).toBe('false')

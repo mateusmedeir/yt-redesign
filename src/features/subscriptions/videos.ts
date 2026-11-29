@@ -58,7 +58,7 @@ function channelsOf(video: Element): VideoChannels | null {
 
 interface VideoCollections {
   collections: string[]
-  mayBelongToOtherCollections: boolean
+  hasChannelsMissingFromByline: boolean
 }
 
 function collectionsOfVideo(video: Element): VideoCollections | null {
@@ -72,7 +72,7 @@ function collectionsOfVideo(video: Element): VideoCollections | null {
   ]
   return {
     collections: [...new Set(collections)],
-    mayBelongToOtherCollections: channels.hasChannelsMissingFromByline,
+    hasChannelsMissingFromByline: channels.hasChannelsMissingFromByline,
   }
 }
 
@@ -87,14 +87,15 @@ function markVideos(videosWrapper: Element): void {
     const videoCollections = collectionsOfVideo(video)
     if (!videoCollections) return
 
-    const { collections, mayBelongToOtherCollections } = videoCollections
+    const { collections, hasChannelsMissingFromByline } = videoCollections
     video.setAttribute('collections', collections.join(','))
 
     const isSelected = selectedCollection
       ? collections.includes(selectedCollection)
       : true
 
-    if (!isSelected && mayBelongToOtherCollections) {
+    const cannotRuleOutSelection = !isSelected && hasChannelsMissingFromByline
+    if (cannotRuleOutSelection) {
       video.removeAttribute('is-collection-selected')
       return
     }
