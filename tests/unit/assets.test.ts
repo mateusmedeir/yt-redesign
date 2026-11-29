@@ -15,6 +15,7 @@ const ICON_FILES: Record<keyof typeof icons, string> = {
   collections: 'collections-icon.svg',
   collectionsActive: 'collections-a-icon.svg',
   comments: 'comments-icon.svg',
+  delete: 'delete-icon.svg',
   explore: 'explore-icon.svg',
   exploreActive: 'explore-a-icon.svg',
   stickyPlayer: 'sticky-player-icon.svg',

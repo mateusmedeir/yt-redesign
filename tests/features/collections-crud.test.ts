@@ -9,6 +9,7 @@ import {
   type Collections,
   collectionsState,
 } from '../../src/features/collections/state'
+import { icons } from '../../src/utils/assets'
 import { pressEnter } from '../implicit-submission'
 
 const CHANNELS_FIXTURE = readFileSync(
@@ -431,9 +432,7 @@ describe('deleting a collection', () => {
     expect(button.textContent).toBe('')
     expect(button.getAttribute('aria-label')).toBe('Delete collection')
     expect(button.title).toBe('Delete collection')
-    expect(button.querySelector('img')!.src).toMatch(
-      /\/assets\/delete-icon\.svg$/,
-    )
+    expect(button.querySelector('img')!.src).toBe(icons.delete())
     expect(dialog.querySelector('.ytr-dialog__buttons')!.textContent).toBe(
       'CancelSave',
     )
