@@ -286,16 +286,6 @@ ytd-browse[page-subtype="subscriptions-channels"]:has(.ytr-channel-collections__
     opacity: 0.5;
 }
 
-.ytr-collections__delete-announcement {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-}
-
-.ytr-collections__delete[data-ytr-armed] img {
-    opacity: 1;
-    filter: brightness(0) saturate(100%) invert(24%) sepia(96%) saturate(6047%) hue-rotate(347deg) brightness(98%) contrast(113%);
+.ytr-collections__delete-message {
+    overflow-wrap: anywhere;
 }

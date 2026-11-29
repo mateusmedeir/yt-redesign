@@ -33,27 +33,32 @@ const STORED: Collections = {
 }
 
 let mounted: AbortController
-let now: number
-
-const advanceTime = (milliseconds: number) => {
-  now += milliseconds
-}
 
 const deleteButtonOf = (dialog: Element) =>
   dialog.querySelector<HTMLButtonElement>(
     '.ytr-dialog__header-actions .ytr-collections__delete',
   )!
 
+const confirmationDialogs = () =>
+  Array.from(
+    document.querySelectorAll<HTMLDialogElement>('dialog.ytr-dialog'),
+  ).filter(
+    (dialog) =>
+      dialog.querySelector('.ytr-dialog__title')!.textContent ===
+      'Delete collection',
+  )
+
+function openConfirmationIn(dialog: Element): HTMLDialogElement {
+  deleteButtonOf(dialog).click()
+  return confirmationDialogs().at(-1)!
+}
+
 function confirmDeleteIn(dialog: Element): void {
-  deleteButtonOf(dialog).click()
-  advanceTime(500)
-  deleteButtonOf(dialog).click()
+  buttonByText(openConfirmationIn(dialog), 'Delete').click()
 }
 
 beforeEach(() => {
   mounted = new AbortController()
-  now = 1_000
-  vi.spyOn(performance, 'now').mockImplementation(() => now)
   collectionsState.collections = null
   collectionsState.subscribedChannels = {}
   collectionsState.subscribedChannelsElements = []
@@ -97,12 +102,15 @@ function openDialog(trigger: HTMLElement): HTMLDialogElement {
   return document.querySelector<HTMLDialogElement>('dialog[open]')!
 }
 
-function openManageDialog(name: string): HTMLDialogElement {
-  const collection = document.querySelector(
-    `.yt-collections__collection[collection-name="${CSS.escape(name)}"]`,
-  )!
-  return openDialog(buttonByText(collection, 'Manage Collection'))
-}
+const manageButton = (name: string) =>
+  buttonByText(
+    Array.from(document.querySelectorAll('.yt-collections__collection')).find(
+      (collection) => collection.getAttribute('collection-name') === name,
+    )!,
+    'Manage Collection',
+  )
+
+const openManageDialog = (name: string) => openDialog(manageButton(name))
 
 function typeName(dialog: Element, name: string): void {
   const input = dialog.querySelector<HTMLInputElement>(
@@ -122,14 +130,6 @@ function toggleChannel(dialog: Element, channelName: string): void {
 
 const submitForm = (dialog: Element) =>
   dialog.querySelector('form')!.requestSubmit()
-
-const manageButton = (name: string) =>
-  buttonByText(
-    document.querySelector(
-      `.yt-collections__collection[collection-name="${CSS.escape(name)}"]`,
-    )!,
-    'Manage Collection',
-  )
 
 describe('collection names', () => {
   const dialogFor = {
@@ -413,12 +413,6 @@ describe('updating a collection', () => {
 })
 
 describe('deleting a collection', () => {
-  const expectDisarmed = (button: HTMLButtonElement) => {
-    expect(button.hasAttribute('data-ytr-armed')).toBe(false)
-    expect(button.getAttribute('aria-label')).toBe('Delete collection')
-    expect(button.title).toBe('Delete collection')
-  }
-
   it('is an icon button in the header, before the close button', () => {
     mountChannelsPage()
 
@@ -430,30 +424,79 @@ describe('deleting a collection', () => {
     )
     expect(button.type).toBe('button')
     expect(button.textContent).toBe('')
+    expect(button.getAttribute('aria-label')).toBe('Delete collection')
+    expect(button.title).toBe('Delete collection')
     expect(button.querySelector('img')!.src).toMatch(
       /\/assets\/delete-icon\.svg$/,
     )
-    expectDisarmed(button)
     expect(dialog.querySelector('.ytr-dialog__buttons')!.textContent).toBe(
       'CancelSave',
     )
   })
 
-  it('arms on the first click without deleting', () => {
+  it('opens a confirmation over "Manage Collection" without deleting', () => {
     mountChannelsPage()
     const dialog = openManageDialog('Second')
-    const button = deleteButtonOf(dialog)
+    expect(confirmationDialogs()).toEqual([])
 
-    button.click()
+    deleteButtonOf(dialog).querySelector('img')!.click()
 
-    expect(button.hasAttribute('data-ytr-armed')).toBe(true)
-    expect(button.getAttribute('aria-label')).toBe('Click again to delete')
-    expect(button.title).toBe('Click again to delete')
+    const [confirmation, ...others] = confirmationDialogs()
+    expect(others).toEqual([])
+    expect(confirmation!.open).toBe(true)
     expect(dialog.open).toBe(true)
+    expect(
+      confirmation!.querySelector('.ytr-dialog__content')!.textContent,
+    ).toBe(
+      'Are you sure you want to delete the collection "Second"? This can\'t be undone.',
+    )
+    expect(
+      Array.from(
+        confirmation!.querySelectorAll('.ytr-dialog__buttons button'),
+        (button) => [button.textContent, button.getAttribute('variant')],
+      ),
+    ).toEqual([
+      ['Cancel', 'default'],
+      ['Delete', 'accent'],
+    ])
     expect(storedCollections()).toEqual(STORED)
   })
 
-  it('deletes on the second click and refreshes the page and sidebar lists', () => {
+  it('gives the initial focus of the confirmation to Cancel alone', () => {
+    mountChannelsPage()
+
+    const confirmation = openConfirmationIn(openManageDialog('Second'))
+
+    expect(Array.from(confirmation.querySelectorAll('[autofocus]'))).toEqual([
+      buttonByText(confirmation, 'Cancel'),
+    ])
+  })
+
+  it('names the stored collection, not an unsaved rename', () => {
+    mountChannelsPage()
+    const dialog = openManageDialog('Second')
+    typeName(dialog, 'Typed')
+
+    const confirmation = openConfirmationIn(dialog)
+
+    expect(confirmation.textContent).toContain('"Second"')
+    expect(confirmation.textContent).not.toContain('Typed')
+  })
+
+  it('shows a name with markup as text', () => {
+    const nameWithMarkup = '<img src="x" onerror="alert(1)"> & "quoted"'
+    mountChannelsPage({ [nameWithMarkup]: channel('Channel A') })
+
+    const confirmation = openConfirmationIn(openManageDialog(nameWithMarkup))
+
+    const message = confirmation.querySelector(
+      '.ytr-collections__delete-message',
+    )!
+    expect(message.textContent).toContain(`"${nameWithMarkup}"`)
+    expect(message.children).toHaveLength(0)
+  })
+
+  it('deletes on Delete and refreshes the page and sidebar lists', async () => {
     mountChannelsPage()
     const sidebarList = document.createElement('div')
     sidebarList.classList.add('yt-collections__content')
@@ -467,6 +510,8 @@ describe('deleting a collection', () => {
     confirmDeleteIn(dialog)
 
     expect(dialog.open).toBe(false)
+    await vi.waitFor(() => expect(confirmationDialogs()).toEqual([]))
+    expect(document.querySelector('dialog[open]')).toBeNull()
     expect(storedNames()).toEqual(['First', 'Third'])
     expect(Object.keys(collectionsState.collections!)).toEqual([
       'First',
@@ -478,7 +523,23 @@ describe('deleting a collection', () => {
     ).toEqual(['First', 'Third'])
   })
 
-  it.each<[string, (dialog: HTMLDialogElement) => void]>([
+  it('does not send focus back to the trash button after Delete', () => {
+    mountChannelsPage()
+    const dialog = openManageDialog('Second')
+    let returnedToTrash = false
+    deleteButtonOf(dialog).addEventListener('focus', () => {
+      returnedToTrash = true
+    })
+
+    confirmDeleteIn(dialog)
+
+    expect(returnedToTrash).toBe(false)
+  })
+
+  describe.each<[string, (confirmation: HTMLDialogElement) => void]>([
+    ['Cancel', (dialog) => buttonByText(dialog, 'Cancel').click()],
+    ['a native close, as on Escape', (dialog) => dialog.close()],
+    ['a backdrop click', (dialog) => dialog.click()],
     [
       'the close button',
       (dialog) =>
@@ -486,114 +547,41 @@ describe('deleting a collection', () => {
           .querySelector<HTMLElement>('.ytr-dialog__close-button')!
           .click(),
     ],
-    ['Cancel', (dialog) => buttonByText(dialog, 'Cancel').click()],
-    ['a native close, as on Escape', (dialog) => dialog.close()],
-  ])('disarms when the dialog is closed by %s', (_, close) => {
-    mountChannelsPage()
-    const dialog = openManageDialog('Second')
-    deleteButtonOf(dialog).click()
+  ])('dismissing the confirmation with %s', (_, dismiss) => {
+    it('removes only the confirmation and keeps the collection', async () => {
+      mountChannelsPage()
+      const dialog = openManageDialog('Second')
+      const confirmation = openConfirmationIn(dialog)
 
-    close(dialog)
-    const reopened = openManageDialog('Second')
+      dismiss(confirmation)
 
-    expectDisarmed(deleteButtonOf(reopened))
-    advanceTime(500)
-    deleteButtonOf(reopened).click()
-    expect(storedCollections()).toEqual(STORED)
+      await vi.waitFor(() => expect(confirmation.isConnected).toBe(false))
+      expect(dialog.open).toBe(true)
+      expect(storedCollections()).toEqual(STORED)
+      expect(listedNames()).toEqual(['First', 'Second', 'Third'])
+    })
+
+    it('returns focus to the trash button', async () => {
+      mountChannelsPage()
+      const dialog = openManageDialog('Second')
+      const confirmation = openConfirmationIn(dialog)
+      buttonByText(confirmation, 'Cancel').focus()
+
+      dismiss(confirmation)
+
+      await vi.waitFor(() =>
+        expect(document.activeElement).toBe(deleteButtonOf(dialog)),
+      )
+    })
   })
 
-  it('ignores a second click that comes too soon, as in a double click', () => {
+  it('can be confirmed after an earlier Cancel', () => {
     mountChannelsPage()
     const dialog = openManageDialog('Second')
-    const button = deleteButtonOf(dialog)
+    buttonByText(openConfirmationIn(dialog), 'Cancel').click()
 
-    button.click()
-    advanceTime(499)
-    button.click()
-
-    expect(dialog.open).toBe(true)
-    expect(button.hasAttribute('data-ytr-armed')).toBe(true)
-    expect(storedCollections()).toEqual(STORED)
-
-    advanceTime(1)
-    button.click()
+    confirmDeleteIn(dialog)
 
     expect(storedNames()).toEqual(['First', 'Third'])
-  })
-
-  it('does not let a held Enter confirm, however late the key repeats', () => {
-    mountChannelsPage()
-    const button = deleteButtonOf(openManageDialog('Second'))
-    const pressEnterOnButton = (repeat: boolean) => {
-      const keydown = new KeyboardEvent('keydown', {
-        key: 'Enter',
-        repeat,
-        bubbles: true,
-        cancelable: true,
-      })
-      if (button.dispatchEvent(keydown)) button.click()
-    }
-
-    pressEnterOnButton(false)
-    advanceTime(600)
-    pressEnterOnButton(true)
-
-    expect(storedCollections()).toEqual(STORED)
-
-    pressEnterOnButton(false)
-
-    expect(storedNames()).toEqual(['First', 'Third'])
-  })
-
-  it('disarms when focus leaves the button', () => {
-    mountChannelsPage()
-    const dialog = openManageDialog('Second')
-    const button = deleteButtonOf(dialog)
-    button.focus()
-    button.click()
-
-    dialog
-      .querySelector<HTMLInputElement>("[data-name='collection-name'] input")!
-      .focus()
-
-    expectDisarmed(button)
-  })
-
-  it.each([
-    '.ytr-dialog__title',
-    "[data-name='collection-name'] input",
-    '.ytr-dialog__content',
-  ])('disarms on a click elsewhere in the dialog (%s)', (elsewhere) => {
-    mountChannelsPage()
-    const dialog = openManageDialog('Second')
-    deleteButtonOf(dialog).click()
-
-    dialog.querySelector<HTMLElement>(elsewhere)!.click()
-
-    expectDisarmed(deleteButtonOf(dialog))
-  })
-
-  it('stays armed on a click on its icon', () => {
-    mountChannelsPage()
-    const button = deleteButtonOf(openManageDialog('Second'))
-    button.click()
-
-    button.querySelector('img')!.click()
-
-    expect(button.hasAttribute('data-ytr-armed')).toBe(true)
-  })
-
-  it('announces the armed state in a live region of the dialog', () => {
-    mountChannelsPage()
-    const dialog = openManageDialog('Second')
-    const status = dialog.querySelector('[role="status"]')!
-    expect(status.getAttribute('aria-live')).toBe('polite')
-    expect(status.textContent).toBe('')
-
-    deleteButtonOf(dialog).click()
-    expect(status.textContent).toBe('Click again to delete')
-
-    dialog.close()
-    expect(status.textContent).toBe('')
   })
 })

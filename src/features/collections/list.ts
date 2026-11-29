@@ -125,7 +125,7 @@ function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
   const formContent = createFormContent([nameInput, channelsMultSelect])
   formContent.classList.add('yt-collections__form')
 
-  const deleteButton = createDeleteButton(() => {
+  const deleteButton = createDeleteButton(collection[0], () => {
     const neighbour = deleteCollection(collection[0])
     dialog.close()
     upsertCollectionCallback()
@@ -138,14 +138,7 @@ function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
     onSubmit: submitUpdateForm,
     submitText: 'Save',
     validateForm: validateUpdateForm,
-    headerAction: deleteButton.button,
-  })
-  dialog.appendChild(deleteButton.announcement)
-  dialog.addEventListener('close', deleteButton.disarm)
-  dialog.addEventListener('click', (event) => {
-    if (!deleteButton.button.contains(event.target as Node)) {
-      deleteButton.disarm()
-    }
+    headerAction: deleteButton,
   })
 
   return dialog

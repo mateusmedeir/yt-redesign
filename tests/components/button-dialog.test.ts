@@ -58,6 +58,21 @@ describe('buttons and dialogs', () => {
     expect(extra.hasAttribute('autofocus')).toBe(false)
   })
 
+  it('moves the initial focus to Cancel alone when asked', () => {
+    const dialog = createDialog({
+      content: document.createElement('p'),
+      onSubmit: () => {},
+      initialFocus: 'cancel',
+    })
+
+    expect(
+      Array.from(
+        dialog.querySelectorAll('[autofocus]'),
+        (element) => element.textContent,
+      ),
+    ).toEqual(['Cancel'])
+  })
+
   it('names the close button and treats its icon as decoration', () => {
     const close = createFormDialog().querySelector(
       '.ytr-dialog__close-button',

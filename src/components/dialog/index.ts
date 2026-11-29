@@ -8,6 +8,7 @@ export interface DialogOptions {
   onSubmit?: ((event: SubmitEvent) => void | (() => void)) | null
   submitText?: string
   headerAction?: HTMLButtonElement | null
+  initialFocus?: 'close' | 'cancel'
   validateForm?: ((form: HTMLElement) => boolean) | null
 }
 
@@ -18,6 +19,7 @@ export function createDialog({
   onSubmit = null,
   submitText = 'Submit',
   headerAction = null,
+  initialFocus = 'close',
   validateForm = null,
 }: DialogOptions): HTMLDialogElement {
   const dialog = document.createElement('dialog')
@@ -72,7 +74,7 @@ export function createDialog({
   dialogCloseButton.classList.add('button')
   dialogCloseButton.classList.add('ytr-dialog__icon-button')
   dialogCloseButton.classList.add('ytr-dialog__close-button')
-  dialogCloseButton.setAttribute('autofocus', '')
+  dialogCloseButton.toggleAttribute('autofocus', initialFocus === 'close')
   dialogCloseButton.type = 'button'
   dialogCloseButton.setAttribute('aria-label', 'Close')
   dialogCloseButton.title = 'Close'
@@ -127,6 +129,10 @@ export function createDialog({
         dialog.close()
       },
     })
+    dialogFooterButtonCancel.toggleAttribute(
+      'autofocus',
+      initialFocus === 'cancel',
+    )
     dialogFooterButtons.appendChild(dialogFooterButtonCancel)
 
     const dialogFooterButtonSubmit = createButton({
