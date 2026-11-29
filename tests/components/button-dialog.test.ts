@@ -58,6 +58,16 @@ describe('buttons and dialogs', () => {
     expect(extra.hasAttribute('autofocus')).toBe(false)
   })
 
+  it('names the close button and treats its icon as decoration', () => {
+    const close = createFormDialog().querySelector(
+      '.ytr-dialog__close-button',
+    )!
+
+    expect(close.getAttribute('aria-label')).toBe('Close')
+    expect(close.getAttribute('title')).toBe('Close')
+    expect(close.querySelector('img')!.getAttribute('alt')).toBe('')
+  })
+
   it.each(['.ytr-input-wrapper:not(.ytr-mult-select-wrapper)', '.ytr-mult-select-wrapper'])(
     'ties each label to the input of its own dialog (%s)',
     (wrapperSelector) => {

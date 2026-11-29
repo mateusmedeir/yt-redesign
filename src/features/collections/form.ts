@@ -1,5 +1,8 @@
 import { getInputValue } from '../../components/input'
-import { getMultSelectValue } from '../../components/mult-select'
+import {
+  getMultSelectOptionValues,
+  getMultSelectValue,
+} from '../../components/mult-select'
 
 export function readCollectionForm(form: Element) {
   const nameField = form.querySelector("[data-name='collection-name']")!
@@ -8,8 +11,9 @@ export function readCollectionForm(form: Element) {
   )!
   const { value: name, defaultValue: oldName } = getInputValue(nameField)
   return {
-    name,
+    name: name.trim(),
     oldName: oldName ?? '',
     channels: getMultSelectValue(channelsField).value,
+    offeredChannels: getMultSelectOptionValues(channelsField),
   }
 }

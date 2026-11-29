@@ -124,6 +124,20 @@ export function hasCollection(name: string): boolean {
   return Object.hasOwn(collectionsState.collections ?? {}, name)
 }
 
+function isSameName(first: string, second: string): boolean {
+  return (
+    first.trim().localeCompare(second.trim(), undefined, {
+      sensitivity: 'accent',
+    }) === 0
+  )
+}
+
+export function isNameTaken(name: string, ownName?: string): boolean {
+  return Object.keys(collectionsState.collections ?? {}).some(
+    (existing) => existing !== ownName && isSameName(existing, name),
+  )
+}
+
 export function saveCollections(collections: Collections): void {
   collectionsState.collections = collections
   localStorage.setItem('yt-collections', JSON.stringify(collections))

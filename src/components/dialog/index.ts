@@ -5,7 +5,7 @@ export interface DialogOptions {
   title?: string
   content: HTMLElement
   isOpen?: boolean
-  onSubmit?: ((event: SubmitEvent) => void) | null
+  onSubmit?: ((event: SubmitEvent) => void | (() => void)) | null
   submitText?: string
   headerAction?: HTMLButtonElement | null
   validateForm?: ((form: HTMLElement) => boolean) | null
@@ -38,8 +38,9 @@ export function createDialog({
   if (onSubmit) {
     dialogWrapper.onsubmit = (event: Event) => {
       event.preventDefault()
-      onSubmit(event as SubmitEvent)
+      const afterClose = onSubmit(event as SubmitEvent)
       dialog.close()
+      afterClose?.()
     }
   }
   dialogWrapper.classList.add('ytr-dialog-wrapper')
@@ -73,6 +74,8 @@ export function createDialog({
   dialogCloseButton.classList.add('ytr-dialog__close-button')
   dialogCloseButton.setAttribute('autofocus', '')
   dialogCloseButton.type = 'button'
+  dialogCloseButton.setAttribute('aria-label', 'Close')
+  dialogCloseButton.title = 'Close'
   dialogCloseButton.onclick = (event) => {
     event.preventDefault()
     dialog.close()
@@ -81,6 +84,7 @@ export function createDialog({
 
   const closeIcon = document.createElement('img')
   closeIcon.src = icons.x()
+  closeIcon.alt = ''
   closeIcon.classList.add('ytr-dialog__close-icon')
   dialogCloseButton.appendChild(closeIcon)
 

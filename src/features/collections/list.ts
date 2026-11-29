@@ -7,7 +7,7 @@ import { icons } from '../../utils/assets'
 import { replaceEntry } from '../../utils/object'
 import { insertAsideCollectionsContent } from '../sidebar/collections-list'
 import { loadChannelToCollectionsMap } from '../subscriptions/channel-map'
-import { buildCollectionChannels } from './channels'
+import { channelsNotOffered, updateCollectionChannels } from './channels'
 import { createDeleteButton } from './delete-button'
 import { readCollectionForm } from './form'
 import {
@@ -15,6 +15,7 @@ import {
   collectionsState,
   findSubscribedChannelElement,
   hasCollection,
+  isNameTaken,
   saveCollections,
 } from './state'
 
@@ -38,34 +39,66 @@ export function upsertCollectionCallback(): void {
   loadChannelToCollectionsMap()
 }
 
-function validateUpdateForm(form: Element): boolean {
-  const { name, oldName, channels } = readCollectionForm(form)
-  if (!name || !channels.length || !hasCollection(oldName)) return false
-
-  return name === oldName || !hasCollection(name)
+function manageButtonOf(
+  scope: ParentNode,
+  name: string,
+): HTMLElement | null | undefined {
+  return Array.from(scope.querySelectorAll('.yt-collections__collection'))
+    .find((collection) => collection.getAttribute('collection-name') === name)
+    ?.querySelector<HTMLElement>('.yt-collection__header-manage button')
 }
 
-function submitUpdateForm(event: SubmitEvent): void {
+function focusCollectionControl(name: string | undefined): void {
+  const manageButton =
+    name === undefined ? null : manageButtonOf(document, name)
+  const control =
+    manageButton ??
+    document.querySelector<HTMLElement>('.yt-collections__add-wrapper button')
+  control?.focus()
+}
+
+function validateUpdateForm(form: Element): boolean {
+  const { name, oldName, channels, offeredChannels } = readCollectionForm(form)
+  if (!name || !hasCollection(oldName)) return false
+
+  const stored = collectionsState.collections![oldName]!
+  const keepsAChannel =
+    channels.length > 0 ||
+    channelsNotOffered(stored, offeredChannels).length > 0
+  if (!keepsAChannel) return false
+
+  return name === oldName || !isNameTaken(name, oldName)
+}
+
+function submitUpdateForm(event: SubmitEvent): void | (() => void) {
   const form = event.target as HTMLFormElement
   if (!validateUpdateForm(form)) return
 
-  const { name, oldName, channels } = readCollectionForm(form)
+  const { name, oldName, channels, offeredChannels } = readCollectionForm(form)
+  const collections = collectionsState.collections!
   saveCollections(
     replaceEntry(
-      collectionsState.collections!,
+      collections,
       oldName,
       name,
-      buildCollectionChannels(channels),
+      updateCollectionChannels(collections[oldName]!, offeredChannels, channels),
     ),
   )
 
   upsertCollectionCallback()
+  return () => focusCollectionControl(name)
 }
 
-function deleteCollection(name: string): void {
+function deleteCollection(name: string): string | undefined {
+  const names = Object.keys(collectionsState.collections ?? {})
+  const position = names.indexOf(name)
+  const neighbour = names[position + 1] ?? names[position - 1]
+
   const remaining = { ...collectionsState.collections }
   delete remaining[name]
   saveCollections(remaining)
+
+  return neighbour
 }
 
 function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
@@ -93,9 +126,10 @@ function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
   formContent.classList.add('yt-collections__form')
 
   const deleteButton = createDeleteButton(() => {
-    deleteCollection(collection[0])
+    const neighbour = deleteCollection(collection[0])
     dialog.close()
     upsertCollectionCallback()
+    focusCollectionControl(neighbour)
   })
 
   const dialog = createDialog({
@@ -106,7 +140,13 @@ function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
     validateForm: validateUpdateForm,
     headerAction: deleteButton.button,
   })
+  dialog.appendChild(deleteButton.announcement)
   dialog.addEventListener('close', deleteButton.disarm)
+  dialog.addEventListener('click', (event) => {
+    if (!deleteButton.button.contains(event.target as Node)) {
+      deleteButton.disarm()
+    }
+  })
 
   return dialog
 }
@@ -227,10 +267,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
 }
 
 export function openCollectionEditor(page: Element, name: string): void {
-  Array.from(page.querySelectorAll('.yt-collections__collection'))
-    .find((collection) => collection.getAttribute('collection-name') === name)
-    ?.querySelector<HTMLElement>('.yt-collection__header-manage button')
-    ?.click()
+  manageButtonOf(page, name)?.click()
 }
 
 export function collectionsPageList(

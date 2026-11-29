@@ -85,20 +85,76 @@ describe('mult-select', () => {
     expect(dialog.open).toBe(true)
   })
 
-  it('closes on an outside click only while it is open', () => {
+  it('closes an open dropdown on an outside click, not on a click inside it', () => {
     const wrapper = mountMultSelect([option('Alpha')])
     const multSelect = wrapper.querySelector('.ytr-mult-select')!
+    wrapper.querySelector<HTMLInputElement>('.ytr-mult-select__input')!.focus()
 
-    multSelect.setAttribute('active', 'true')
+    wrapper.querySelector<HTMLElement>('.ytr-mult-select__options')!.click()
+    expect(multSelect.getAttribute('active')).toBe('true')
+
     document.body.click()
     expect(multSelect.getAttribute('active')).toBe('false')
-
-    const rewrites = new MutationObserver(() => {})
-    rewrites.observe(multSelect, { attributes: true })
-    document.body.click()
-    expect(rewrites.takeRecords()).toEqual([])
-    rewrites.disconnect()
   })
+
+  it.each(['button', 'button img'])(
+    'keeps the dropdown open when a chip is removed by clicking its %s',
+    (clicked) => {
+      const wrapper = mountMultSelect([option('Alpha', true)])
+      const multSelect = wrapper.querySelector('.ytr-mult-select')!
+      wrapper
+        .querySelector<HTMLInputElement>('.ytr-mult-select__input')!
+        .focus()
+
+      wrapper
+        .querySelector<HTMLElement>(
+          `.ytr-mult-select__selected-option ${clicked}`,
+        )!
+        .click()
+
+      expect(getMultSelectValue(wrapper).value).toEqual([])
+      expect(multSelect.getAttribute('active')).toBe('true')
+    },
+  )
+
+  it('names each chip remove button after its channel', () => {
+    const wrapper = mountMultSelect([
+      option('Alpha', true),
+      option('Beta', true),
+    ])
+    const removeButtons = Array.from(
+      wrapper.querySelectorAll('.ytr-mult-select__selected-option-remove'),
+    )
+
+    expect(
+      removeButtons.map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Remove Alpha', 'Remove Beta'])
+    expect(
+      removeButtons.map((button) =>
+        button.querySelector('img')!.getAttribute('alt'),
+      ),
+    ).toEqual(['', ''])
+  })
+
+  it.each([
+    [false, true],
+    [true, false],
+  ])(
+    'while composing=%s, cancels Enter in the search: %s',
+    (isComposing, cancelled) => {
+      const wrapper = mountMultSelect([option('Alpha')])
+      const keydown = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        isComposing,
+        bubbles: true,
+        cancelable: true,
+      })
+
+      wrapper.querySelector('.ytr-mult-select__input')!.dispatchEvent(keydown)
+
+      expect(keydown.defaultPrevented).toBe(cancelled)
+    },
+  )
 
   it('records only the checked options as default, keeping commas in names', () => {
     const wrapper = mountMultSelect([

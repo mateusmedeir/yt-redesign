@@ -9,7 +9,7 @@ import { icons } from '../../utils/assets'
 import { buildCollectionChannels } from './channels'
 import { readCollectionForm } from './form'
 import { openCollectionEditor, upsertCollectionCallback } from './list'
-import { collectionsState, hasCollection, saveCollections } from './state'
+import { collectionsState, isNameTaken, saveCollections } from './state'
 
 function createAddButton(dialog: HTMLDialogElement): HTMLButtonElement {
   return createButton({
@@ -24,7 +24,7 @@ function createAddButton(dialog: HTMLDialogElement): HTMLButtonElement {
 
 function validateAddForm(form: Element): boolean {
   const { name, channels } = readCollectionForm(form)
-  return !!name && !hasCollection(name) && channels.length > 0
+  return !!name && !isNameTaken(name) && channels.length > 0
 }
 
 function submitAddForm(event: SubmitEvent): void {

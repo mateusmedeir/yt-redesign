@@ -29,6 +29,15 @@ export function getMultSelectValue(multSelectWrapper: Element) {
   }
 }
 
+export function getMultSelectOptionValues(multSelectWrapper: Element) {
+  return Array.from(
+    multSelectWrapper.querySelectorAll<HTMLInputElement>(
+      '.ytr-mult-select__option input',
+    ),
+    (input) => input.value,
+  )
+}
+
 function createSelectedOption(
   optionInput: HTMLInputElement,
   selectedOptions: HTMLElement,
@@ -50,6 +59,7 @@ function createSelectedOption(
   selectedOptionRemoveButton.classList.add(
     'ytr-mult-select__selected-option-remove',
   )
+  selectedOptionRemoveButton.setAttribute('aria-label', `Remove ${label}`)
   selectedOptionRemoveButton.onclick = (event) => {
     event.preventDefault()
     selectedOptions.removeChild(selectedOption)
@@ -60,6 +70,7 @@ function createSelectedOption(
 
   const removeIcon = document.createElement('img')
   removeIcon.src = icons.x()
+  removeIcon.alt = ''
   selectedOptionRemoveButton.appendChild(removeIcon)
 
   selectedOptions.appendChild(selectedOption)
@@ -204,14 +215,18 @@ export function createMultSelect(
       })
   })
 
-  window.addEventListener('click', (event) => {
-    if (
-      multSelect.getAttribute('active') === 'true' &&
-      !multSelect.contains(event.target as Node | null)
-    ) {
-      multSelect.setAttribute('active', 'false')
-    }
-  })
+  window.addEventListener(
+    'click',
+    (event) => {
+      if (
+        multSelect.getAttribute('active') === 'true' &&
+        !multSelect.contains(event.target as Node | null)
+      ) {
+        multSelect.setAttribute('active', 'false')
+      }
+    },
+    { capture: true },
+  )
 
   window.addEventListener('keydown', (event) => {
     if (
@@ -230,7 +245,7 @@ export function createMultSelect(
   })
 
   multSelectInput.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') event.preventDefault()
+    if (event.key === 'Enter' && !event.isComposing) event.preventDefault()
   })
 
   multSelectInput.addEventListener('keyup', () => {
