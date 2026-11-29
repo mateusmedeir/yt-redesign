@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import commentsFeature from '../../src/features/comments'
 
@@ -13,12 +13,38 @@ const COMMENTS_STYLESHEET = readFileSync(
   resolve(__dirname, '../../src/features/comments/style.css'),
   'utf8',
 )
+const FIXTURE_COMMENTS = parseFixtureComments()
+const TWO_THREAD_COMMENTS = keepFirstThreads(FIXTURE_COMMENTS, 2)
 const WAIT = { interval: 5 }
 const THREAD = 'ytd-comment-thread-renderer'
 const HIDDEN = 'yt-watch-comment__expander--hidden'
 
-function loadFixture(): HTMLElement[] {
-  document.body.innerHTML = WATCH_FIXTURE
+let testController: AbortController
+
+beforeEach(() => {
+  testController = new AbortController()
+})
+
+afterEach(() => {
+  testController.abort()
+})
+
+function parseFixtureComments(): Element {
+  const template = document.createElement('template')
+  template.innerHTML = WATCH_FIXTURE
+  return template.content.querySelector('ytd-comments#comments')!
+}
+
+function keepFirstThreads(comments: Element, threadCount: number): Element {
+  const copy = comments.cloneNode(true) as Element
+  Array.from(copy.querySelectorAll('ytd-comment-thread-renderer'))
+    .slice(threadCount)
+    .forEach((thread) => thread.remove())
+  return copy
+}
+
+function loadFixture(comments = TWO_THREAD_COMMENTS): HTMLElement[] {
+  document.body.replaceChildren(document.importNode(comments, true))
   return Array.from(commentsWrapper().querySelectorAll<HTMLElement>(THREAD))
 }
 
@@ -30,7 +56,7 @@ function threadList(): Element {
   return commentsWrapper().querySelector(THREAD)!.parentElement!
 }
 
-function mount(signal = new AbortController().signal): boolean {
+function mount(signal = testController.signal): boolean {
   return commentsFeature.mount({ route: 'watch', signal })
 }
 
@@ -40,6 +66,29 @@ function find(thread: Element, selector: string): HTMLElement {
 
 function moreRepliesLabel(thread: Element): HTMLElement {
   return find(thread, '#more-replies button span[role="text"]')
+}
+
+function pillCount(thread: Element): string | null {
+  return find(thread, '.yt-watch-comment__expander p').textContent
+}
+
+function hasRepliesPill(thread: Element): boolean {
+  return thread.classList.contains('ytr-comment-with-replies-pill')
+}
+
+function emptyMoreRepliesLabel(thread: Element): void {
+  moreRepliesLabel(thread).textContent = ''
+  find(thread, '#more-replies button').removeAttribute('aria-label')
+}
+
+function toggleRepliesLikeYouTube(thread: Element): void {
+  const moreButton = find(thread, '#more-replies')
+  find(thread, '#more-replies').addEventListener('click', () => {
+    moreButton.hidden = true
+  })
+  find(thread, '#less-replies').addEventListener('click', () => {
+    moreButton.hidden = false
+  })
 }
 
 function isDecorated(thread: Element): boolean {
@@ -53,6 +102,7 @@ function expectNativeRepliesControls(thread: Element): void {
   const expander = find(thread, '.yt-watch-comment__expander')
   expect(expander.classList.contains(HIDDEN)).toBe(true)
   expect(expander.querySelector('p')?.textContent).toBe('')
+  expect(hasRepliesPill(thread)).toBe(false)
   expect(
     thread.querySelector('.expander-header')?.classList.contains(HIDDEN) ??
       false,
@@ -119,7 +169,7 @@ function replyCopyWithoutSubReplies(thread: Element): Element {
 
 describe('comments feature on the watch fixture', () => {
   it('decorates the threads already rendered at mount with their numeric reply count', () => {
-    const threads = loadFixture()
+    const threads = loadFixture(FIXTURE_COMMENTS)
 
     expect(mount()).toBe(true)
 
@@ -215,13 +265,7 @@ describe('comments feature on the watch fixture', () => {
   it('forwards expander clicks to the more and then the less replies button', () => {
     const [thread] = loadFixture()
     const moreButton = find(thread!, '#more-replies')
-    const lessButton = find(thread!, '#less-replies')
-    moreButton.addEventListener('click', () => {
-      moreButton.hidden = true
-    })
-    lessButton.addEventListener('click', () => {
-      moreButton.hidden = false
-    })
+    toggleRepliesLikeYouTube(thread!)
     mount()
     const expander = find(thread!, '.yt-watch-comment__expander')
 
@@ -230,6 +274,148 @@ describe('comments feature on the watch fixture', () => {
 
     expander.click()
     expect(moreButton.hidden).toBe(false)
+  })
+
+  it('forwards expander clicks only while the mount signal is active', () => {
+    const [thread] = loadFixture()
+    const moreButton = find(thread!, '#more-replies')
+    toggleRepliesLikeYouTube(thread!)
+    const firstMount = new AbortController()
+    mount(firstMount.signal)
+    const expander = find(thread!, '.yt-watch-comment__expander')
+
+    firstMount.abort()
+    expander.click()
+    expect(moreButton.hidden).toBe(false)
+
+    mount()
+    expander.click()
+    expect(moreButton.hidden).toBe(true)
+  })
+
+  it('leaves the comments untouched when the signal is already aborted', () => {
+    loadFixture()
+    const markupBeforeMount = document.body.innerHTML
+    testController.abort()
+
+    expect(mount()).toBe(false)
+
+    expect(document.body.innerHTML).toBe(markupBeforeMount)
+  })
+
+  it('decorates an expanded reply once when its parent has no toolbar of its own', () => {
+    const [parentThread] = loadFixture()
+    const reply = replyCopyWithoutSubReplies(parentThread!)
+    find(parentThread!, '#toolbar').remove()
+    expandRepliesLikeYouTube(parentThread!, reply)
+
+    mount()
+
+    expect(parentThread!.classList.contains('yt-watch-comment')).toBe(false)
+    expect(isDecorated(reply)).toBe(true)
+    expect(
+      reply.querySelectorAll('.yt-watch-comment__buttons-wrapper'),
+    ).toHaveLength(1)
+    expect(
+      reply.querySelectorAll('.yt-watch-comment__expander'),
+    ).toHaveLength(1)
+  })
+
+  it.each(['#more-replies', '#less-replies'])(
+    'does not borrow the %s of a nested reply for the parent pill',
+    (missingSelector) => {
+      const [parentThread] = loadFixture()
+      const reply = undecoratedCopy(parentThread!)
+      find(parentThread!, missingSelector).remove()
+      expandRepliesLikeYouTube(parentThread!, reply)
+
+      mount()
+
+      expect(hasRepliesPill(parentThread!)).toBe(false)
+      expect(hasRepliesPill(reply)).toBe(true)
+    },
+  )
+
+  it('does not hide the replies header of a nested reply for the parent pill', () => {
+    const [parentThread] = loadFixture()
+    const reply = undecoratedCopy(parentThread!)
+    find(reply, '#like-button').remove()
+    find(parentThread!, '.expander-header').classList.remove('expander-header')
+    expandRepliesLikeYouTube(parentThread!, reply)
+
+    mount()
+
+    expect(hasRepliesPill(parentThread!)).toBe(true)
+    expect(find(reply, '.expander-header').classList.contains(HIDDEN)).toBe(
+      false,
+    )
+  })
+
+  it('adds the pill once a reply label that was empty at decoration resolves', async () => {
+    const [thread] = loadFixture()
+    emptyMoreRepliesLabel(thread!)
+    mount()
+    expectNativeRepliesControls(thread!)
+
+    moreRepliesLabel(thread!).textContent = '985 replies'
+
+    await vi.waitFor(() => expect(hasRepliesPill(thread!)).toBe(true), WAIT)
+    expect(pillCount(thread!)).toBe('985')
+    expect(
+      find(thread!, '.yt-watch-comment__expander').classList.contains(HIDDEN),
+    ).toBe(false)
+    expect(find(thread!, '.expander-header').classList.contains(HIDDEN)).toBe(
+      true,
+    )
+  })
+
+  it('refreshes the pill count when the reply label changes', async () => {
+    const [thread] = loadFixture()
+    mount()
+
+    moreRepliesLabel(thread!).textContent = '986 replies'
+
+    await vi.waitFor(() => expect(pillCount(thread!)).toBe('986'), WAIT)
+  })
+
+  it('restores the native replies controls when the count stops being readable', async () => {
+    const [thread] = loadFixture()
+    mount()
+
+    moreRepliesLabel(thread!).textContent = '1,2 xyz replies'
+
+    await vi.waitFor(() => expectNativeRepliesControls(thread!), WAIT)
+  })
+
+  it.each<[string, (button: HTMLElement) => void, string]>([
+    [
+      'the text span over other text in the button',
+      (button) => button.prepend('Studio42 '),
+      '985',
+    ],
+    [
+      'the aria-label when the text span is empty',
+      (button) => {
+        button.querySelector('span[role="text"]')!.textContent = ''
+        button.setAttribute('aria-label', '12 replies')
+      },
+      '12',
+    ],
+    [
+      'the button text without a text span or aria-label',
+      (button) => {
+        button.removeAttribute('aria-label')
+        button.querySelector('span[role="text"]')!.removeAttribute('role')
+      },
+      '985',
+    ],
+  ])('reads the reply count from %s', (_source, arrange, count) => {
+    const [thread] = loadFixture()
+    arrange(find(thread!, '#more-replies button'))
+
+    mount()
+
+    expect(pillCount(thread!)).toBe(count)
   })
 
   it.each(['#like-button', '#dislike-button', '#reply-button-end'])(

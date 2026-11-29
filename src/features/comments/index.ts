@@ -2,6 +2,11 @@ import { icons } from '../../utils/assets'
 import { defineFeature, type FeatureContext } from '../types'
 import { parseReplyCount } from './parse'
 
+const THREAD = 'ytd-comment-thread-renderer'
+const OWN_REPLIES_EXPANDER =
+  ':scope > #replies > ytd-comment-replies-renderer > #expander'
+const HIDDEN = 'yt-watch-comment__expander--hidden'
+
 interface CommentControls {
   toolbar: Element
   likeButton: Element
@@ -15,8 +20,16 @@ interface RepliesExpander {
   lessButton: HTMLElement
 }
 
+function findToolbar(comment: Element): Element | null {
+  return comment.querySelector(
+    comment.matches(THREAD)
+      ? ':scope > #comment-container #toolbar'
+      : '#toolbar',
+  )
+}
+
 function findCommentControls(comment: Element): CommentControls | null {
-  const toolbar = comment.querySelector('#toolbar')
+  const toolbar = findToolbar(comment)
   const likeButton = toolbar?.querySelector('#like-button')
   const dislikeButton = toolbar?.querySelector('#dislike-button')
   const replyButton = toolbar?.querySelector('#reply-button-end')
@@ -25,13 +38,24 @@ function findCommentControls(comment: Element): CommentControls | null {
   return { toolbar, likeButton, dislikeButton, replyButton }
 }
 
-function findRepliesExpander(comment: Element): RepliesExpander | null {
-  const moreButton = comment.querySelector<HTMLElement>('#more-replies')
-  const lessButton = comment.querySelector<HTMLElement>('#less-replies')
-  const count = parseReplyCount(
-    moreButton?.querySelector('button')?.textContent,
+function readButtonLabel(button: Element | null): string | null | undefined {
+  return (
+    button?.querySelector('span[role="text"]')?.textContent?.trim() ||
+    button?.getAttribute('aria-label') ||
+    button?.textContent
   )
-  if (!moreButton || !lessButton || !count) return null
+}
+
+function findRepliesExpander(comment: Element): RepliesExpander | null {
+  const expander = comment.querySelector(OWN_REPLIES_EXPANDER)
+  const moreButton = expander?.querySelector<HTMLElement>('#more-replies')
+  const lessButton = expander?.querySelector<HTMLElement>('#less-replies')
+  if (!moreButton || !lessButton) return null
+
+  const count = parseReplyCount(
+    readButtonLabel(moreButton.querySelector('button')),
+  )
+  if (!count) return null
 
   return { count, moreButton, lessButton }
 }
@@ -65,57 +89,64 @@ function createRateButtons({
   return likeDislikeWrapper
 }
 
-function createExpanderButton(replyCount: string): HTMLDivElement {
+function createExpanderButton(): HTMLDivElement {
   const expanderButton = document.createElement('div')
   expanderButton.classList.add(
     'yt-watch-comment__button',
     'yt-watch-comment__button-icon',
     'yt-watch-comment__expander',
+    HIDDEN,
   )
 
   const expanderButtonIcon = document.createElement('img')
   expanderButtonIcon.src = icons.comments()
   expanderButton.appendChild(expanderButtonIcon)
 
-  const expanderButtonText = document.createElement('p')
-  expanderButtonText.textContent = replyCount
-  expanderButton.appendChild(expanderButtonText)
+  expanderButton.appendChild(document.createElement('p'))
 
   return expanderButton
 }
 
-function createReplyButtons(
-  comment: Element,
-  { replyButton }: CommentControls,
-): HTMLDivElement {
-  const repliesExpander = findRepliesExpander(comment)
-
+function createReplyButtons({ replyButton }: CommentControls): HTMLDivElement {
   const replyAndMoreRepliesWrapper = document.createElement('div')
   replyAndMoreRepliesWrapper.classList.add('yt-watch-comment__buttons')
 
-  const expanderButton = createExpanderButton(repliesExpander?.count ?? '')
-
   replyButton.classList.add('yt-watch-comment__button')
-  replyAndMoreRepliesWrapper.appendChild(expanderButton)
+  replyAndMoreRepliesWrapper.appendChild(createExpanderButton())
   replyAndMoreRepliesWrapper.appendChild(replyButton)
 
-  if (!repliesExpander) {
-    expanderButton.classList.add('yt-watch-comment__expander--hidden')
-    return replyAndMoreRepliesWrapper
-  }
+  return replyAndMoreRepliesWrapper
+}
 
-  comment.classList.add('ytr-comment-with-replies-pill')
+function syncRepliesPill(comment: Element): void {
+  const pill = findToolbar(comment)?.querySelector('.yt-watch-comment__expander')
+  const pillCount = pill?.querySelector('p')
+  if (!pill || !pillCount) return
+
+  const repliesExpander = findRepliesExpander(comment)
+  const hasPill = repliesExpander !== null
+  const count = repliesExpander?.count ?? ''
+  if (pillCount.textContent !== count) pillCount.textContent = count
+
+  pill.classList.toggle(HIDDEN, !hasPill)
+  comment.classList.toggle('ytr-comment-with-replies-pill', hasPill)
   comment
-    .querySelector('.expander-header')
-    ?.classList.add('yt-watch-comment__expander--hidden')
+    .querySelector(`${OWN_REPLIES_EXPANDER} > .expander-header`)
+    ?.classList.toggle(HIDDEN, hasPill)
+}
+
+function toggleReplies({ target }: Event): void {
+  if (!(target instanceof Element)) return
+
+  const comment = target
+    .closest('.yt-watch-comment__expander')
+    ?.closest('.yt-watch-comment')
+  const repliesExpander = comment && findRepliesExpander(comment)
+  if (!repliesExpander) return
 
   const { moreButton, lessButton } = repliesExpander
-  expanderButton.addEventListener('click', () => {
-    if (moreButton.hidden) lessButton.click()
-    else moreButton.click()
-  })
-
-  return replyAndMoreRepliesWrapper
+  if (moreButton.hidden) lessButton.click()
+  else moreButton.click()
 }
 
 function decorateComment(comment: Element): void {
@@ -130,7 +161,7 @@ function decorateComment(comment: Element): void {
   buttonsWrapper.classList.add('yt-watch-comment__buttons-wrapper')
 
   const likeDislikeWrapper = createRateButtons(controls)
-  const replyAndMoreRepliesWrapper = createReplyButtons(comment, controls)
+  const replyAndMoreRepliesWrapper = createReplyButtons(controls)
 
   buttonsWrapper.appendChild(likeDislikeWrapper)
   if (creatorHeart && creatorHeart.children.length > 0)
@@ -142,9 +173,11 @@ function decorateComment(comment: Element): void {
 function decorateComments(commentsWrapper: Element): void {
   commentsWrapper
     .querySelectorAll(
-      'ytd-comment-thread-renderer:not(.yt-watch-comment), #expander-contents ytd-comment-view-model:not(.yt-watch-comment)',
+      `${THREAD}:not(.yt-watch-comment), #expander-contents ytd-comment-view-model:not(.yt-watch-comment)`,
     )
     .forEach(decorateComment)
+
+  commentsWrapper.querySelectorAll('.yt-watch-comment').forEach(syncRepliesPill)
 }
 
 const observedWrappers = new WeakSet<Element>()
@@ -159,6 +192,7 @@ function observeComments(commentsWrapper: Element, signal: AbortSignal): void {
   })
 
   commentsObserver.observe(commentsWrapper, { childList: true, subtree: true })
+  commentsWrapper.addEventListener('click', toggleReplies, { signal })
   signal.addEventListener(
     'abort',
     () => {
@@ -170,6 +204,8 @@ function observeComments(commentsWrapper: Element, signal: AbortSignal): void {
 }
 
 function mountComments({ signal }: FeatureContext): boolean {
+  if (signal.aborted) return false
+
   const commentsWrapper = document.querySelector('ytd-comments#comments')
   if (!commentsWrapper) return false
 
