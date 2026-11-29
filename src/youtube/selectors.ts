@@ -61,6 +61,54 @@ export const SELECTORS = {
     'ytd-guide-entry-renderer a#endpoint[href="/premium"]',
     'ytd-guide-entry-renderer a#endpoint[href="/labs"]',
   ],
+  'watch.topRow': [
+    'ytd-watch-metadata #top-row',
+    '#above-the-fold #top-row',
+  ],
+  'watch.actions': ['ytd-watch-metadata #top-row #actions', '#top-row #actions'],
+  'watch.likeDislike': [
+    'ytd-watch-metadata segmented-like-dislike-button-view-model',
+    'segmented-like-dislike-button-view-model',
+  ],
+  'watch.topLevelButton': [
+    'ytd-watch-metadata #top-level-buttons-computed yt-button-view-model button, ytd-watch-metadata #top-level-buttons-computed ytd-button-renderer button',
+    '#top-row #top-level-buttons-computed yt-button-view-model button, #top-row #top-level-buttons-computed ytd-button-renderer button',
+  ],
+  'watch.flexibleButton': [
+    'ytd-watch-metadata #flexible-item-buttons button',
+    '#top-row #flexible-item-buttons button',
+  ],
+  'watch.moreButton': [
+    'ytd-watch-metadata #menu ytd-menu-renderer > yt-button-shape#button-shape button',
+    '#top-row #menu ytd-menu-renderer > yt-button-shape button',
+  ],
+  'watch.buttonIcon': [
+    '.ytSpecButtonShapeNextIcon',
+    '.yt-spec-button-shape-next__icon',
+  ],
+  'watch.buttonLabel': [
+    '.ytSpecButtonShapeNextButtonTextContent',
+    '.yt-spec-button-shape-next__button-text-content',
+  ],
+  'watch.infoText': [
+    'ytd-watch-metadata #ytd-watch-info-text',
+    'ytd-watch-info-text',
+  ],
+  'watch.infoTooltip': ['tp-yt-paper-tooltip #tooltip', '#tooltip'],
+  'watch.infoSegment': ['#info > span', 'yt-formatted-string > span'],
+  // The stylesheet targets these stable anchors directly; listed for the canary.
+  'watch.description': [
+    'ytd-watch-metadata #description',
+    '#bottom-row #description',
+  ],
+  'watch.subscribeButton': [
+    'ytd-watch-metadata ytd-subscribe-button-renderer #subscribe-button-shape button',
+    '#owner #subscribe-button-shape button',
+  ],
+  'watch.sponsorButton': [
+    'ytd-watch-metadata #sponsor-button button',
+    '#owner #sponsor-button button',
+  ],
 } as const satisfies Record<string, readonly string[]>
 
 export type SelectorKey = keyof typeof SELECTORS

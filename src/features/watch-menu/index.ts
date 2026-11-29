@@ -1,120 +1,177 @@
 import { icons } from '../../utils/assets'
-import { logger } from '../../utils/logger'
-import { defineFeature } from '../types'
+import { q, qAll, type QueryOptions } from '../../youtube/selectors'
+import { defineFeature, type FeatureContext } from '../types'
+import { readStats } from './stats'
 
-let oldData = { date: '', views: '' }
+const HOOKS = {
+  infoText: 'data-ytr-watch-info-text',
+  iconButton: 'data-ytr-watch-icon-button',
+  buttonIcon: 'data-ytr-watch-button-icon',
+  buttonLabel: 'data-ytr-watch-button-label',
+} as const
 
-function formatNumber(num: number): string {
-  if (num >= 1e9) return (num / 1e9).toFixed(1).replace(/\.0$/, '') + 'B'
-  if (num >= 1e6) return (num / 1e6).toFixed(1).replace(/\.0$/, '') + 'M'
-  if (num >= 1e3) return (num / 1e3).toFixed(1).replace(/\.0$/, '') + 'k'
-  return num.toString()
+const PROBE: QueryOptions = { silent: true }
+
+interface Anchors {
+  topRow: Element
+  actions: Element
+  infoText: Element
 }
 
-// TODO(phase-2): locale-dependent parsing; NaN on lives and premieres.
-function formatViews(views: string): string {
-  return formatNumber(parseInt(views.replace(/\D/g, '')))
+interface Session {
+  anchors: Anchors
+  mountSignal: AbortSignal
+  sync(): void
+  dispose(): void
 }
 
-function extractData(): { views: string; date: string } | false {
-  const infoWrapper = document.getElementById('ytd-watch-info-text')
-  if (!infoWrapper) return false
-
-  // TODO(phase-2): throws when there is no #tooltip.
-  const [fullViews, date] = infoWrapper
-    .querySelector('#tooltip')!
-    .innerHTML.split(' • ')
-  if (!fullViews || !date) return false
-
-  // `split` always returns at least one item.
-  return { views: fullViews.trim().split(' ')[0]!, date }
+interface StatsBlock {
+  root: HTMLElement
+  views: HTMLElement
+  date: HTMLElement
 }
 
-function updateData(dataWrapper: Element): boolean {
-  const data = extractData()
-  if (!data) return false
+let current: Session | null = null
 
-  if (oldData.date === data.date && oldData.views === data.views) return true
-  oldData = data
-
-  const { views, date } = data
-
-  // TODO(phase-2): throws when the wrapper is incomplete.
-  const viewsText = dataWrapper.querySelector(
-    '.yt-watch-menu-data__views-text',
-  )!
-  viewsText.innerHTML = formatViews(views)
-
-  const dateText = dataWrapper.querySelector(
-    '.yt-watch-menu-data__date-text',
-  )!
-  dateText.innerHTML = date
-
-  return true
+function findAnchors(): Anchors | null {
+  const topRow = q('watch.topRow', document, PROBE)
+  const actions = q('watch.actions', document, PROBE)
+  const infoText = q('watch.infoText', document, PROBE)
+  return topRow && actions && infoText ? { topRow, actions, infoText } : null
 }
 
-function createData(topRow: Element | null): boolean {
-  try {
-    const existingDataWrapper = document.querySelector('.yt-watch-menu-data')
-    if (existingDataWrapper) return updateData(existingDataWrapper)
-  } catch (error) {
-    logger.debug('watch menu: update failed', error)
+function createStat(icon: string): { root: HTMLElement; text: HTMLElement } {
+  const root = document.createElement('div')
+  root.className = 'ytr-watch-menu-data__stat'
+
+  const image = document.createElement('img')
+  image.src = icon
+  image.alt = ''
+
+  const text = document.createElement('span')
+  root.append(image, text)
+  return { root, text }
+}
+
+function createStatsBlock(): StatsBlock {
+  const views = createStat(icons.views())
+  const date = createStat(icons.calendar())
+  const root = document.createElement('div')
+  root.className = 'ytr-watch-menu-data'
+  root.append(views.root, date.root)
+  return { root, views: views.text, date: date.text }
+}
+
+function setText(element: Element, text: string): void {
+  if (element.textContent !== text) element.textContent = text
+}
+
+function syncStats({ actions, infoText }: Anchors, block: StatsBlock): void {
+  const stats = readStats(infoText)
+  if (!stats) {
+    block.root.remove()
+    infoText.removeAttribute(HOOKS.infoText)
+    return
   }
 
-  const infoWrapper = document.getElementById('ytd-watch-info-text')
-  if (!topRow || !infoWrapper) return false
+  setText(block.views, stats.views)
+  setText(block.date, stats.date)
+  if (!block.root.isConnected) actions.before(block.root)
+  infoText.setAttribute(HOOKS.infoText, '')
+}
 
-  const data = extractData()
-  if (!data) return false
-  const { views, date } = data
+function collapseToIcon(button: Element): void {
+  const icon = q('watch.buttonIcon', button, PROBE)
+  if (!icon) return
 
-  const dataWrapper = document.createElement('div')
-  dataWrapper.classList.add('yt-watch-menu-data')
+  button.setAttribute(HOOKS.iconButton, '')
+  icon.setAttribute(HOOKS.buttonIcon, '')
+  q('watch.buttonLabel', button, PROBE)?.setAttribute(HOOKS.buttonLabel, '')
+}
 
-  const viewsWrapper = document.createElement('div')
-  viewsWrapper.classList.add('yt-watch-menu-data__views')
+function syncButtons(): void {
+  const likeDislike = q('watch.likeDislike', document, PROBE)
+  const buttons = [
+    ...qAll('watch.topLevelButton', document, PROBE),
+    ...qAll('watch.flexibleButton', document, PROBE),
+    ...qAll('watch.moreButton', document, PROBE),
+  ]
+  buttons
+    .filter((button) => !likeDislike?.contains(button))
+    .forEach(collapseToIcon)
+}
 
-  const viewsWrapperIcon = document.createElement('img')
-  viewsWrapperIcon.src = icons.views()
-  viewsWrapper.appendChild(viewsWrapperIcon)
-
-  const viewsWrapperText = document.createElement('p')
-  viewsWrapperText.classList.add('yt-watch-menu-data__views-text')
-  viewsWrapperText.innerHTML = formatViews(views)
-  viewsWrapper.appendChild(viewsWrapperText)
-
-  const dateWrapper = document.createElement('div')
-  dateWrapper.classList.add('yt-watch-menu-data__date')
-
-  const dateWrapperIcon = document.createElement('img')
-  dateWrapperIcon.src = icons.calendar()
-  dateWrapper.appendChild(dateWrapperIcon)
-
-  const dateWrapperText = document.createElement('p')
-  dateWrapperText.classList.add('yt-watch-menu-data__date-text')
-  dateWrapperText.innerHTML = date
-  dateWrapper.appendChild(dateWrapperText)
-
-  dataWrapper.appendChild(viewsWrapper)
-  dataWrapper.appendChild(dateWrapper)
-  topRow.insertBefore(dataWrapper, topRow.lastChild)
-
-  infoWrapper.classList.add('yt-watch-info-text')
-  const infoWrapperObserver = new MutationObserver(() => {
-    updateData(dataWrapper)
+function removeHooks({ actions, infoText }: Anchors): void {
+  infoText.removeAttribute(HOOKS.infoText)
+  Object.values(HOOKS).forEach((hook) => {
+    actions
+      .querySelectorAll(`[${hook}]`)
+      .forEach((element) => element.removeAttribute(hook))
   })
-  infoWrapperObserver.observe(infoWrapper, { childList: true, subtree: true })
-
-  return true
 }
 
-function mountWatchMenu(): boolean {
-  try {
-    return createData(document.getElementById('top-row'))
-  } catch (error) {
-    logger.debug('watch menu', error)
-    return false
+function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
+  const controller = new AbortController()
+  const { signal } = controller
+  const block = createStatsBlock()
+
+  const statsObserver = new MutationObserver(() => syncStats(anchors, block))
+  statsObserver.observe(anchors.infoText, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  })
+  // YouTube stamps the action buttons, and their content, after the row.
+  const buttonsObserver = new MutationObserver(syncButtons)
+  buttonsObserver.observe(anchors.actions, { childList: true, subtree: true })
+
+  const session: Session = {
+    anchors,
+    mountSignal,
+    sync: () => {
+      syncStats(anchors, block)
+      syncButtons()
+    },
+    dispose: () => controller.abort(),
   }
+
+  mountSignal.addEventListener('abort', session.dispose, { signal })
+  signal.addEventListener('abort', () => {
+    statsObserver.disconnect()
+    buttonsObserver.disconnect()
+    block.root.remove()
+    removeHooks(anchors)
+    if (current === session) current = null
+  })
+
+  return session
+}
+
+function isStillMounted(
+  session: Session,
+  anchors: Anchors,
+  mountSignal: AbortSignal,
+): boolean {
+  return (
+    session.mountSignal === mountSignal &&
+    session.anchors.topRow === anchors.topRow &&
+    session.anchors.actions === anchors.actions &&
+    session.anchors.infoText === anchors.infoText
+  )
+}
+
+function mountWatchMenu({ signal }: FeatureContext): boolean {
+  if (signal.aborted) return false
+
+  const anchors = findAnchors()
+  if (!anchors) return false
+
+  if (!current || !isStillMounted(current, anchors, signal)) {
+    current?.dispose()
+    current = createSession(anchors, signal)
+  }
+  current.sync()
+  return true
 }
 
 export default defineFeature({

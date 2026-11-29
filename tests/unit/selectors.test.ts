@@ -11,6 +11,11 @@ const load = (name: string) => {
   )
 }
 
+const unresolvedKeys = (area: 'aside.' | 'watch.') =>
+  (Object.keys(SELECTORS) as SelectorKey[]).filter(
+    (key) => key.startsWith(area) && !q(key, document, { silent: true }),
+  )
+
 describe('selector map', () => {
   let warn: ReturnType<typeof vi.spyOn>
   let debug: ReturnType<typeof vi.spyOn>
@@ -94,10 +99,19 @@ describe('selector map', () => {
     ['logged-out', signedInOnly],
   ])('every aside.* key resolves on the %s fixture, except the expected', (name, absent) => {
     load(name)
-    const missing = (Object.keys(SELECTORS) as SelectorKey[]).filter(
-      (key) => !q(key, document, { silent: true }),
+
+    expect(unresolvedKeys('aside.')).toEqual(absent)
+  })
+
+  it.each([
+    ['2026-11-28', ['watch.sponsorButton'] as SelectorKey[]],
+    ['2026-11-29-logged-in', ['watch.infoTooltip'] as SelectorKey[]],
+  ])('every watch.* key resolves on the %s watch fixture, except the expected', (name, absent) => {
+    document.body.innerHTML = readFileSync(
+      `tests/fixtures/watch/${name}.html`,
+      'utf8',
     )
 
-    expect(missing).toEqual(absent)
+    expect(unresolvedKeys('watch.')).toEqual(absent)
   })
 })
