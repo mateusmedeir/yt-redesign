@@ -30,6 +30,37 @@ function createLockupCard(channelName: string): HTMLElement {
   return item
 }
 
+function createCollaborationCard(
+  mainChannel: string,
+  collaboratorText: string,
+): HTMLElement {
+  const item = document.createElement('ytd-rich-item-renderer')
+  const host = document.createElement('div')
+  host.className = 'ytLockupViewModelHost'
+  const row = document.createElement('div')
+  row.className = 'ytContentMetadataViewModelMetadataRow'
+  for (const text of [mainChannel, collaboratorText]) {
+    const name = document.createElement('span')
+    name.setAttribute('role', 'text')
+    name.textContent = text
+    row.appendChild(name)
+  }
+  const views = document.createElement('span')
+  views.setAttribute('role', 'text')
+  views.setAttribute('aria-label', '1 thousand views')
+  views.textContent = '1K'
+  row.appendChild(views)
+  host.appendChild(row)
+  item.appendChild(host)
+  return item
+}
+
+function collaborationCardOfFixture(): Element {
+  return document
+    .querySelector('yt-avatar-stack-view-model')!
+    .closest('ytd-rich-item-renderer')!
+}
+
 const mountContext = () => ({
   route: 'subscriptions' as const,
   signal: new AbortController().signal,
@@ -157,6 +188,51 @@ describe('subscriptions feature null safety and resilient observers', () => {
     await vi.waitFor(() => expect(sentinelSawAppend).toBe(true), WAIT)
 
     expect(cardAfterAbort.hasAttribute('collections')).toBe(false)
+  })
+
+  it('selects a collaboration video when only the collaborating channel is in the collection', () => {
+    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    collectionsState.collections = {
+      Focus: {
+        'Channel B': { subscribers: '100K', img: '', url: '/@channel-b' },
+      },
+    }
+
+    expect(subscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
+    expect(
+      collaborationCardOfFixture().getAttribute('is-collection-selected'),
+    ).toBe('true')
+  })
+
+  it('hides a collaboration video when none of its channels is in the collection', () => {
+    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    collectionsState.collections = {
+      Focus: {
+        'Channel Z': { subscribers: '100K', img: '', url: '/@channel-z' },
+      },
+    }
+
+    expect(subscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
+    expect(
+      collaborationCardOfFixture().getAttribute('is-collection-selected'),
+    ).toBe('false')
+  })
+
+  it('matches a collaborator whatever word the locale puts before its name', () => {
+    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    collectionsState.collections = {
+      Foco: {
+        'Curso em Vídeo': { subscribers: '1M', img: '', url: '/@cursoemvideo' },
+      },
+    }
+    const grid = document.querySelector(
+      'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
+    )!
+    const card = createCollaborationCard('Codecon', 'e Curso em Vídeo')
+    grid.appendChild(card)
+
+    expect(subscriptionsVideos('Foco', new AbortController().signal)).toBe(true)
+    expect(card.getAttribute('is-collection-selected')).toBe('true')
   })
 
   it('observes a recreated subscriptions grid after SPA replacement', async () => {

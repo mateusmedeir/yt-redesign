@@ -6,6 +6,15 @@ export function collectionsOfChannel(channelName: string): string[] {
   return channelToCollectionsMap[channelName] || []
 }
 
+export function collectionsOfCollaborator(bylineText: string): string[] {
+  return Object.keys(channelToCollectionsMap)
+    .filter(
+      (channelName) =>
+        bylineText === channelName || bylineText.endsWith(` ${channelName}`),
+    )
+    .flatMap(collectionsOfChannel)
+}
+
 export function loadChannelToCollectionsMap(): void {
   channelToCollectionsMap = {}
 

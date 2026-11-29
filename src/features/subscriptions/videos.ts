@@ -1,6 +1,7 @@
 import { collectionsState } from '../collections/state'
 import {
   collectionsOfChannel,
+  collectionsOfCollaborator,
   loadChannelToCollectionsMap,
 } from './channel-map'
 
@@ -11,12 +12,36 @@ const CHANNEL_NAME_SELECTORS = [
   '.yt-lockup-view-model__metadata .yt-lockup-metadata-view-model__metadata .yt-content-metadata-view-model__metadata-row a',
 ] as const
 
+const COLLABORATION_BYLINE_NAMES =
+  '.ytLockupViewModelHost .ytContentMetadataViewModelMetadataRow span[role="text"]:not([aria-label])'
+
 function findChannelNameElement(video: Element): Element | null {
   for (const selector of CHANNEL_NAME_SELECTORS) {
     const match = video.querySelector(selector)
     if (match) return match
   }
   return null
+}
+
+function bylineNamesOf(video: Element): string[] {
+  const singleChannel = findChannelNameElement(video)
+  const nameElements = singleChannel
+    ? [singleChannel]
+    : Array.from(video.querySelectorAll(COLLABORATION_BYLINE_NAMES))
+  return nameElements
+    .map((element) => element.textContent?.trim() ?? '')
+    .filter(Boolean)
+}
+
+function collectionsOfVideo(video: Element): string[] | null {
+  const [mainChannel, ...collaborators] = bylineNamesOf(video)
+  if (!mainChannel) return null
+
+  const collections = [
+    ...collectionsOfChannel(mainChannel),
+    ...collaborators.flatMap(collectionsOfCollaborator),
+  ]
+  return [...new Set(collections)]
 }
 
 function markVideos(videosWrapper: Element): void {
@@ -27,13 +52,9 @@ function markVideos(videosWrapper: Element): void {
   if (videos.length === 0) return
 
   videos.forEach((video) => {
-    const channelName = findChannelNameElement(video)
-    if (!channelName) return
+    const channelCollections = collectionsOfVideo(video)
+    if (!channelCollections) return
 
-    const channelNameText = channelName.textContent?.trim()
-    if (!channelNameText) return
-
-    const channelCollections = collectionsOfChannel(channelNameText)
     video.setAttribute('collections', channelCollections.join(','))
 
     const isSelected = selectedCollection
