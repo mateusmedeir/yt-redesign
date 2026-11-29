@@ -76,7 +76,8 @@ ytd-watch-metadata ytd-subscribe-button-renderer:not([subscribed]) #subscribe-bu
     background: color-mix(in srgb, var(--yt-accent-color) 88%, black) !important;
 }
 
-ytd-watch-metadata ytd-subscribe-button-renderer:not([subscribed]) #subscribe-button-shape yt-light-shape {
+ytd-watch-metadata ytd-subscribe-button-renderer:not([subscribed]) #subscribe-button-shape yt-light-shape,
+ytd-watch-metadata #sponsor-button yt-light-shape {
     display: none !important;
 }
 

@@ -1,7 +1,7 @@
 import { icons } from '../../utils/assets'
 import { q, qAll, type QueryOptions } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
-import { readStats } from './stats'
+import { createStatsReader, type Stats } from './stats'
 
 const HOOKS = {
   infoText: 'data-ytr-watch-info-text',
@@ -66,8 +66,11 @@ function setText(element: Element, text: string): void {
   if (element.textContent !== text) element.textContent = text
 }
 
-function syncStats({ actions, infoText }: Anchors, block: StatsBlock): void {
-  const stats = readStats(infoText)
+function syncStats(
+  { actions, infoText }: Anchors,
+  block: StatsBlock,
+  stats: Stats | null,
+): void {
   if (!stats) {
     block.root.remove()
     infoText.removeAttribute(HOOKS.infoText)
@@ -114,8 +117,11 @@ function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
   const controller = new AbortController()
   const { signal } = controller
   const block = createStatsBlock()
+  const readStats = createStatsReader()
+  const refreshStats = () =>
+    syncStats(anchors, block, readStats(anchors.infoText))
 
-  const statsObserver = new MutationObserver(() => syncStats(anchors, block))
+  const statsObserver = new MutationObserver(refreshStats)
   statsObserver.observe(anchors.infoText, {
     childList: true,
     subtree: true,
@@ -129,7 +135,7 @@ function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
     anchors,
     mountSignal,
     sync: () => {
-      syncStats(anchors, block)
+      refreshStats()
       syncButtons()
     },
     dispose: () => controller.abort(),

@@ -39,6 +39,12 @@ const collapsedButtons = () =>
 const likeDislikeButtons = () =>
   $$('ytd-watch-metadata segmented-like-dislike-button-view-model button')
 
+const compact = (count: number) =>
+  new Intl.NumberFormat(undefined, {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(count)
+
 let controller: AbortController
 
 const mount = (signal = controller.signal) =>
@@ -46,6 +52,11 @@ const mount = (signal = controller.signal) =>
 
 function setTooltip(text: string): void {
   $('#tooltip', infoText()).textContent = text
+}
+
+function showOnlyTooltip(text: string): void {
+  setTooltip(text)
+  $('#info', infoText()).replaceChildren()
 }
 
 function setVisibleLine(...segments: string[]): void {
@@ -75,6 +86,15 @@ async function afterEarlierObserversRan(change: () => void) {
   sentinel.disconnect()
 }
 
+const metadata = () => $('ytd-watch-metadata')
+
+async function expandDescription(...fullLine: string[]) {
+  await afterEarlierObserversRan(() => {
+    metadata().removeAttribute('description-collapsed')
+    setVisibleLine(...fullLine)
+  })
+}
+
 function createLabelledButton(label: string): HTMLElement {
   const template = document.createElement('template')
   template.innerHTML = `
@@ -97,7 +117,7 @@ describe.each([
   {
     name: 'public',
     html: fixtures.public,
-    stats: ['449.7M', 'Apr 23, 2005'],
+    stats: ['449M', 'Apr 23, 2005'],
     buttons: ['Share', null, 'Save to playlist', 'More actions'],
   },
   {
@@ -186,7 +206,7 @@ describe('watch-menu while YouTube updates the page', () => {
     await vi.waitFor(() => expect(shownStats()).toEqual(['12K', '2d ago']))
   })
 
-  it('prefers the exact count once YouTube stamps the tooltip', async () => {
+  it('takes the date from the tooltip once YouTube stamps it', async () => {
     document.body.innerHTML = fixtures.signedIn
     mount()
 
@@ -195,7 +215,7 @@ describe('watch-menu while YouTube updates the page', () => {
     infoText().append(tooltip)
 
     await vi.waitFor(() =>
-      expect(shownStats()).toEqual(['7.3K', 'Nov 23, 2026']),
+      expect(shownStats()).toEqual(['7K', 'Nov 23, 2026']),
     )
   })
 
@@ -206,7 +226,7 @@ describe('watch-menu while YouTube updates the page', () => {
       '1,200 views • May 1, 2026'
 
     await vi.waitFor(() =>
-      expect(shownStats()).toEqual(['1.2K', 'May 1, 2026']),
+      expect(shownStats()).toEqual(['449M', 'May 1, 2026']),
     )
   })
 
@@ -280,30 +300,36 @@ describe('watch-menu views and date', () => {
 
   it('writes page text as text, never as markup', () => {
     const markup = '<img src="x" onerror="alert(1)">'
-    setTooltip(`1,000 views • ${markup}`)
+    showOnlyTooltip(`1,000 views • ${markup}`)
 
     mount()
 
-    expect(shownStats()).toEqual(['1K', markup])
+    expect(shownStats()).toEqual([compact(1000), markup])
     expect(blocks()[0]!.querySelectorAll('img')).toHaveLength(2)
   })
 
   it.each([
-    ['German', '449.684.641 Aufrufe • 23.04.2005', ['449.7M', '23.04.2005']],
-    ['French', '1\u202f234\u00a0567 vues • 23 avr. 2005', ['1.2M', '23 avr. 2005']],
-    ['Indian grouping', '12,34,567 views • 1 May 2026', ['1.2M', '1 May 2026']],
-    ['Chinese', '7000次观看 • 2026年5月1日', ['7K', '2026年5月1日']],
+    ['German', '449.684.641 Aufrufe • 23.04.2005', 449684641, '23.04.2005'],
+    [
+      'French',
+      '1\u202f234\u00a0567 vues • 23 avr. 2005',
+      1234567,
+      '23 avr. 2005',
+    ],
+    ['Indian grouping', '12,34,567 views • 1 May 2026', 1234567, '1 May 2026'],
+    ['Chinese', '7000次观看 • 2026年5月1日', 7000, '2026年5月1日'],
     [
       'live',
       '1,234 watching now • Started streaming 2 hours ago',
-      ['1.2K', 'Started streaming 2 hours ago'],
+      1234,
+      'Started streaming 2 hours ago',
     ],
-  ])('reads a %s tooltip', (_, tooltip, expected) => {
-    setTooltip(tooltip)
+  ])('reads a %s tooltip', (_, tooltip, count, date) => {
+    showOnlyTooltip(tooltip)
 
     mount()
 
-    expect(shownStats()).toEqual(expected)
+    expect(shownStats()).toEqual([compact(count), date])
   })
 
   it.each([
@@ -327,8 +353,7 @@ describe('watch-menu views and date', () => {
   })
 
   it('does not read an abbreviated tooltip count as an exact one', () => {
-    setTooltip('1.2M views • May 1, 2026')
-    $('#info', infoText()).replaceChildren()
+    showOnlyTooltip('1.2M views • May 1, 2026')
 
     mount()
 
@@ -347,6 +372,87 @@ describe('watch-menu views and date', () => {
 
     expect(blocks()).toEqual([])
     expect(nativeLineIsHidable()).toBe(false)
+  })
+})
+
+describe('watch-menu when the description expands', () => {
+  beforeEach(() => {
+    document.body.innerHTML = fixtures.public
+  })
+
+  it('renders the same compact count collapsed and expanded', async () => {
+    mount()
+    const collapsed = shownStats()
+
+    await expandDescription('449,779,814 views', 'Apr 23, 2005')
+
+    expect(collapsed).toEqual(['449M', 'Apr 23, 2005'])
+    expect(shownStats()).toEqual(collapsed)
+  })
+
+  it('keeps the count when the full line arrives before the description is marked expanded', async () => {
+    mount()
+
+    await afterEarlierObserversRan(() =>
+      setVisibleLine('449,779,814 views', 'Apr 23, 2005'),
+    )
+
+    expect(shownStats()).toEqual(['449M', 'Apr 23, 2005'])
+  })
+
+  it('keeps the count read from the line when there is no tooltip', async () => {
+    document.body.innerHTML = fixtures.signedIn
+    mount()
+
+    await expandDescription('7,034 views', 'Nov 23, 2026')
+
+    expect(shownStats()).toEqual(['7K', 'Nov 23, 2026'])
+  })
+
+  it('keeps a count under a thousand as it was while collapsed', async () => {
+    setTooltip('12 views • May 1, 2026')
+    $('#info > span', infoText()).textContent = '12 views'
+    mount()
+
+    await expandDescription('12 views', 'May 1, 2026')
+
+    expect(shownStats()).toEqual([compact(12), 'May 1, 2026'])
+  })
+
+  it('keeps a magnitude written as a word', async () => {
+    setVisibleLine('7 mil visualizações', 'há 6 dias')
+    mount()
+
+    await expandDescription('7.034 visualizações', '23 de nov. de 2026')
+
+    expect(shownStats()).toEqual(['7 mil visualizações', '23 de nov. de 2026'])
+  })
+
+  it('formats the full count compactly when it never saw the collapsed line', () => {
+    metadata().removeAttribute('description-collapsed')
+    setVisibleLine('449,779,814 views', 'Apr 23, 2005')
+
+    mount()
+
+    expect(shownStats()).toEqual([compact(449779814), 'Apr 23, 2005'])
+  })
+
+  it('does not reuse the count of another video', async () => {
+    mount()
+
+    metadata().setAttribute('video-id', 'video000001')
+    await expandDescription('1,234 views', 'May 1, 2026')
+
+    expect(shownStats()).toEqual([compact(1234), 'May 1, 2026'])
+  })
+
+  it('keeps following a live count written in full', async () => {
+    setVisibleLine('1,234 watching now', 'Started streaming 2 hours ago')
+    mount()
+
+    setVisibleLine('2,345 watching now', 'Started streaming 2 hours ago')
+
+    await vi.waitFor(() => expect(shownStats()[0]).toBe(compact(2345)))
   })
 })
 

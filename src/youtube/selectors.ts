@@ -61,6 +61,7 @@ export const SELECTORS = {
     'ytd-guide-entry-renderer a#endpoint[href="/premium"]',
     'ytd-guide-entry-renderer a#endpoint[href="/labs"]',
   ],
+  'watch.metadata': ['ytd-watch-metadata'],
   'watch.topRow': [
     'ytd-watch-metadata #top-row',
     '#above-the-fold #top-row',
