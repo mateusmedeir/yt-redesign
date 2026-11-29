@@ -45,6 +45,8 @@ const compact = (count: number) =>
     maximumFractionDigits: 1,
   }).format(count)
 
+const WAIT = { interval: 1 }
+
 let controller: AbortController
 
 const mount = (signal = controller.signal) =>
@@ -82,7 +84,7 @@ async function afterEarlierObserversRan(change: () => void) {
     characterData: true,
   })
   change()
-  await vi.waitFor(() => expect(notified).toBe(true))
+  await vi.waitFor(() => expect(notified).toBe(true), WAIT)
   sentinel.disconnect()
 }
 
@@ -203,7 +205,10 @@ describe('watch-menu while YouTube updates the page', () => {
 
     setVisibleLine('12K views', '2d ago')
 
-    await vi.waitFor(() => expect(shownStats()).toEqual(['12K', '2d ago']))
+    await vi.waitFor(
+      () => expect(shownStats()).toEqual(['12K', '2d ago']),
+      WAIT,
+    )
   })
 
   it('takes the date from the tooltip once YouTube stamps it', async () => {
@@ -214,8 +219,10 @@ describe('watch-menu while YouTube updates the page', () => {
     tooltip.innerHTML = '<div id="tooltip">7,345 views • Nov 23, 2026</div>'
     infoText().append(tooltip)
 
-    await vi.waitFor(() =>
-      expect(shownStats()).toEqual(['7K', 'Nov 23, 2026']),
+    await vi.waitFor(
+      () =>
+        expect(shownStats()).toEqual(['7K', 'Nov 23, 2026']),
+      WAIT,
     )
   })
 
@@ -225,8 +232,10 @@ describe('watch-menu while YouTube updates the page', () => {
     $('#tooltip', infoText()).firstChild!.textContent =
       '1,200 views • May 1, 2026'
 
-    await vi.waitFor(() =>
-      expect(shownStats()).toEqual(['449M', 'May 1, 2026']),
+    await vi.waitFor(
+      () =>
+        expect(shownStats()).toEqual(['449M', 'May 1, 2026']),
+      WAIT,
     )
   })
 
@@ -235,7 +244,7 @@ describe('watch-menu while YouTube updates the page', () => {
 
     setVisibleLine('Premieres in 3 hours')
 
-    await vi.waitFor(() => expect(blocks()).toEqual([]))
+    await vi.waitFor(() => expect(blocks()).toEqual([]), WAIT)
     expect(nativeLineIsHidable()).toBe(false)
   })
 
@@ -245,10 +254,12 @@ describe('watch-menu while YouTube updates the page', () => {
     $('#flexible-item-buttons').append(createLabelledButton('Clip'))
     $('#top-level-buttons-computed').append(createLabelledButton('Thanks'))
 
-    await vi.waitFor(() =>
-      expect(collapsedButtons()).toEqual(
-        expect.arrayContaining(['Clip', 'Thanks']),
-      ),
+    await vi.waitFor(
+      () =>
+        expect(collapsedButtons()).toEqual(
+          expect.arrayContaining(['Clip', 'Thanks']),
+        ),
+      WAIT,
     )
     expect(
       $$('[data-ytr-watch-button-label]').map((label) => label.textContent),
@@ -278,6 +289,67 @@ describe('watch-menu while YouTube updates the page', () => {
     expect(
       detached.querySelector('[data-ytr-watch-icon-button]'),
     ).toBeNull()
+  })
+
+  it.each(['#ytd-watch-info-text', '#actions', '#bottom-row'])(
+    'follows the new nodes when YouTube replaces %s without navigating',
+    async (replaced) => {
+      mount()
+      const old = $(`ytd-watch-metadata ${replaced}`)
+      const clone = old.cloneNode(true) as HTMLElement
+      for (const element of [clone, ...clone.querySelectorAll('*')]) {
+        element
+          .getAttributeNames()
+          .filter((name) => name.startsWith('data-ytr-'))
+          .forEach((name) => element.removeAttribute(name))
+      }
+
+      await afterEarlierObserversRan(() => old.replaceWith(clone))
+      showOnlyTooltip('1,000 views • May 1, 2026')
+
+      await vi.waitFor(
+        () =>
+          expect(shownStats()).toEqual([compact(1000), 'May 1, 2026']),
+        WAIT,
+      )
+      expect(blocks()).toHaveLength(1)
+      expect(blocks()[0]!.nextElementSibling).toBe($('#top-row > #actions'))
+      expect(nativeLineIsHidable()).toBe(true)
+      expect(collapsedButtons()).toHaveLength(4)
+      expect(old.querySelector('[data-ytr-watch-icon-button]')).toBeNull()
+
+      controller.abort()
+      expect(blocks()).toEqual([])
+      expect(hookedElements()).toEqual([])
+    },
+  )
+
+  it('never mixes the elements of two watch metadata roots', () => {
+    const complete = metadata()
+    const incomplete = complete.cloneNode(true) as HTMLElement
+    $('#ytd-watch-info-text', incomplete).remove()
+    complete.before(incomplete)
+
+    mount()
+
+    expect(blocks()).toHaveLength(1)
+    expect(complete.contains(blocks()[0]!)).toBe(true)
+    expect(hookedElements().filter((el) => incomplete.contains(el))).toEqual([])
+  })
+
+  it('hides a label stamped into an already collapsed button', async () => {
+    mount()
+    const share = $('[data-ytr-watch-icon-button][aria-label="Share"]')
+    const label = $('div', createLabelledButton('Share')).parentElement!
+      .lastElementChild!
+
+    share.append(label)
+
+    await vi.waitFor(
+      () =>
+        expect(label.hasAttribute('data-ytr-watch-button-label')).toBe(true),
+      WAIT,
+    )
   })
 
   it('replaces the earlier mount when called with a new signal', () => {
@@ -340,6 +412,16 @@ describe('watch-menu views and date', () => {
       ['7 mil visualizações', 'há 6 dias'],
     ],
     [
+      'a Korean count that does not open the text',
+      ['조회수 7.1만회', '6일 전'],
+      ['7.1만', '6일 전'],
+    ],
+    [
+      'the date after a hashtag and a second count',
+      ['12K views', '#shorts', '1,234 watching now', '2d ago'],
+      ['12K', '2d ago'],
+    ],
+    [
       'a small count, kept whole',
       ['12 views', '1h ago'],
       ['12 views', '1h ago'],
@@ -352,6 +434,61 @@ describe('watch-menu views and date', () => {
     expect(shownStats()).toEqual(expected)
   })
 
+  it('picks the tooltip date by what it is, not by where it is', () => {
+    showOnlyTooltip('1,000 views • #shorts • 23.04.2005 • SAN DIEGO ZOO')
+
+    mount()
+
+    expect(shownStats()).toEqual([compact(1000), '23.04.2005'])
+  })
+
+  it('skips a link among the visible segments when picking the date', () => {
+    setVisibleLine('12K views', 'SAN DIEGO ZOO', '2d ago')
+    const link = document.createElement('a')
+    link.textContent = 'SAN DIEGO ZOO'
+    $('#info > span:nth-child(2)', infoText()).replaceChildren(link)
+
+    mount()
+
+    expect(shownStats()).toEqual(['12K', '2d ago'])
+  })
+
+  it('reads a grouped count that does not open the tooltip', () => {
+    showOnlyTooltip('조회수 449,684,641회 • 2005. 4. 23.')
+
+    mount()
+
+    expect(shownStats()).toEqual([compact(449684641), '2005. 4. 23.'])
+  })
+
+  it('formats counts in the language of the page', () => {
+    document.documentElement.lang = 'de'
+    showOnlyTooltip('449.684.641 Aufrufe • 23.04.2005')
+
+    mount()
+    const shown = shownStats()[0]
+    document.documentElement.removeAttribute('lang')
+
+    expect(shown).toBe(
+      new Intl.NumberFormat('de', {
+        notation: 'compact',
+        maximumFractionDigits: 1,
+      }).format(449684641),
+    )
+  })
+
+  it('shows a small count the same way with and without the tooltip', async () => {
+    setVisibleLine('12 views', '1h ago')
+    mount()
+    const withoutTooltip = shownStats()[0]
+
+    const tooltip = document.createElement('tp-yt-paper-tooltip')
+    tooltip.innerHTML = '<div id="tooltip">12 views • May 1, 2026</div>'
+    await afterEarlierObserversRan(() => infoText().append(tooltip))
+
+    expect(shownStats()).toEqual([withoutTooltip, 'May 1, 2026'])
+  })
+
   it('does not read an abbreviated tooltip count as an exact one', () => {
     showOnlyTooltip('1.2M views • May 1, 2026')
 
@@ -361,6 +498,7 @@ describe('watch-menu views and date', () => {
   })
 
   it.each([
+    ['only a count and a hashtag', ['12K views', '#shorts']],
     ['a premiere without views', ['Premiered Nov 21, 2026']],
     ['an upcoming premiere', ['Premieres Nov 30, 2026', 'Notify me']],
     ['a video without views', ['No views', '1h ago']],
@@ -416,7 +554,7 @@ describe('watch-menu when the description expands', () => {
 
     await expandDescription('12 views', 'May 1, 2026')
 
-    expect(shownStats()).toEqual([compact(12), 'May 1, 2026'])
+    expect(shownStats()).toEqual(['12 views', 'May 1, 2026'])
   })
 
   it('keeps a magnitude written as a word', async () => {
@@ -446,13 +584,22 @@ describe('watch-menu when the description expands', () => {
     expect(shownStats()).toEqual([compact(1234), 'May 1, 2026'])
   })
 
+  it('follows a live count that grows past a thousand while collapsed', async () => {
+    setVisibleLine('856 watching now', 'Started streaming 2 hours ago')
+    mount()
+
+    setVisibleLine('1,002 watching now', 'Started streaming 2 hours ago')
+
+    await vi.waitFor(() => expect(shownStats()[0]).toBe(compact(1002)), WAIT)
+  })
+
   it('keeps following a live count written in full', async () => {
     setVisibleLine('1,234 watching now', 'Started streaming 2 hours ago')
     mount()
 
     setVisibleLine('2,345 watching now', 'Started streaming 2 hours ago')
 
-    await vi.waitFor(() => expect(shownStats()[0]).toBe(compact(2345)))
+    await vi.waitFor(() => expect(shownStats()[0]).toBe(compact(2345)), WAIT)
   })
 })
 

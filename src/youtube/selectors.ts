@@ -62,26 +62,16 @@ export const SELECTORS = {
     'ytd-guide-entry-renderer a#endpoint[href="/labs"]',
   ],
   'watch.metadata': ['ytd-watch-metadata'],
-  'watch.topRow': [
-    'ytd-watch-metadata #top-row',
-    '#above-the-fold #top-row',
-  ],
-  'watch.actions': ['ytd-watch-metadata #top-row #actions', '#top-row #actions'],
-  'watch.likeDislike': [
-    'ytd-watch-metadata segmented-like-dislike-button-view-model',
-    'segmented-like-dislike-button-view-model',
-  ],
+  'watch.topRow': ['#top-row'],
+  'watch.actions': ['#top-row #actions'],
+  'watch.likeDislike': ['segmented-like-dislike-button-view-model'],
   'watch.topLevelButton': [
-    'ytd-watch-metadata #top-level-buttons-computed yt-button-view-model button, ytd-watch-metadata #top-level-buttons-computed ytd-button-renderer button',
-    '#top-row #top-level-buttons-computed yt-button-view-model button, #top-row #top-level-buttons-computed ytd-button-renderer button',
+    '#top-level-buttons-computed yt-button-view-model button, #top-level-buttons-computed ytd-button-renderer button',
   ],
-  'watch.flexibleButton': [
-    'ytd-watch-metadata #flexible-item-buttons button',
-    '#top-row #flexible-item-buttons button',
-  ],
+  'watch.flexibleButton': ['#flexible-item-buttons button'],
   'watch.moreButton': [
-    'ytd-watch-metadata #menu ytd-menu-renderer > yt-button-shape#button-shape button',
-    '#top-row #menu ytd-menu-renderer > yt-button-shape button',
+    '#menu ytd-menu-renderer > yt-button-shape#button-shape button',
+    '#menu ytd-menu-renderer > yt-button-shape button',
   ],
   'watch.buttonIcon': [
     '.ytSpecButtonShapeNextIcon',
@@ -91,10 +81,7 @@ export const SELECTORS = {
     '.ytSpecButtonShapeNextButtonTextContent',
     '.yt-spec-button-shape-next__button-text-content',
   ],
-  'watch.infoText': [
-    'ytd-watch-metadata #ytd-watch-info-text',
-    'ytd-watch-info-text',
-  ],
+  'watch.infoText': ['#ytd-watch-info-text', 'ytd-watch-info-text'],
   'watch.infoTooltip': ['tp-yt-paper-tooltip #tooltip', '#tooltip'],
   'watch.infoSegment': ['#info > span', 'yt-formatted-string > span'],
   // The stylesheet targets these stable anchors directly; listed for the canary.

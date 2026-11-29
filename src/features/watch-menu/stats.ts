@@ -7,25 +7,56 @@ export interface Stats {
 
 const PROBE: QueryOptions = { silent: true }
 
-const WHOLE_EXACT_COUNT =
-  /^\d+(?:[.,'\u00a0\u202f ]\d{2,3}(?!\d))*(?!\d|[.,]\d|[KMB](?!\p{L}))/u
+const OPENING_EXACT_COUNT =
+  /^\d+(?:[.,'\u00a0\u202f ]\d{2,3}(?!\d))*(?!\d|[.,]\d|[KMB](?!\p{L})|[천만억万萬億亿])/u
 const GROUPED_EXACT_COUNT =
-  /^\d{1,3}(?:[.,'\u00a0\u202f ]\d{2,3}(?!\d))*[.,'\u00a0\u202f ]\d{3}(?!\d|[.,]\d|[KMB](?!\p{L}))/u
-const ABBREVIATED_COUNT = /^\d+(?:[.,]\d+)?[KMB](?!\p{L})/u
+  /(?<!\d|\d[.,])\d{1,3}(?:[.,'\u00a0\u202f ]\d{2,3}(?!\d))*[.,'\u00a0\u202f ]\d{3}(?!\d|[.,]\d|[KMB](?!\p{L})|[천만억万萬億亿])/u
+const ABBREVIATED_COUNT =
+  /(?<!\d|\d[.,])\d+(?:[.,]\d+)?(?:[KMB](?!\p{L})|[천만억万萬億亿])/u
 const OPENS_WITH_COUNT = /^\d/
+const HASHTAG_OR_ADDRESS = /^(?:#|https?:)/
+const SMALLEST_COMPACTED_COUNT = 1000
 
-const compactNumber = new Intl.NumberFormat(undefined, {
-  notation: 'compact',
-  maximumFractionDigits: 1,
-})
-
-function compactCount(exactCount: string | undefined): string | undefined {
-  if (!exactCount) return undefined
-  return compactNumber.format(Number(exactCount.replace(/\D/g, '')))
+function numberOf(exactCount: string): number {
+  return Number(exactCount.replace(/\D/g, ''))
 }
 
-function toStats([views = '', date = '']: string[]): Stats {
-  return { views, date }
+function compact(count: number): string {
+  return new Intl.NumberFormat(document.documentElement.lang || undefined, {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(count)
+}
+
+function exactCountIn(segment: string): string | undefined {
+  return (
+    segment.match(OPENING_EXACT_COUNT)?.[0] ??
+    segment.match(GROUPED_EXACT_COUNT)?.[0]
+  )
+}
+
+function fromExactCount(segment: string): string | undefined {
+  const exactCount = exactCountIn(segment)
+  if (!exactCount) return undefined
+  const count = numberOf(exactCount)
+  return count < SMALLEST_COMPACTED_COUNT ? segment : compact(count)
+}
+
+function isDate(segment: string): boolean {
+  return (
+    !!segment &&
+    !HASHTAG_OR_ADDRESS.test(segment) &&
+    !GROUPED_EXACT_COUNT.test(segment) &&
+    !ABBREVIATED_COUNT.test(segment)
+  )
+}
+
+function toStats([views = '', ...rest]: string[]): Stats {
+  return { views, date: rest.find(isDate) ?? '' }
+}
+
+function isLink(segment: Element): boolean {
+  return Array.from(segment.children).some((child) => child.localName === 'a')
 }
 
 function tooltipLine(infoText: Element): Stats {
@@ -38,6 +69,7 @@ function tooltipLine(infoText: Element): Stats {
 function visibleLine(infoText: Element): Stats {
   return toStats(
     qAll('watch.infoSegment', infoText, PROBE)
+      .filter((segment) => !isLink(segment))
       .map((segment) => segment.textContent?.trim() ?? '')
       .filter(Boolean),
   )
@@ -48,32 +80,42 @@ function wholeCount(views: string): string | undefined {
   return OPENS_WITH_COUNT.test(views) ? views : undefined
 }
 
-export function createStatsReader(): (infoText: Element) => Stats | null {
-  let lastCollapsed: { video: string | null; views: string } | null = null
+export function createStatsReader(
+  metadata: Element,
+): (infoText: Element) => Stats | null {
+  let lastCollapsed: {
+    video: string | null
+    views: string
+    abbreviatedByYouTube: boolean
+  } | null = null
 
   return (infoText) => {
-    const metadata = q('watch.metadata', document, PROBE)
-    const video = metadata?.getAttribute('video-id') ?? null
+    const video = metadata.getAttribute('video-id')
     const visible = visibleLine(infoText)
     const tooltip = tooltipLine(infoText)
 
+    const abbreviated = visible.views.match(ABBREVIATED_COUNT)?.[0]
     const fullCount = visible.views.match(GROUPED_EXACT_COUNT)?.[0]
+    const remembered = lastCollapsed?.video === video ? lastCollapsed : null
     // YouTube may write the full count before it drops the collapsed attribute.
+    const fullCountReplacedAbbreviation =
+      !!fullCount && !!remembered?.abbreviatedByYouTube
     const showsExpandedLine =
-      !!fullCount || metadata?.hasAttribute('description-collapsed') === false
-    const remembered =
-      lastCollapsed?.video === video ? lastCollapsed.views : undefined
+      !metadata.hasAttribute('description-collapsed') ||
+      fullCountReplacedAbbreviation
 
     const views =
-      (showsExpandedLine ? remembered : undefined) ??
-      visible.views.match(ABBREVIATED_COUNT)?.[0] ??
-      compactCount(tooltip.views.match(WHOLE_EXACT_COUNT)?.[0]) ??
-      compactCount(fullCount) ??
+      (showsExpandedLine ? remembered?.views : undefined) ??
+      abbreviated ??
+      fromExactCount(tooltip.views) ??
+      (fullCount ? compact(numberOf(fullCount)) : undefined) ??
       wholeCount(visible.views)
     const date = tooltip.date || visible.date
     if (!views || !date) return null
 
-    if (!showsExpandedLine) lastCollapsed = { video, views }
+    if (!showsExpandedLine) {
+      lastCollapsed = { video, views, abbreviatedByYouTube: !!abbreviated }
+    }
     return { views, date }
   }
 }

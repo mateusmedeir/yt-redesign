@@ -13,6 +13,7 @@ const HOOKS = {
 const PROBE: QueryOptions = { silent: true }
 
 interface Anchors {
+  metadata: Element
   topRow: Element
   actions: Element
   infoText: Element
@@ -33,11 +34,21 @@ interface StatsBlock {
 
 let current: Session | null = null
 
+function anchorsIn(metadata: Element): Anchors | null {
+  const topRow = q('watch.topRow', metadata, PROBE)
+  const actions = q('watch.actions', metadata, PROBE)
+  const infoText = q('watch.infoText', metadata, PROBE)
+  return topRow && actions && infoText
+    ? { metadata, topRow, actions, infoText }
+    : null
+}
+
 function findAnchors(): Anchors | null {
-  const topRow = q('watch.topRow', document, PROBE)
-  const actions = q('watch.actions', document, PROBE)
-  const infoText = q('watch.infoText', document, PROBE)
-  return topRow && actions && infoText ? { topRow, actions, infoText } : null
+  for (const metadata of qAll('watch.metadata', document, PROBE)) {
+    const anchors = anchorsIn(metadata)
+    if (anchors) return anchors
+  }
+  return null
 }
 
 function createStat(icon: string): { root: HTMLElement; text: HTMLElement } {
@@ -92,15 +103,23 @@ function collapseToIcon(button: Element): void {
   q('watch.buttonLabel', button, PROBE)?.setAttribute(HOOKS.buttonLabel, '')
 }
 
-function syncButtons(): void {
-  const likeDislike = q('watch.likeDislike', document, PROBE)
+function isCollapsed(button: Element): boolean {
+  return (
+    button.hasAttribute(HOOKS.iconButton) &&
+    !!button.querySelector(`[${HOOKS.buttonIcon}]`) &&
+    !!button.querySelector(`[${HOOKS.buttonLabel}]`)
+  )
+}
+
+function syncButtons({ actions }: Anchors): void {
+  const likeDislike = q('watch.likeDislike', actions, PROBE)
   const buttons = [
-    ...qAll('watch.topLevelButton', document, PROBE),
-    ...qAll('watch.flexibleButton', document, PROBE),
-    ...qAll('watch.moreButton', document, PROBE),
+    ...qAll('watch.topLevelButton', actions, PROBE),
+    ...qAll('watch.flexibleButton', actions, PROBE),
+    ...qAll('watch.moreButton', actions, PROBE),
   ]
   buttons
-    .filter((button) => !likeDislike?.contains(button))
+    .filter((button) => !isCollapsed(button) && !likeDislike?.contains(button))
     .forEach(collapseToIcon)
 }
 
@@ -113,11 +132,30 @@ function removeHooks({ actions, infoText }: Anchors): void {
   })
 }
 
+function observeReplacements(
+  observer: MutationObserver,
+  { metadata, actions, infoText }: Anchors,
+): void {
+  for (const anchor of [actions, infoText]) {
+    let ancestor = anchor.parentElement
+    while (ancestor) {
+      observer.observe(ancestor, { childList: true })
+      ancestor = ancestor === metadata ? null : ancestor.parentElement
+    }
+  }
+}
+
+function startSession(anchors: Anchors, mountSignal: AbortSignal): void {
+  current?.dispose()
+  current = createSession(anchors, mountSignal)
+  current.sync()
+}
+
 function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
   const controller = new AbortController()
   const { signal } = controller
   const block = createStatsBlock()
-  const readStats = createStatsReader()
+  const readStats = createStatsReader(anchors.metadata)
   const refreshStats = () =>
     syncStats(anchors, block, readStats(anchors.infoText))
 
@@ -128,15 +166,22 @@ function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
     characterData: true,
   })
   // YouTube stamps the action buttons, and their content, after the row.
-  const buttonsObserver = new MutationObserver(syncButtons)
+  const buttonsObserver = new MutationObserver(() => syncButtons(anchors))
   buttonsObserver.observe(anchors.actions, { childList: true, subtree: true })
+  // YouTube may re-create the anchors without a navigation, so without a mount.
+  const replacementObserver = new MutationObserver(() => {
+    if (anchors.actions.isConnected && anchors.infoText.isConnected) return
+    const replacements = findAnchors()
+    if (replacements) startSession(replacements, mountSignal)
+  })
+  observeReplacements(replacementObserver, anchors)
 
   const session: Session = {
     anchors,
     mountSignal,
     sync: () => {
       refreshStats()
-      syncButtons()
+      syncButtons(anchors)
     },
     dispose: () => controller.abort(),
   }
@@ -145,6 +190,7 @@ function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
   signal.addEventListener('abort', () => {
     statsObserver.disconnect()
     buttonsObserver.disconnect()
+    replacementObserver.disconnect()
     block.root.remove()
     removeHooks(anchors)
     if (current === session) current = null
@@ -160,6 +206,7 @@ function isStillMounted(
 ): boolean {
   return (
     session.mountSignal === mountSignal &&
+    session.anchors.metadata === anchors.metadata &&
     session.anchors.topRow === anchors.topRow &&
     session.anchors.actions === anchors.actions &&
     session.anchors.infoText === anchors.infoText
@@ -172,11 +219,8 @@ function mountWatchMenu({ signal }: FeatureContext): boolean {
   const anchors = findAnchors()
   if (!anchors) return false
 
-  if (!current || !isStillMounted(current, anchors, signal)) {
-    current?.dispose()
-    current = createSession(anchors, signal)
-  }
-  current.sync()
+  if (current && isStillMounted(current, anchors, signal)) current.sync()
+  else startSession(anchors, signal)
   return true
 }
 
