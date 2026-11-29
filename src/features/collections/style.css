@@ -73,13 +73,13 @@ ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-s
 
 /* YT Channel Card */
 
-ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer,
-.yt-collection__channels {
+ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer {
     display: flex !important;
     flex-direction: row !important;
     flex-wrap: wrap !important;
 
-    gap: 35px !important;
+    row-gap: 45px !important;
+    column-gap: 15px !important;
 }
 
 ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer>*.ytd-expanded-shelf-contents-renderer {
@@ -88,16 +88,14 @@ ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-s
     box-sizing: border-box !important;
 }
 
-ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer>*.ytd-expanded-shelf-contents-renderer #content-section,
-.yt-collections__collection #content-section {
+ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer>*.ytd-expanded-shelf-contents-renderer #content-section {
     display: flex !important;
     flex-direction: column !important;
 
     gap: 16px !important;
 }
 
-ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer>*.ytd-expanded-shelf-contents-renderer #content-section #avatar-section,
-.yt-collections__collection #avatar-section {
+ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer>*.ytd-expanded-shelf-contents-renderer #content-section #avatar-section {
     margin: auto !important;
 }
 
@@ -107,35 +105,30 @@ ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-s
     height: 46px !important;
 }
 
-ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section,
-.yt-collections__collection #info-section {
+ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section {
     display: flex !important;
     flex-direction: column !important;
     gap: 16px !important;
 }
 
-ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section #info,
-.yt-collections__collection #info {
+ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section #info {
     padding: 0 !important;
 }
 
 /* Channel name */
-ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section #channel-title,
-.yt-collections__collection #channel-title {
+ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section #channel-title {
     margin: auto !important;
     max-width: 150px !important;
 }
 
-ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section #channel-title #text,
-.yt-collections__collection #channel-title #text {
+ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section #channel-title #text {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
 /* Metadata */
-ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section #metadata,
-.yt-collections__collection #metadata {
+ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section #metadata {
     display: flex !important;
     flex-direction: column !important;
     gap: 4px !important;
@@ -143,8 +136,7 @@ ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-s
 }
 
 /* Channel @ */
-ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section #metadata #subscribers,
-.yt-collections__collection #metadata #subscribers {
+ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section #metadata #subscribers {
     text-align: center !important;
 
     white-space: nowrap;
@@ -154,16 +146,13 @@ ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-s
 }
 
 /* Subscribers count */
-ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section #metadata #video-count,
-.yt-collections__collection #metadata #video-count {
+ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section #metadata #video-count {
     text-align: center !important;
 }
 
 /* Metadata description and dot */
 ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section #description,
-ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section #dot,
-.yt-collections__collection #description,
-.yt-collections__collection #dot {
+ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section #dot {
     display: none !important;
 }
 
@@ -233,13 +222,15 @@ ytd-browse[page-subtype="subscriptions-channels"]:has(.ytr-channel-collections__
     transform: rotate(180deg);
 }
 
-.yt-collections__collection--collapsed .yt-collection__channels {
-    display: none !important;
-}
-
 .yt-collection__channels {
     display: flex;
-    gap: 35px;
+    flex-wrap: wrap;
+    row-gap: 45px;
+    column-gap: 15px;
+}
+
+.yt-collections__collection--collapsed .yt-collection__channels {
+    display: none;
 }
 
 .yt-collection__channel {
@@ -247,7 +238,9 @@ ytd-browse[page-subtype="subscriptions-channels"]:has(.ytr-channel-collections__
     flex-direction: column;
     align-items: center;
     gap: 16px;
-    min-width: 150.47px;
+    flex: 0 0 170px;
+    min-width: 0;
+    box-sizing: border-box;
 }
 
 .yt-collection__channel-avatar {
@@ -273,6 +266,7 @@ ytd-browse[page-subtype="subscriptions-channels"]:has(.ytr-channel-collections__
 .yt-collection__channel-verified {
     width: 14px;
     height: 14px;
+    flex-shrink: 0;
 }
 
 .yt-collection__channel-info {
