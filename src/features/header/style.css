@@ -8,6 +8,10 @@
         border-radius: 40px;
     }
 
+    #masthead #center:has([data-ytr-header-search-row]):focus-within {
+        border-color: var(--ytr-border-search-focus);
+    }
+
     /* Not positioned, so the suggestions anchor to the whole pill, mic included. */
     #masthead #center:has([data-ytr-header-search-row]) yt-searchbox {
         position: static !important;

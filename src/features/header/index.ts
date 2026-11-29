@@ -52,8 +52,6 @@ function syncSearch(session: Session): boolean {
 
   const find = (key: SelectorKey, options?: QueryOptions) =>
     q(key, session.masthead, options)
-  mark(find('header.searchSuggestions', PROBE), HOOKS.searchSuggestions)
-
   const row = find('header.searchInputContainer')
   const inputBox = find('header.searchInputBox')
   const form = find('header.searchForm')
@@ -64,6 +62,7 @@ function syncSearch(session: Session): boolean {
   mark(inputBox, HOOKS.searchInputBox)
   mark(button, HOOKS.searchButton)
   mark(find('header.searchInnerIcon', PROBE), HOOKS.searchInnerIcon)
+  mark(find('header.searchSuggestions', PROBE), HOOKS.searchSuggestions)
   watch(session, form)
   return true
 }
@@ -108,6 +107,7 @@ function createSession(masthead: Element, mountSignal: AbortSignal): Session {
     waitForAnchors.disconnect()
     session.keepInSync.disconnect()
     removeHooks(masthead)
+    if (current === session) current = null
   })
 
   if (!sync(session)) {

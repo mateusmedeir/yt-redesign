@@ -191,13 +191,13 @@ describe.each(['logged-in', 'logged-out'] as const)('header, %s', (auth) => {
     },
   )
 
-  it('leaves the search row native when the submit button is missing', () => {
+  it('marks nothing in the search box when the submit button is missing', () => {
     $('button.ytSearchboxComponentSearchButton').remove()
 
     mount()
 
-    expect(hooked('search-row')).toHaveLength(0)
-    expect(hooked('search-input-box')).toHaveLength(0)
+    expect($$('yt-searchbox [data-ytr-header-search-suggestions]')).toEqual([])
+    expect(allHooks().filter((name) => name.includes('-search-'))).toEqual([])
   })
 
   it('does not mount with an aborted signal', () => {
