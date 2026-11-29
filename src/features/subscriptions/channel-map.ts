@@ -6,12 +6,26 @@ export function collectionsOfChannel(channelName: string): string[] {
   return channelToCollectionsMap[channelName] || []
 }
 
+const BIDI_MARKS = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g
+const ONE_WORD_CONJUNCTION = /^\S+ ?$/u
+
+function normalizeBylineText(text: string): string {
+  return text.replace(BIDI_MARKS, '').replace(/\s+/g, ' ').trim()
+}
+
+function isNamePrecededByOneWord(bylineText: string, channelName: string): boolean {
+  if (!bylineText.endsWith(channelName)) return false
+  const prefix = bylineText.slice(0, -channelName.length)
+  return ONE_WORD_CONJUNCTION.test(prefix)
+}
+
 export function collectionsOfCollaborator(bylineText: string): string[] {
+  const text = normalizeBylineText(bylineText)
+  const exactMatch = collectionsOfChannel(text)
+  if (exactMatch.length) return exactMatch
+
   return Object.keys(channelToCollectionsMap)
-    .filter(
-      (channelName) =>
-        bylineText === channelName || bylineText.endsWith(` ${channelName}`),
-    )
+    .filter((channelName) => isNamePrecededByOneWord(text, channelName))
     .flatMap(collectionsOfChannel)
 }
 

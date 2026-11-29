@@ -48,16 +48,45 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function isCollectionsRecord(value: unknown): value is Collections {
-  return isPlainObject(value) && Object.values(value).every(isPlainObject)
+function isChannelData(value: unknown): value is ChannelData {
+  return isPlainObject(value)
+}
+
+function entriesWhere<T>(
+  record: Record<string, unknown>,
+  isValid: (value: unknown) => value is T,
+): Record<string, T> {
+  return Object.fromEntries(
+    Object.entries(record).filter((entry): entry is [string, T] =>
+      isValid(entry[1]),
+    ),
+  )
+}
+
+function validCollectionsOf(record: Record<string, unknown>): Collections {
+  return Object.fromEntries(
+    Object.entries(entriesWhere(record, isPlainObject)).map(
+      ([collection, channels]) => [
+        collection,
+        entriesWhere(channels, isChannelData),
+      ],
+    ),
+  )
 }
 
 const CORRUPT_COLLECTIONS_BACKUP = 'yt-collections-corrupt'
 
 function backUpCorruptCollectionsOnce(raw: string, reason: string): void {
   if (localStorage.getItem(CORRUPT_COLLECTIONS_BACKUP) === raw) return
-  localStorage.setItem(CORRUPT_COLLECTIONS_BACKUP, raw)
-  logger.warn(`collections: ${reason}, backed up to ${CORRUPT_COLLECTIONS_BACKUP}`)
+
+  try {
+    localStorage.setItem(CORRUPT_COLLECTIONS_BACKUP, raw)
+    logger.warn(
+      `collections: ${reason}, backed up to ${CORRUPT_COLLECTIONS_BACKUP}`,
+    )
+  } catch (error) {
+    logger.debug(`collections: ${reason}, backup failed`, error)
+  }
 }
 
 export function readStoredCollections(): Collections | null {
@@ -80,13 +109,18 @@ export function readStoredCollections(): Collections | null {
     return null
   }
 
-  if (!isCollectionsRecord(parsed)) {
+  if (!isPlainObject(parsed)) {
     backUpCorruptCollectionsOnce(raw, 'stored value has an unexpected shape')
     return null
   }
 
-  decodeNamesSavedAsInnerHtmlOnce(parsed)
-  return parsed
+  const collections = validCollectionsOf(parsed)
+  if (JSON.stringify(collections) !== JSON.stringify(parsed)) {
+    backUpCorruptCollectionsOnce(raw, 'dropped invalid collection entries')
+  }
+
+  decodeNamesSavedAsInnerHtmlOnce(collections)
+  return collections
 }
 
 export function findSubscribedChannelElement(

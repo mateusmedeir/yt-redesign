@@ -32,15 +32,37 @@ describe('collections state', () => {
     },
   )
 
-  it.each(['{"Tech":null}', '{"Tech":"text"}', '{"Tech":[]}'])(
-    'returns null when a stored collection is not an object (%s)',
-    (raw) => {
+  it.each(['null', '"text"', '[]'])(
+    'drops only the invalid entries and backs up the original when a collection or channel is %s',
+    (invalidValue) => {
       vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const channel = { subscribers: '1K', img: '', url: '/@channel-a' }
+      const raw = `{"Broken":${invalidValue},"Music":{"Channel A":${JSON.stringify(channel)},"Channel B":${invalidValue}}}`
       localStorage.setItem('yt-collections', raw)
 
-      expect(readStoredCollections()).toBeNull()
+      expect(readStoredCollections()).toEqual({
+        Music: { 'Channel A': channel },
+      })
+      expect(localStorage.getItem('yt-collections-corrupt')).toBe(raw)
     },
   )
+
+  it('still reads the collections when the backup cannot be written', () => {
+    const setItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === 'yt-collections-corrupt') {
+        throw new DOMException('quota', 'QuotaExceededError')
+      }
+      setItem.call(this, key, value)
+    })
+    localStorage.setItem('yt-collections', '{"Broken":null,"Music":{}}')
+
+    expect(readStoredCollections()).toEqual({ Music: {} })
+  })
 
   it('backs up unreadable collections once and warns once across repeated reads', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})

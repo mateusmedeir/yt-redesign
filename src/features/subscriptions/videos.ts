@@ -12,8 +12,10 @@ const CHANNEL_NAME_SELECTORS = [
   '.yt-lockup-view-model__metadata .yt-lockup-metadata-view-model__metadata .yt-content-metadata-view-model__metadata-row a',
 ] as const
 
-const COLLABORATION_BYLINE_NAMES =
-  '.ytLockupViewModelHost .ytContentMetadataViewModelMetadataRow span[role="text"]:not([aria-label])'
+const COLLABORATION_AVATAR_STACK = 'yt-avatar-stack-view-model'
+const COLLABORATION_AVATARS = 'avatar-view-model'
+const BYLINE_ROW = 'yt-content-metadata-view-model [role="group"]'
+const BYLINE_NAMES = 'span[role="text"]:not([aria-label])'
 
 function findChannelNameElement(video: Element): Element | null {
   for (const selector of CHANNEL_NAME_SELECTORS) {
@@ -23,25 +25,55 @@ function findChannelNameElement(video: Element): Element | null {
   return null
 }
 
-function bylineNamesOf(video: Element): string[] {
-  const singleChannel = findChannelNameElement(video)
-  const nameElements = singleChannel
-    ? [singleChannel]
-    : Array.from(video.querySelectorAll(COLLABORATION_BYLINE_NAMES))
-  return nameElements
-    .map((element) => element.textContent?.trim() ?? '')
+interface VideoChannels {
+  bylineNames: string[]
+  hasChannelsMissingFromByline: boolean
+}
+
+function textsOf(elements: Iterable<Element>): string[] {
+  return Array.from(elements, (element) => element.textContent?.trim() ?? '')
     .filter(Boolean)
 }
 
-function collectionsOfVideo(video: Element): string[] | null {
-  const [mainChannel, ...collaborators] = bylineNamesOf(video)
-  if (!mainChannel) return null
+function channelsOf(video: Element): VideoChannels | null {
+  const singleChannel = findChannelNameElement(video)
+  if (singleChannel) {
+    return {
+      bylineNames: textsOf([singleChannel]),
+      hasChannelsMissingFromByline: false,
+    }
+  }
+
+  const avatarStack = video.querySelector(COLLABORATION_AVATAR_STACK)
+  const bylineRow = video.querySelector(BYLINE_ROW)
+  if (!avatarStack || !bylineRow) return null
+
+  const bylineNames = textsOf(bylineRow.querySelectorAll(BYLINE_NAMES))
+  const channelCount = avatarStack.querySelectorAll(COLLABORATION_AVATARS).length
+  return {
+    bylineNames,
+    hasChannelsMissingFromByline: channelCount > bylineNames.length,
+  }
+}
+
+interface VideoCollections {
+  collections: string[]
+  mayBelongToOtherCollections: boolean
+}
+
+function collectionsOfVideo(video: Element): VideoCollections | null {
+  const channels = channelsOf(video)
+  const [mainChannel, ...collaborators] = channels?.bylineNames ?? []
+  if (!channels || !mainChannel) return null
 
   const collections = [
     ...collectionsOfChannel(mainChannel),
     ...collaborators.flatMap(collectionsOfCollaborator),
   ]
-  return [...new Set(collections)]
+  return {
+    collections: [...new Set(collections)],
+    mayBelongToOtherCollections: channels.hasChannelsMissingFromByline,
+  }
 }
 
 function markVideos(videosWrapper: Element): void {
@@ -52,15 +84,20 @@ function markVideos(videosWrapper: Element): void {
   if (videos.length === 0) return
 
   videos.forEach((video) => {
-    const channelCollections = collectionsOfVideo(video)
-    if (!channelCollections) return
+    const videoCollections = collectionsOfVideo(video)
+    if (!videoCollections) return
 
-    video.setAttribute('collections', channelCollections.join(','))
+    const { collections, mayBelongToOtherCollections } = videoCollections
+    video.setAttribute('collections', collections.join(','))
 
     const isSelected = selectedCollection
-      ? channelCollections.includes(selectedCollection)
+      ? collections.includes(selectedCollection)
       : true
 
+    if (!isSelected && mayBelongToOtherCollections) {
+      video.removeAttribute('is-collection-selected')
+      return
+    }
     video.setAttribute('is-collection-selected', String(isSelected))
   })
 }
@@ -86,7 +123,7 @@ export function subscriptionsVideos(
   loadChannelToCollectionsMap()
   markVideos(videosWrapper)
 
-  if (observedWrappers.has(videosWrapper)) {
+  if (signal.aborted || observedWrappers.has(videosWrapper)) {
     return true
   }
 
@@ -100,8 +137,13 @@ export function subscriptionsVideos(
     childList: true,
     subtree: true,
   })
-  signal.addEventListener('abort', () => videosObserver.disconnect(), {
-    once: true,
-  })
+  signal.addEventListener(
+    'abort',
+    () => {
+      videosObserver.disconnect()
+      observedWrappers.delete(videosWrapper)
+    },
+    { once: true },
+  )
   return true
 }

@@ -30,29 +30,68 @@ function createLockupCard(channelName: string): HTMLElement {
   return item
 }
 
-function createCollaborationCard(
-  mainChannel: string,
-  collaboratorText: string,
-): HTMLElement {
+function createLockupWithBylineRow(bylineTexts: string[]): {
+  item: HTMLElement
+  lockup: HTMLElement
+  row: HTMLElement
+} {
   const item = document.createElement('ytd-rich-item-renderer')
-  const host = document.createElement('div')
-  host.className = 'ytLockupViewModelHost'
+  const lockup = document.createElement('div')
+  lockup.className = 'ytLockupViewModelHost'
+  const metadata = document.createElement('yt-content-metadata-view-model')
   const row = document.createElement('div')
   row.className = 'ytContentMetadataViewModelMetadataRow'
-  for (const text of [mainChannel, collaboratorText]) {
+  row.setAttribute('role', 'group')
+  for (const text of bylineTexts) {
     const name = document.createElement('span')
     name.setAttribute('role', 'text')
     name.textContent = text
     row.appendChild(name)
   }
+  metadata.appendChild(row)
+  lockup.appendChild(metadata)
+  item.appendChild(lockup)
+  return { item, lockup, row }
+}
+
+function createCollaborationCard(
+  bylineTexts: string[],
+  channelCount = bylineTexts.length,
+): HTMLElement {
+  const { item, lockup, row } = createLockupWithBylineRow(bylineTexts)
+  const avatarStack = document.createElement('yt-avatar-stack-view-model')
+  for (let index = 0; index < channelCount; index++) {
+    avatarStack.appendChild(document.createElement('avatar-view-model'))
+  }
+  lockup.prepend(avatarStack)
   const views = document.createElement('span')
   views.setAttribute('role', 'text')
   views.setAttribute('aria-label', '1 thousand views')
   views.textContent = '1K'
   row.appendChild(views)
-  host.appendChild(row)
-  item.appendChild(host)
   return item
+}
+
+function selectionOfCard(
+  card: HTMLElement,
+  collection: string,
+  channelNames: string[],
+): string | null {
+  document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+  collectionsState.collections = {
+    [collection]: Object.fromEntries(
+      channelNames.map((name) => [name, { subscribers: '1K', img: '', url: '' }]),
+    ),
+  }
+  subscriptionsGrid().appendChild(card)
+  subscriptionsVideos(collection, new AbortController().signal)
+  return card.getAttribute('is-collection-selected')
+}
+
+function subscriptionsGrid(): Element {
+  return document.querySelector(
+    'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
+  )!
 }
 
 function collaborationCardOfFixture(): Element {
@@ -180,12 +219,14 @@ describe('subscriptions feature null safety and resilient observers', () => {
 
     controller.abort()
     let sentinelSawAppend = false
-    new MutationObserver(() => {
+    const sentinel = new MutationObserver(() => {
       sentinelSawAppend = true
-    }).observe(grid, { childList: true, subtree: true })
+    })
+    sentinel.observe(grid, { childList: true, subtree: true })
     const cardAfterAbort = createLockupCard('Channel A')
     grid.appendChild(cardAfterAbort)
     await vi.waitFor(() => expect(sentinelSawAppend).toBe(true), WAIT)
+    sentinel.disconnect()
 
     expect(cardAfterAbort.hasAttribute('collections')).toBe(false)
   })
@@ -218,21 +259,90 @@ describe('subscriptions feature null safety and resilient observers', () => {
     ).toBe('false')
   })
 
-  it('matches a collaborator whatever word the locale puts before its name', () => {
+  it.each([
+    ['e Curso em Vídeo'],
+    ['and\u00a0Curso em Vídeo'],
+    ['and \u2068Curso em Vídeo\u2069'],
+    ['とCurso em Vídeo'],
+  ])(
+    'matches the collaborator in "%s" whatever the locale conjunction, spacing or bidi marks',
+    (collaboratorText) => {
+      const card = createCollaborationCard(['Codecon', collaboratorText])
+      expect(selectionOfCard(card, 'Foco', ['Curso em Vídeo'])).toBe('true')
+    },
+  )
+
+  it('does not match a saved channel whose name is only the last word of a collaborator', () => {
+    const card = createCollaborationCard(['Codecon', 'e Curso em Vídeo'])
+    expect(selectionOfCard(card, 'Foco', ['Vídeo'])).toBe('false')
+  })
+
+  it('does not match a one-letter channel against the fixture collaboration byline', () => {
     document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
     collectionsState.collections = {
-      Foco: {
-        'Curso em Vídeo': { subscribers: '1M', img: '', url: '/@cursoemvideo' },
+      Focus: { B: { subscribers: '1K', img: '', url: '/@b' } },
+    }
+
+    subscriptionsVideos('Focus', new AbortController().signal)
+    expect(
+      collaborationCardOfFixture().getAttribute('is-collection-selected'),
+    ).toBe('false')
+  })
+
+  it('leaves a collaboration with channels hidden behind "and N more" visible when nothing matched', () => {
+    const card = createCollaborationCard(['Codecon', 'and 2 more'], 3)
+    expect(selectionOfCard(card, 'Foco', ['Other channel'])).toBeNull()
+  })
+
+  it('leaves a card without a channel link or avatar stack unmarked', () => {
+    const { item: card } = createLockupWithBylineRow(['Members only'])
+
+    expect(selectionOfCard(card, 'Foco', ['Curso em Vídeo'])).toBeNull()
+  })
+
+  it('observes the same grid again when it is mounted with a new signal after an abort', async () => {
+    collectionsState.collections = {
+      Focus: {
+        'Channel A': { subscribers: '100K', img: '', url: '/@channel-a' },
       },
     }
-    const grid = document.querySelector(
-      'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
-    )!
-    const card = createCollaborationCard('Codecon', 'e Curso em Vídeo')
-    grid.appendChild(card)
+    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    const firstMount = new AbortController()
+    subscriptionsVideos('Focus', firstMount.signal)
+    firstMount.abort()
 
-    expect(subscriptionsVideos('Foco', new AbortController().signal)).toBe(true)
-    expect(card.getAttribute('is-collection-selected')).toBe('true')
+    expect(subscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
+    const cardAfterRemount = createLockupCard('Channel A')
+    subscriptionsGrid().appendChild(cardAfterRemount)
+
+    await vi.waitFor(
+      () => expect(cardAfterRemount.getAttribute('collections')).toBe('Focus'),
+      WAIT,
+    )
+  })
+
+  it('does not start observing when the signal is already aborted', async () => {
+    collectionsState.collections = {
+      Focus: {
+        'Channel A': { subscribers: '100K', img: '', url: '/@channel-a' },
+      },
+    }
+    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    const aborted = new AbortController()
+    aborted.abort()
+    subscriptionsVideos('Focus', aborted.signal)
+
+    let sentinelSawAppend = false
+    const sentinel = new MutationObserver(() => {
+      sentinelSawAppend = true
+    })
+    sentinel.observe(subscriptionsGrid(), { childList: true, subtree: true })
+    const card = createLockupCard('Channel A')
+    subscriptionsGrid().appendChild(card)
+    await vi.waitFor(() => expect(sentinelSawAppend).toBe(true), WAIT)
+    sentinel.disconnect()
+
+    expect(card.hasAttribute('collections')).toBe(false)
   })
 
   it('observes a recreated subscriptions grid after SPA replacement', async () => {
