@@ -1,4 +1,4 @@
-import { q, qAll, type QueryOptions } from '../../youtube/selectors'
+import { q, type QueryOptions } from '../../youtube/selectors'
 
 export interface Stats {
   views: string
@@ -17,6 +17,8 @@ const OPENS_WITH_COUNT = /^\d/
 const DATE_OPENING_WITH_DIGITS =
   /^(?:\d{1,4}[./-]\s?\d{1,2}[./-]\s?\d|\d{4}\s?[年년])/
 const HASHTAG_OR_ADDRESS = /^(?:#|https?:)/
+const NUMBER_AND_MAGNITUDE =
+  /\d+(?:[.,'\u00a0\u202f ]\d+)*(?:[KMB](?!\p{L})|[천만억万萬億亿])?/gu
 const SMALLEST_COMPACTED_COUNT = 1000
 
 function numberOf(exactCount: string): number {
@@ -61,15 +63,60 @@ function isDate(segment: string): boolean {
   )
 }
 
-function toStats(segments: string[]): Stats {
+function wordingOf(segment: string): string {
+  return segment.replace(NUMBER_AND_MAGNITUDE, '#').replace(/\s+/g, ' ').trim()
+}
+
+function wrapsTheWordingOf(shorter: string, longer: string): boolean {
+  const [before = '', after] = shorter.split('#')
+  if (after === undefined || !(before || after)) return false
+  return longer.startsWith(`${before}#`) && longer.endsWith(after.trim())
+}
+
+// Either side may be shortened with a magnitude word ("7 mil visualizações").
+function isWordedAs(label: string, segment: string): boolean {
+  const labelWording = wordingOf(label)
+  const wording = wordingOf(segment)
+  return (
+    wording === labelWording ||
+    wrapsTheWordingOf(labelWording, wording) ||
+    wrapsTheWordingOf(wording, labelWording)
+  )
+}
+
+function statsByLabel(segments: string[], label: string): Stats {
+  const carriesCount = (segment: string) => isWordedAs(label, segment)
+  return {
+    views: segments.find(carriesCount) ?? '',
+    date:
+      segments.find((segment) => !carriesCount(segment) && isDate(segment)) ??
+      '',
+  }
+}
+
+function statsByShape(segments: string[]): Stats {
   const [first = '', ...rest] = segments
   return hasCount(first)
     ? { views: first, date: rest.find(isDate) ?? '' }
     : { views: '', date: segments.find(isDate) ?? '' }
 }
 
-function isLink(segment: Element): boolean {
-  return Array.from(segment.children).some((child) => child.localName === 'a')
+function toStats(segments: string[], label: string): Stats {
+  return hasCount(label)
+    ? statsByLabel(segments, label)
+    : statsByShape(segments)
+}
+
+function isText(node: Node): boolean {
+  return node.nodeType === Node.TEXT_NODE
+}
+
+function isPlainSpan(node: Node): boolean {
+  return (
+    node instanceof Element &&
+    node.localName === 'span' &&
+    !Array.from(node.children).some((child) => child.localName === 'a')
+  )
 }
 
 function viewCountLabel(infoText: Element): string {
@@ -77,20 +124,17 @@ function viewCountLabel(infoText: Element): string {
   return viewCount?.getAttribute('aria-label')?.trim() ?? ''
 }
 
-function tooltipLine(infoText: Element): Stats {
+function tooltipSegments(infoText: Element): string[] {
   const tooltip = q('watch.infoTooltip', infoText, PROBE)
-  return toStats(
-    (tooltip?.textContent ?? '').split('•').map((part) => part.trim()),
-  )
+  return (tooltip?.textContent ?? '').split('•').map((part) => part.trim())
 }
 
-function visibleLine(infoText: Element): Stats {
-  return toStats(
-    qAll('watch.infoSegment', infoText, PROBE)
-      .filter((segment) => !isLink(segment))
-      .map((segment) => segment.textContent?.trim() ?? '')
-      .filter(Boolean),
-  )
+function visibleSegments(infoText: Element): string[] {
+  const line = q('watch.infoLine', infoText, PROBE)
+  return Array.from(line?.childNodes ?? [])
+    .filter((node) => isText(node) || isPlainSpan(node))
+    .map((node) => node.textContent?.trim() ?? '')
+    .filter(Boolean)
 }
 
 // Kept with its noun: a word magnitude ("7 mil") cannot be told apart from it.
@@ -105,8 +149,9 @@ export function createStatsReader(
 
   return (infoText) => {
     const video = metadata.getAttribute('video-id')
-    const visible = visibleLine(infoText)
-    const tooltip = tooltipLine(infoText)
+    const label = viewCountLabel(infoText)
+    const visible = toStats(visibleSegments(infoText), label)
+    const tooltip = toStats(tooltipSegments(infoText), label)
 
     const abbreviated = visible.views.match(ABBREVIATED_COUNT)?.[0]
     const fullCount = visible.views.match(GROUPED_EXACT_COUNT)?.[0]
@@ -121,8 +166,8 @@ export function createStatsReader(
     const views =
       abbreviated ??
       remembered ??
-      fromExactCount(viewCountLabel(infoText)) ??
       fromExactCount(tooltip.views) ??
+      fromExactCount(label) ??
       (fullCount ? compact(numberOf(fullCount)) : undefined) ??
       wholeCount(visible.views)
     const date = tooltip.date || visible.date

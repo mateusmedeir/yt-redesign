@@ -160,8 +160,9 @@ function recoverWhenStamped(
   const controller = new AbortController()
   const { signal } = controller
   recovery = controller
-  const observer = new MutationObserver(() => {
-    const anchors = findAnchors()
+  const observer = new MutationObserver((records) => {
+    if (records.every((record) => record.addedNodes.length === 0)) return
+    const anchors = anchorsIn(metadata)
     if (anchors) startSession(anchors, mountSignal)
   })
   observer.observe(metadata, { childList: true, subtree: true })
@@ -175,14 +176,22 @@ function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
   const block = createStatsBlock()
   const readStats = createStatsReader(anchors.metadata)
   const countLabelObserver = new MutationObserver(() => refreshStats())
-  const refreshStats = () => {
+  let observedCount: Element | null = null
+  const followCountLabel = () => {
     const viewCount = q('watch.viewCount', anchors.infoText, PROBE)
+    if (viewCount === observedCount) return
+
+    countLabelObserver.disconnect()
+    observedCount = viewCount
     if (viewCount) {
       countLabelObserver.observe(viewCount, {
         attributes: true,
         attributeFilter: ['aria-label'],
       })
     }
+  }
+  const refreshStats = () => {
+    followCountLabel()
     syncStats(anchors, block, readStats(anchors.infoText))
   }
 

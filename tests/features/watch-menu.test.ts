@@ -702,6 +702,54 @@ describe('watch-menu on a live video', () => {
     },
   )
 
+  it.each(['27 Nov 2026', '3 days ago', '3 watching days'])(
+    'takes the date that opens with digits for what it is: %s',
+    async (date) => {
+      renderCollapsedLive('3 watching now', date)
+      mount()
+
+      await expandLive()
+
+      expect(shownStats()).toEqual(['3 watching now', date])
+    },
+  )
+
+  it.each([
+    ['an outdated count', '857 watching now', '856 watching now'],
+    ['a grouped outdated count', '1,002 watching now', '999 watching now'],
+  ])('does not take %s in the line for the date', async (_, label, stale) => {
+    countLabel().setAttribute('aria-label', label)
+    setVisibleLine(stale, started)
+
+    mount()
+
+    expect(shownStats()[1]).toBe(started)
+  })
+
+  it.each([
+    ['7.034 visualizações', '7 mil visualizações', () => compact(7034)],
+    ['조회수 71,034회', '조회수 7.1만회', () => '7.1만'],
+  ])(
+    'knows the shortened form of %s in the line is the count',
+    (label, written, shown) => {
+      countLabel().setAttribute('aria-label', label)
+      setVisibleLine(written, '3 days ago')
+
+      mount()
+
+      expect(shownStats()).toEqual([shown(), '3 days ago'])
+    },
+  )
+
+  it('does not take another K count for the views', async () => {
+    countLabel().setAttribute('aria-label', '50,891 views')
+    setVisibleLine('173K hype points', 'Nov 29, 2026')
+
+    mount()
+
+    expect(shownStats()).toEqual([compact(50891), 'Nov 29, 2026'])
+  })
+
   it('does not freeze a count written in the line while expanded', async () => {
     setVisibleLine('856 watching now', started)
     mount()
@@ -713,6 +761,119 @@ describe('watch-menu on a live video', () => {
       () => expect(shownStats()[0]).toBe('902 watching now'),
       WAIT,
     )
+  })
+})
+
+describe('watch-menu with the animated view counter', () => {
+  beforeEach(() => {
+    document.body.innerHTML = fixtures.public
+  })
+
+  interface LineState {
+    label: string
+    line: string
+    tooltip?: string
+  }
+
+  function render({ label, line, tooltip }: LineState): void {
+    metadata().toggleAttribute('description-collapsed', !!tooltip)
+    const viewCount = $('#view-count', infoText())
+    viewCount.setAttribute('aria-label', `${label}  `)
+    viewCount.replaceChildren(
+      document.createElement('yt-animated-rolling-number'),
+    )
+    $('#info', infoText()).replaceChildren(...(line ? [line] : []))
+    $('tp-yt-paper-tooltip', infoText())?.remove()
+    if (!tooltip) return
+
+    const element = document.createElement('tp-yt-paper-tooltip')
+    element.innerHTML = '<div id="tooltip"></div>'
+    element.firstElementChild!.textContent = tooltip
+    infoText().append(element)
+  }
+
+  const started = 'Started streaming on Nov 17, 2026'
+
+  it.each([
+    [
+      'a live video',
+      {
+        label: '172 watching now',
+        line: started,
+        tooltip: `172 watching now • ${started}`,
+      },
+      { label: '172 watching now', line: started },
+      () => ['172 watching now', started],
+    ],
+    [
+      'a video',
+      {
+        label: '50K views',
+        line: '',
+        tooltip: '50,891 views • Nov 29, 2026',
+      },
+      { label: '50,891 views', line: 'Nov 29, 2026' },
+      () => [compact(50891), 'Nov 29, 2026'],
+    ],
+  ])(
+    'keeps the block of %s through expand and collapse',
+    async (_, collapsed, expanded, shown) => {
+      render(collapsed)
+      mount()
+      expect(shownStats()).toEqual(shown())
+
+      for (const state of [expanded, collapsed, expanded]) {
+        await afterEarlierObserversRan(() => render(state))
+
+        expect(shownStats()).toEqual(shown())
+        expect(blocks()).toHaveLength(1)
+        expect(nativeLineIsHidable()).toBe(true)
+      }
+    },
+  )
+
+  it('prefers the exact tooltip count to a label shortened in words', () => {
+    render({
+      label: '50 mil visualizações',
+      line: '',
+      tooltip: '50.891 visualizações • 29 de nov. de 2026',
+    })
+
+    mount()
+
+    expect(shownStats()).toEqual([compact(50891), '29 de nov. de 2026'])
+  })
+
+  it('follows a date written as bare text in the line', async () => {
+    render({ label: '172 watching now', line: started })
+    mount()
+
+    $('#info', infoText()).firstChild!.textContent = '3 days ago'
+
+    await vi.waitFor(
+      () => expect(shownStats()[1]).toBe('3 days ago'),
+      WAIT,
+    )
+  })
+
+  it('stops listening to a count node YouTube replaced', async () => {
+    render({ label: '1,696 watching now', line: started })
+    mount()
+    const replaced = $('#view-count', infoText())
+    await afterEarlierObserversRan(() =>
+      replaced.replaceWith(replaced.cloneNode(true)),
+    )
+    const shown = shownStats()
+    expect(blocks()).toHaveLength(1)
+
+    document.documentElement.lang = 'de'
+    replaced.setAttribute('aria-label', '2,000 watching now')
+    await afterEarlierObserversRan(() =>
+      metadata().append(document.createElement('div')),
+    )
+    document.documentElement.removeAttribute('lang')
+
+    expect(shownStats()).toEqual(shown)
   })
 })
 
