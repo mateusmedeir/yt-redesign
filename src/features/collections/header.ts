@@ -1,17 +1,15 @@
 import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
 import { createFormContent } from '../../components/form'
-import { createInput, getInputValue } from '../../components/input'
-import {
-  createMultSelect,
-  getMultSelectValue,
-} from '../../components/mult-select'
+import { createInput } from '../../components/input'
+import { createMultSelect } from '../../components/mult-select'
 import { createTabs } from '../../components/tabs'
 import { takeCollectionsPageHandoff } from '../../storage/handoff'
 import { icons } from '../../utils/assets'
 import { buildCollectionChannels } from './channels'
+import { readCollectionForm } from './form'
 import { openCollectionEditor, upsertCollectionCallback } from './list'
-import { collectionsState } from './state'
+import { collectionsState, isNameTaken, saveCollections } from './state'
 
 function createAddButton(dialog: HTMLDialogElement): HTMLButtonElement {
   return createButton({
@@ -24,42 +22,20 @@ function createAddButton(dialog: HTMLDialogElement): HTMLButtonElement {
   })
 }
 
-function readAddForm(form: Element) {
-  // The form is built by createAddDialog, with both fields.
-  const nameInput = form.querySelector("[data-name='collection-name']")!
-  const channelsInput = form.querySelector(
-    "[data-name='collection-channels']",
-  )!
-  return { nameInput, channelsInput }
-}
-
 function validateAddForm(form: Element): boolean {
-  const { nameInput, channelsInput } = readAddForm(form)
-  const name = getInputValue(nameInput).value
-  if (!name || name.length < 1) return false
-  if (collectionsState.collections && collectionsState.collections[name])
-    return false
-
-  const channels = getMultSelectValue(channelsInput).value
-  if (!channels || channels.length < 1) return false
-
-  return true
+  const { name, channels } = readCollectionForm(form)
+  return !!name && !isNameTaken(name) && channels.length > 0
 }
 
 function submitAddForm(event: SubmitEvent): void {
   const form = event.target as HTMLFormElement
   if (!validateAddForm(form)) return
 
-  const { nameInput, channelsInput } = readAddForm(form)
-  const name = getInputValue(nameInput).value
-
-  const collectionChannels = buildCollectionChannels(
-    getMultSelectValue(channelsInput).value,
-  )
-
-  const collections = (collectionsState.collections ??= {})
-  collections[name] = collectionChannels
-  localStorage.setItem('yt-collections', JSON.stringify(collections))
+  const { name, channels } = readCollectionForm(form)
+  saveCollections({
+    ...collectionsState.collections,
+    [name]: buildCollectionChannels(channels),
+  })
 
   upsertCollectionCallback()
 }

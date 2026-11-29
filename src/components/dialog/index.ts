@@ -5,8 +5,11 @@ export interface DialogOptions {
   title?: string
   content: HTMLElement
   isOpen?: boolean
-  onSubmit?: ((event: SubmitEvent) => void) | null
+  onSubmit?: ((event: SubmitEvent) => void | (() => void)) | null
   submitText?: string
+  headerAction?: HTMLButtonElement | null
+  initialFocus?: 'close' | 'cancel'
+  size?: 'regular' | 'compact'
   validateForm?: ((form: HTMLElement) => boolean) | null
 }
 
@@ -16,10 +19,14 @@ export function createDialog({
   isOpen = false,
   onSubmit = null,
   submitText = 'Submit',
+  headerAction = null,
+  initialFocus = 'close',
+  size = 'regular',
   validateForm = null,
 }: DialogOptions): HTMLDialogElement {
   const dialog = document.createElement('dialog')
   dialog.classList.add('ytr-dialog')
+  dialog.classList.toggle('ytr-dialog--compact', size === 'compact')
 
   dialog.onclick = (event) => {
     if (event.target === dialog) {
@@ -36,8 +43,9 @@ export function createDialog({
   if (onSubmit) {
     dialogWrapper.onsubmit = (event: Event) => {
       event.preventDefault()
-      onSubmit(event as SubmitEvent)
+      const afterClose = onSubmit(event as SubmitEvent)
       dialog.close()
+      afterClose?.()
     }
   }
   dialogWrapper.classList.add('ytr-dialog-wrapper')
@@ -56,20 +64,23 @@ export function createDialog({
   dialogTitle.textContent = title
   dialogHeaderWrapper.appendChild(dialogTitle)
 
-  const dialogCloseButton = document.createElement('button')
-  dialogCloseButton.classList.add('button')
-  dialogCloseButton.classList.add('ytr-dialog__close-button')
-  dialogCloseButton.type = 'button'
-  dialogCloseButton.onclick = (event) => {
-    event.preventDefault()
-    dialog.close()
-  }
-  dialogHeaderWrapper.appendChild(dialogCloseButton)
+  const dialogHeaderActions = document.createElement('div')
+  dialogHeaderActions.classList.add('ytr-dialog__header-actions')
+  dialogHeaderWrapper.appendChild(dialogHeaderActions)
 
-  const closeIcon = document.createElement('img')
-  closeIcon.src = icons.x()
-  closeIcon.classList.add('ytr-dialog__close-icon')
-  dialogCloseButton.appendChild(closeIcon)
+  if (headerAction) dialogHeaderActions.appendChild(headerAction)
+
+  const dialogCloseButton = createButton({
+    icon: icons.x(),
+    ariaLabel: 'Close',
+    title: 'Close',
+    variant: 'ghost',
+    size: 'icon',
+    className: 'ytr-dialog__close-button',
+    onclick: () => dialog.close(),
+  })
+  dialogCloseButton.toggleAttribute('autofocus', initialFocus === 'close')
+  dialogHeaderActions.appendChild(dialogCloseButton)
 
   const dialogHeaderDivider = document.createElement('hr')
   dialogHeaderDivider.classList.add('ytr-dialog__divider')
@@ -110,6 +121,10 @@ export function createDialog({
         dialog.close()
       },
     })
+    dialogFooterButtonCancel.toggleAttribute(
+      'autofocus',
+      initialFocus === 'cancel',
+    )
     dialogFooterButtons.appendChild(dialogFooterButtonCancel)
 
     const dialogFooterButtonSubmit = createButton({

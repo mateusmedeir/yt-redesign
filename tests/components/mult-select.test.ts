@@ -1,0 +1,202 @@
+import { describe, expect, it, onTestFinished } from 'vitest'
+
+import { createDialog } from '../../src/components/dialog'
+import {
+  createMultSelect,
+  getMultSelectValue,
+  type MultSelectOption,
+} from '../../src/components/mult-select'
+
+function mountMultSelect(options: MultSelectOption[]) {
+  const wrapper = createMultSelect('Channels', 'channels', 'Search', options)
+  document.body.appendChild(wrapper)
+  return wrapper
+}
+
+const option = (value: string, checked = false) => ({
+  label: value,
+  value,
+  checked,
+})
+
+function collectUncaughtErrors(): unknown[] {
+  const errors: unknown[] = []
+  const listening = new AbortController()
+  window.addEventListener(
+    'error',
+    (event) => errors.push((event as ErrorEvent).error),
+    { signal: listening.signal },
+  )
+  onTestFinished(() => listening.abort())
+  return errors
+}
+
+describe('mult-select', () => {
+  it('filters the options without failing on the empty-state item', () => {
+    const wrapper = mountMultSelect([option('Alpha'), option('Beta')])
+    const errors = collectUncaughtErrors()
+    const search = wrapper.querySelector<HTMLInputElement>(
+      '.ytr-mult-select__input',
+    )!
+
+    search.value = 'bet'
+    search.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }))
+
+    expect(errors).toEqual([])
+    expect(
+      Array.from(
+        wrapper.querySelectorAll<HTMLElement>('.ytr-mult-select__option'),
+        (item) => item.hidden,
+      ),
+    ).toEqual([true, false])
+    expect(
+      wrapper.querySelector<HTMLElement>('.ytr-mult-select__empty')!.hidden,
+    ).toBe(false)
+  })
+
+  it('disables Submit when "×" removes the last selected option, without submitting', () => {
+    let submitted = false
+    const wrapper = createMultSelect('Channels', 'channels', 'Search', [
+      option('Alpha', true),
+    ])
+    const dialog = createDialog({
+      content: wrapper,
+      onSubmit: () => {
+        submitted = true
+      },
+      submitText: 'Save',
+      validateForm: (form) => getMultSelectValue(form).value.length > 0,
+    })
+    dialog.showModal()
+    const submit = dialog.querySelector<HTMLButtonElement>(
+      'button[variant="accent"]',
+    )!
+    const remove = wrapper.querySelector<HTMLButtonElement>(
+      '.ytr-mult-select__selected-option-remove',
+    )!
+    expect(submit.disabled).toBe(false)
+
+    remove.click()
+
+    expect(remove.type).toBe('button')
+    expect(getMultSelectValue(wrapper).value).toEqual([])
+    expect(submit.disabled).toBe(true)
+    expect(submitted).toBe(false)
+    expect(dialog.open).toBe(true)
+  })
+
+  it('closes an open dropdown on an outside click, not on a click inside it', () => {
+    const wrapper = mountMultSelect([option('Alpha')])
+    const multSelect = wrapper.querySelector('.ytr-mult-select')!
+    wrapper.querySelector<HTMLInputElement>('.ytr-mult-select__input')!.focus()
+
+    wrapper.querySelector<HTMLElement>('.ytr-mult-select__options')!.click()
+    expect(multSelect.getAttribute('active')).toBe('true')
+
+    document.body.click()
+    expect(multSelect.getAttribute('active')).toBe('false')
+  })
+
+  it.each(['button', 'button img'])(
+    'keeps the dropdown open when a chip is removed by clicking its %s',
+    (clicked) => {
+      const wrapper = mountMultSelect([option('Alpha', true)])
+      const multSelect = wrapper.querySelector('.ytr-mult-select')!
+      wrapper
+        .querySelector<HTMLInputElement>('.ytr-mult-select__input')!
+        .focus()
+
+      wrapper
+        .querySelector<HTMLElement>(
+          `.ytr-mult-select__selected-option ${clicked}`,
+        )!
+        .click()
+
+      expect(getMultSelectValue(wrapper).value).toEqual([])
+      expect(multSelect.getAttribute('active')).toBe('true')
+    },
+  )
+
+  it('closes only the open dropdown, not its dialog, on a backdrop click', () => {
+    const content = createMultSelect('Channels', 'channels', 'Search', [
+      option('Alpha'),
+    ])
+    const dialog = createDialog({ title: 'Manage', content, onSubmit: () => {} })
+    onTestFinished(() => dialog.remove())
+    dialog.showModal()
+    const multSelect = content.querySelector('.ytr-mult-select')!
+    content.querySelector<HTMLInputElement>('.ytr-mult-select__input')!.focus()
+    expect(multSelect.getAttribute('active')).toBe('true')
+
+    dialog.click()
+
+    expect(dialog.open).toBe(true)
+    expect(multSelect.getAttribute('active')).toBe('false')
+  })
+
+  it('names each chip remove button after its channel', () => {
+    const wrapper = mountMultSelect([
+      option('Alpha', true),
+      option('Beta', true),
+    ])
+    const removeButtons = Array.from(
+      wrapper.querySelectorAll('.ytr-mult-select__selected-option-remove'),
+    )
+
+    expect(
+      removeButtons.map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Remove Alpha', 'Remove Beta'])
+    expect(
+      removeButtons.map((button) =>
+        button.querySelector('img')!.getAttribute('alt'),
+      ),
+    ).toEqual(['', ''])
+  })
+
+  it('draws the chip remove icon in the colour that contrasts with the chip', () => {
+    const wrapper = mountMultSelect([option('Alpha', true)])
+
+    const remove = wrapper.querySelector(
+      '.ytr-mult-select__selected-option-remove',
+    )!
+
+    expect(remove.getAttribute('variant')).toBe('ghost')
+    expect(remove.getAttribute('size')).toBe('icon')
+    expect(remove.querySelector('img')!.getAttribute('data-color')).toBe(
+      'black',
+    )
+  })
+
+  it.each([
+    [false, true],
+    [true, false],
+  ])(
+    'while composing=%s, cancels Enter in the search: %s',
+    (isComposing, cancelled) => {
+      const wrapper = mountMultSelect([option('Alpha')])
+      const keydown = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        isComposing,
+        bubbles: true,
+        cancelable: true,
+      })
+
+      wrapper.querySelector('.ytr-mult-select__input')!.dispatchEvent(keydown)
+
+      expect(keydown.defaultPrevented).toBe(cancelled)
+    },
+  )
+
+  it('records only the checked options as default, keeping commas in names', () => {
+    const wrapper = mountMultSelect([
+      option('Earth, Wind & Fire', true),
+      option('Unchecked'),
+      option('Plain', true),
+    ])
+
+    expect(getMultSelectValue(wrapper).defaultValue).toEqual([
+      'Earth, Wind & Fire',
+      'Plain',
+    ])
+  })
+})

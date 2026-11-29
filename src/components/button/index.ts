@@ -1,43 +1,61 @@
 import { redirectToEndpoint } from '../../features/sidebar/endpoint'
 
-export interface ButtonOptions {
-  text: string
-  icon?: string | null
-  iconColor?: string
-  variant?: string
-  size?: string
-  textSize?: string
+export type ButtonVariant = '' | 'default' | 'primary' | 'accent' | 'ghost'
+
+interface ButtonBaseOptions {
+  iconColor?: 'white' | 'black'
+  variant?: ButtonVariant
   type?: 'button' | 'submit'
   className?: string | null
+  ariaLabel?: string | null
+  title?: string | null
   href?: string | null
   onclick?: ((event: MouseEvent) => void) | null
   form?: HTMLElement | null
   validateForm?: ((form: HTMLElement) => boolean) | null
 }
 
-export function createButton({
-  text,
-  icon = null,
-  iconColor = 'white',
-  variant = '',
-  size = 'medium',
-  textSize = 'medium',
-  type = 'button',
-  className = null,
-  href = null,
-  onclick = null,
-  form = null,
-  validateForm = null,
-}: ButtonOptions): HTMLButtonElement {
+export interface TextButtonOptions extends ButtonBaseOptions {
+  text: string
+  icon?: string | null
+  size?: 'medium' | 'small'
+  textSize?: 'medium' | 'small'
+}
+
+export interface IconButtonOptions extends ButtonBaseOptions {
+  size: 'icon'
+  icon: string
+  ariaLabel: string
+  text?: never
+  textSize?: never
+}
+
+export type ButtonOptions = TextButtonOptions | IconButtonOptions
+
+export function createButton(options: ButtonOptions): HTMLButtonElement {
+  const {
+    icon = null,
+    iconColor = 'white',
+    variant = '',
+    type = 'button',
+    className = null,
+    ariaLabel = null,
+    title = null,
+    href = null,
+    onclick = null,
+    form = null,
+    validateForm = null,
+  } = options
   let initialDisabled = false
 
-  // TODO(phase-2): `type` is never assigned to the element.
   const button = document.createElement('button')
+  button.type = type
   button.classList.add('button')
   button.classList.add('ytr-button')
   button.setAttribute('variant', variant)
-  button.setAttribute('size', size)
-  button.setAttribute('text-size', textSize)
+  button.setAttribute('size', options.size ?? 'medium')
+  if (ariaLabel) button.setAttribute('aria-label', ariaLabel)
+  if (title) button.title = title
 
   if (className) {
     button.classList.add(className)
@@ -53,13 +71,17 @@ export function createButton({
     buttonIcon.classList.add('ytr-button__icon')
     buttonIcon.setAttribute('data-color', iconColor)
     buttonIcon.src = icon
+    buttonIcon.alt = ''
     button.appendChild(buttonIcon)
   }
 
-  const buttonText = document.createElement('p')
-  buttonText.classList.add('ytr-button__text')
-  buttonText.textContent = text
-  button.appendChild(buttonText)
+  if (options.size !== 'icon') {
+    button.setAttribute('text-size', options.textSize ?? 'medium')
+    const buttonText = document.createElement('p')
+    buttonText.classList.add('ytr-button__text')
+    buttonText.textContent = options.text
+    button.appendChild(buttonText)
+  }
 
   if (type === 'submit' && form && validateForm) {
     form.addEventListener('input', () => {
