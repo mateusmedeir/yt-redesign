@@ -1,129 +1,180 @@
 import { icons } from '../../utils/assets'
-import { defineFeature } from '../types'
+import { defineFeature, type FeatureContext } from '../types'
+import { parseReplyCount } from './parse'
 
-function createRateButtons(toolbar: Element): HTMLDivElement {
-  const likeButton = toolbar.querySelector('#like-button')
+interface CommentControls {
+  toolbar: Element
+  likeButton: Element
+  dislikeButton: Element
+  replyButton: Element
+}
+
+interface RepliesExpander {
+  count: string
+  moreButton: HTMLElement
+  lessButton: HTMLElement
+}
+
+function findCommentControls(comment: Element): CommentControls | null {
+  const toolbar = comment.querySelector('#toolbar')
+  const likeButton = toolbar?.querySelector('#like-button')
+  const dislikeButton = toolbar?.querySelector('#dislike-button')
+  const replyButton = toolbar?.querySelector('#reply-button-end')
+  if (!toolbar || !likeButton || !dislikeButton || !replyButton) return null
+
+  return { toolbar, likeButton, dislikeButton, replyButton }
+}
+
+function findRepliesExpander(comment: Element): RepliesExpander | null {
+  const moreButton = comment.querySelector<HTMLElement>('#more-replies')
+  const lessButton = comment.querySelector<HTMLElement>('#less-replies')
+  const count = parseReplyCount(
+    moreButton?.querySelector('button')?.textContent,
+  )
+  if (!moreButton || !lessButton || !count) return null
+
+  return { count, moreButton, lessButton }
+}
+
+function createRateButtons({
+  toolbar,
+  likeButton,
+  dislikeButton,
+}: CommentControls): HTMLDivElement {
   const likeCount = toolbar.querySelector('#vote-count-middle')
-  const dislikeButton = toolbar.querySelector('#dislike-button')
 
   const likeDislikeWrapper = document.createElement('div')
   likeDislikeWrapper.classList.add('yt-watch-comment__buttons')
 
-  // TODO(phase-2): throws when the like or dislike button is missing.
-  dislikeButton!.classList.add('yt-watch-comment__button')
-  dislikeButton!.classList.add('yt-watch-comment__button-icon')
+  dislikeButton.classList.add(
+    'yt-watch-comment__button',
+    'yt-watch-comment__button-icon',
+  )
 
   const likeWrapper = document.createElement('div')
-  likeWrapper.classList.add('yt-watch-comment__button')
-  likeWrapper.classList.add('yt-watch-comment__button-icon')
-  likeWrapper.appendChild(likeButton!)
+  likeWrapper.classList.add(
+    'yt-watch-comment__button',
+    'yt-watch-comment__button-icon',
+  )
+  likeWrapper.appendChild(likeButton)
   if (likeCount) likeWrapper.appendChild(likeCount)
 
   likeDislikeWrapper.appendChild(likeWrapper)
-  likeDislikeWrapper.appendChild(dislikeButton!)
+  likeDislikeWrapper.appendChild(dislikeButton)
 
   return likeDislikeWrapper
 }
 
-function createReplyButtons(
-  comment: Element,
-  toolbar: Element,
-): HTMLDivElement {
-  const replyButton = toolbar.querySelector('#reply-button-end')
-  const moreRepliesButton = comment.querySelector<HTMLElement>('#more-replies')
-  const expanderHeader = comment.querySelector('.expander-header')
-  const lessRepliesButton = comment.querySelector<HTMLElement>('#less-replies')
-
-  const replyAndMoreRepliesWrapper = document.createElement('div')
-  replyAndMoreRepliesWrapper.classList.add('yt-watch-comment__buttons')
-
-  // TODO(phase-2): throws when there is no reply button.
-  replyButton!.parentElement!.removeChild(replyButton!)
-  replyButton!.classList.add('yt-watch-comment__button')
-
+function createExpanderButton(replyCount: string): HTMLDivElement {
   const expanderButton = document.createElement('div')
-  expanderButton.classList.add('yt-watch-comment__button')
-  expanderButton.classList.add('yt-watch-comment__button-icon')
-  expanderButton.classList.add('yt-watch-comment__expander')
+  expanderButton.classList.add(
+    'yt-watch-comment__button',
+    'yt-watch-comment__button-icon',
+    'yt-watch-comment__expander',
+  )
 
   const expanderButtonIcon = document.createElement('img')
   expanderButtonIcon.src = icons.comments()
   expanderButton.appendChild(expanderButtonIcon)
 
   const expanderButtonText = document.createElement('p')
-  // TODO(phase-2): locale-dependent (first word), throws without the span, and
-  // writes "undefined" into the hidden expander when there are no replies.
-  expanderButtonText.textContent = moreRepliesButton
-    ?.querySelector('.yt-spec-button-shape-next__button-text-content span')!
-    .textContent.split(' ')[0] as string
+  expanderButtonText.textContent = replyCount
   expanderButton.appendChild(expanderButtonText)
 
+  return expanderButton
+}
+
+function createReplyButtons(
+  comment: Element,
+  { replyButton }: CommentControls,
+): HTMLDivElement {
+  const repliesExpander = findRepliesExpander(comment)
+
+  const replyAndMoreRepliesWrapper = document.createElement('div')
+  replyAndMoreRepliesWrapper.classList.add('yt-watch-comment__buttons')
+
+  const expanderButton = createExpanderButton(repliesExpander?.count ?? '')
+
+  replyButton.classList.add('yt-watch-comment__button')
   replyAndMoreRepliesWrapper.appendChild(expanderButton)
-  replyAndMoreRepliesWrapper.appendChild(replyButton!)
+  replyAndMoreRepliesWrapper.appendChild(replyButton)
 
-  if (moreRepliesButton == null) {
+  if (!repliesExpander) {
     expanderButton.classList.add('yt-watch-comment__expander--hidden')
-  } else {
-    expanderHeader?.classList.add('yt-watch-comment__expander--hidden')
-
-    expanderButton.addEventListener('click', () => {
-      if (!moreRepliesButton.hidden) moreRepliesButton.click()
-      // TODO(phase-2): throws when there is no #less-replies.
-      else lessRepliesButton!.click()
-    })
+    return replyAndMoreRepliesWrapper
   }
+
+  comment.classList.add('ytr-comment-with-replies-pill')
+  comment
+    .querySelector('.expander-header')
+    ?.classList.add('yt-watch-comment__expander--hidden')
+
+  const { moreButton, lessButton } = repliesExpander
+  expanderButton.addEventListener('click', () => {
+    if (moreButton.hidden) lessButton.click()
+    else moreButton.click()
+  })
 
   return replyAndMoreRepliesWrapper
 }
 
-function decorateComments(commentsWrapper: Element): void {
-  const comments = commentsWrapper.querySelectorAll(
-    'ytd-comment-thread-renderer:not(.yt-watch-comment), #expander-contents ytd-comment-view-model:not(.yt-watch-comment)',
-  )
+function decorateComment(comment: Element): void {
+  const controls = findCommentControls(comment)
+  if (!controls) return
 
-  comments.forEach((comment) => {
-    const toolbar = comment.querySelector('#toolbar')
-    if (!toolbar) return
+  comment.classList.add('yt-watch-comment')
 
-    comment.classList.add('yt-watch-comment')
+  const creatorHeart = controls.toolbar.querySelector('#creator-heart')
 
-    const creatorHeart = toolbar.querySelector('#creator-heart')
+  const buttonsWrapper = document.createElement('div')
+  buttonsWrapper.classList.add('yt-watch-comment__buttons-wrapper')
 
-    const buttonsWrapper = document.createElement('div')
-    buttonsWrapper.classList.add('yt-watch-comment__buttons-wrapper')
+  const likeDislikeWrapper = createRateButtons(controls)
+  const replyAndMoreRepliesWrapper = createReplyButtons(comment, controls)
 
-    const likeDislikeWrapper = createRateButtons(toolbar)
-    const replyAndMoreRepliesWrapper = createReplyButtons(comment, toolbar)
-
-    buttonsWrapper.appendChild(likeDislikeWrapper)
-    // TODO(phase-2): throws when there is no #creator-heart.
-    if (creatorHeart!.children.length > 0)
-      buttonsWrapper.appendChild(creatorHeart!)
-    buttonsWrapper.appendChild(replyAndMoreRepliesWrapper)
-    toolbar.appendChild(buttonsWrapper)
-  })
+  buttonsWrapper.appendChild(likeDislikeWrapper)
+  if (creatorHeart && creatorHeart.children.length > 0)
+    buttonsWrapper.appendChild(creatorHeart)
+  buttonsWrapper.appendChild(replyAndMoreRepliesWrapper)
+  controls.toolbar.appendChild(buttonsWrapper)
 }
 
-let commentsObserved = false
+function decorateComments(commentsWrapper: Element): void {
+  commentsWrapper
+    .querySelectorAll(
+      'ytd-comment-thread-renderer:not(.yt-watch-comment), #expander-contents ytd-comment-view-model:not(.yt-watch-comment)',
+    )
+    .forEach(decorateComment)
+}
 
-function mountComments(): boolean {
-  if (commentsObserved) return true
+const observedWrappers = new WeakSet<Element>()
 
-  const commentsWrapper = document.querySelector('ytd-comments#comments')
-  if (!commentsWrapper) return false
+function observeComments(commentsWrapper: Element, signal: AbortSignal): void {
+  if (signal.aborted || observedWrappers.has(commentsWrapper)) return
 
-  commentsObserved = true
+  observedWrappers.add(commentsWrapper)
 
-  // Never disconnected: comments keep loading while the page is open.
   const commentsObserver = new MutationObserver(() => {
     decorateComments(commentsWrapper)
   })
 
-  commentsObserver.observe(commentsWrapper, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-  })
+  commentsObserver.observe(commentsWrapper, { childList: true, subtree: true })
+  signal.addEventListener(
+    'abort',
+    () => {
+      commentsObserver.disconnect()
+      observedWrappers.delete(commentsWrapper)
+    },
+    { once: true },
+  )
+}
+
+function mountComments({ signal }: FeatureContext): boolean {
+  const commentsWrapper = document.querySelector('ytd-comments#comments')
+  if (!commentsWrapper) return false
+
+  decorateComments(commentsWrapper)
+  observeComments(commentsWrapper, signal)
 
   return true
 }

@@ -147,6 +147,10 @@
     display: none !important;
 }
 
+.ytr-comment-with-replies-pill > #replies > ytd-comment-replies-renderer > #collapsed-threads > yt-sub-thread:has(#more-replies-sub-thread) {
+    display: none !important;
+}
+
 .yt-watch-comment__buttons .yt-watch-comment__button:first-child {
     border-right: 2px solid var(--ytr-buttons-border-color) !important;
 }
