@@ -58,12 +58,18 @@ function updateTabs(secondaryTabs: Element): boolean {
   selectDefaultTab()
 
   const tabs = secondaryTabs.querySelectorAll('.yt-watch-tabs__option')
+  let allUpdated = true
+
   watchTabs.options.forEach((option, index) => {
-    // TODO(phase-2): throws when a tab is missing.
-    const tabInput = tabs[index]!.querySelector('input')!
+    const tabInput = tabs[index]?.querySelector('input')
+    if (!tabInput) {
+      allUpdated = false
+      return
+    }
     tabInput.checked = !!option.activated
   })
-  return true
+
+  return allUpdated
 }
 
 function createWatchTabs(
@@ -84,11 +90,14 @@ function createWatchTabs(
 }
 
 function mountWatchTabs(): boolean {
-  try {
-    const secondaryTabs = document.querySelector('.secondary__tabs')
-    if (secondaryTabs) return updateTabs(secondaryTabs)
-  } catch (error) {
-    logger.debug('watch tabs: update failed', error)
+  const secondaryTabs = document.querySelector('.secondary__tabs')
+  if (secondaryTabs) {
+    try {
+      return updateTabs(secondaryTabs)
+    } catch (error) {
+      logger.debug('watch tabs: update failed', error)
+      return false
+    }
   }
 
   try {

@@ -4,32 +4,36 @@ import {
   loadChannelToCollectionsMap,
 } from './channel-map'
 
-/** Returns `true` once there is nothing left to watch for. */
-function markVideos(videosWrapper: Element): boolean {
-  if (!collectionsState.collections) return true
+const CHANNEL_NAME_SELECTORS = [
+  '.ytLockupViewModelHost .ytContentMetadataViewModelMetadataRow a.ytAttributedStringLink',
+  '.yt-lockup-view-model__metadata .yt-lockup-metadata-view-model__metadata .yt-content-metadata-view-model__metadata-row a',
+  'ytd-channel-name yt-formatted-string a.yt-simple-endpoint',
+] as const
+
+function findChannelNameElement(video: Element): Element | null {
+  for (const selector of CHANNEL_NAME_SELECTORS) {
+    const match = video.querySelector(selector)
+    if (match) return match
+  }
+  return null
+}
+
+function markVideos(videosWrapper: Element): void {
+  if (!collectionsState.collections) return
 
   const selectedCollection = videosWrapper.getAttribute('collection-selected')
   const videos = videosWrapper.querySelectorAll('ytd-rich-item-renderer')
-  if (videos.length === 0) return false
+  if (videos.length === 0) return
 
   videos.forEach((video) => {
-    let channelName = video.querySelector(
-      '.yt-lockup-view-model__metadata .yt-lockup-metadata-view-model__metadata .yt-content-metadata-view-model__metadata-row a',
-    )
-    if (!channelName) {
-      channelName = video.querySelector(
-        'ytd-channel-name yt-formatted-string a.yt-simple-endpoint',
-      )
-    }
+    const channelName = findChannelNameElement(video)
     if (!channelName) return
 
-    // TODO(phase-2): textContent of an element is never null.
-    const channelNameText = channelName.textContent!.trim()
+    const channelNameText = channelName.textContent?.trim()
     if (!channelNameText) return
 
     const channelCollections = collectionsOfChannel(channelNameText)
-    const collectionsName = channelCollections.join(',')
-    video.setAttribute('collections', collectionsName)
+    video.setAttribute('collections', channelCollections.join(','))
 
     const isSelected = selectedCollection
       ? channelCollections.includes(selectedCollection)
@@ -37,10 +41,9 @@ function markVideos(videosWrapper: Element): boolean {
 
     video.setAttribute('is-collection-selected', String(isSelected))
   })
-  return false
 }
 
-let videosObserved = false
+const observedWrappers = new WeakSet<Element>()
 
 export function subscriptionsVideos(
   selectedCollection: string | null,
@@ -57,20 +60,17 @@ export function subscriptionsVideos(
     String(!!selectedCollection),
   )
 
-  if (videosObserved) {
-    markVideos(videosWrapper)
+  loadChannelToCollectionsMap()
+  markVideos(videosWrapper)
 
+  if (observedWrappers.has(videosWrapper)) {
     return true
   }
 
-  videosObserved = true
-
-  loadChannelToCollectionsMap()
+  observedWrappers.add(videosWrapper)
 
   const videosObserver = new MutationObserver(() => {
-    if (markVideos(videosWrapper)) {
-      videosObserver.disconnect()
-    }
+    markVideos(videosWrapper)
   })
 
   videosObserver.observe(videosWrapper, {

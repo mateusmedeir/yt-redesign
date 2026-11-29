@@ -2,7 +2,11 @@ import { logger } from '../../utils/logger'
 import { defineFeature } from '../types'
 import { collectionsPageHeader } from './header'
 import { collectionsPageList } from './list'
-import { collectionsState, readStoredCollections } from './state'
+import {
+  type ChannelData,
+  collectionsState,
+  readStoredCollections,
+} from './state'
 
 function updateSubscribedChannels(): boolean {
   const wrapper = document.querySelector(
@@ -17,34 +21,32 @@ function updateSubscribedChannels(): boolean {
   collectionsState.subscribedChannelsElements = Array.from(channels)
   if (!collectionsState.subscribedChannelsElements.length) return false
 
+  const nextSubscribedChannels: Record<string, ChannelData> = {}
   let hasImg = false
 
-  try {
-    collectionsState.subscribedChannelsElements.forEach((element) => {
-      // TODO(phase-2): a missing element throws, and the page is retried.
-      const name = element
-        .querySelector('#info #text-container #text')!
-        .textContent.trim()
-      const subscribers = element
-        .querySelector('#metadata #video-count')!
-        .textContent.trim()
-      const img =
-        element.querySelector<HTMLImageElement>('#avatar img')!.src
-      if (img) hasImg = true
-      const url = element.querySelector<HTMLAnchorElement>('a#main-link')!.href
+  for (const element of collectionsState.subscribedChannelsElements) {
+    const name = element
+      .querySelector('#info #text-container #text')
+      ?.textContent?.trim()
+    const subscribers = element
+      .querySelector('#metadata #video-count')
+      ?.textContent?.trim()
+    const img =
+      element.querySelector<HTMLImageElement>('#avatar img')?.src ?? ''
+    const url = element.querySelector<HTMLAnchorElement>('a#main-link')?.href
 
-      if (name && subscribers && url) {
-        collectionsState.subscribedChannels[name] = { subscribers, img, url }
-      } else {
-        throw new Error('Invalid channel data')
-      }
-    })
-  } catch (error) {
-    logger.debug('collections: channels not ready', error)
-    return false
+    if (!name || !subscribers || !url) {
+      logger.debug('collections: channels not ready')
+      return false
+    }
+
+    if (img) hasImg = true
+    nextSubscribedChannels[name] = { subscribers, img, url }
   }
+
   if (!hasImg) return false
 
+  collectionsState.subscribedChannels = nextSubscribedChannels
   return true
 }
 

@@ -225,4 +225,29 @@ describe('parity router', () => {
 
     expect(runs).toEqual([])
   })
+
+  it('logs unexpected feature errors through logger.warn', async () => {
+    stop()
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const boom = new Error('boom')
+
+    stop = startRouter(
+      [
+        {
+          name: 'broken',
+          routes: 'all',
+          mount: () => {
+            throw boom
+          },
+        },
+      ],
+      controller.signal,
+    )
+
+    triggerObserver()
+    await vi.waitFor(
+      () => expect(warnSpy).toHaveBeenCalledWith('[YTR]', 'router', boom),
+      WAIT,
+    )
+  })
 })

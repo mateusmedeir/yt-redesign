@@ -1,3 +1,5 @@
+import { logger } from '../../utils/logger'
+
 export interface ChannelData {
   subscribers: string
   img: string
@@ -42,25 +44,46 @@ function decodeNamesSavedAsInnerHtmlOnce(collections: Collections | null): void 
   localStorage.setItem(INNER_HTML_NAMES_DECODED, '1')
 }
 
-export function readStoredCollections(): Collections | null {
-  // A missing item reaches JSON.parse as null, which parses to null.
-  // TODO(phase-2): invalid JSON throws.
-  const collections = JSON.parse(
-    localStorage.getItem('yt-collections') as string,
-  ) as Collections | null
+function isCollectionsRecord(value: unknown): value is Collections {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
-  decodeNamesSavedAsInnerHtmlOnce(collections)
-  return collections
+export function readStoredCollections(): Collections | null {
+  const raw = localStorage.getItem('yt-collections')
+  if (raw === null) {
+    decodeNamesSavedAsInnerHtmlOnce(null)
+    return null
+  }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch (error) {
+    logger.warn('collections: invalid stored JSON', error)
+    return null
+  }
+
+  if (parsed === null) {
+    decodeNamesSavedAsInnerHtmlOnce(null)
+    return null
+  }
+
+  if (!isCollectionsRecord(parsed)) {
+    logger.warn('collections: stored value is not an object')
+    return null
+  }
+
+  decodeNamesSavedAsInnerHtmlOnce(parsed)
+  return parsed
 }
 
 export function findSubscribedChannelElement(
   channelName: string,
 ): Element | undefined {
   return collectionsState.subscribedChannelsElements.find((element) => {
-    // TODO(phase-2): throws when the card has no name element.
     const name = element
-      .querySelector('#info #text-container #text')!
-      .textContent.trim()
+      .querySelector('#info #text-container #text')
+      ?.textContent?.trim()
     return name === channelName
   })
 }

@@ -1,0 +1,161 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import collectionsFeature from '../../src/features/collections'
+import { buildCollectionChannels } from '../../src/features/collections/channels'
+import {
+  collectionsPageList,
+  upsertCollectionCallback,
+} from '../../src/features/collections/list'
+import { collectionsState } from '../../src/features/collections/state'
+
+const CHANNELS_FIXTURE = readFileSync(
+  resolve(__dirname, '../fixtures/channels/2026-11-28.html'),
+  'utf8',
+)
+const PLACEHOLDER_AVATAR =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
+
+function mountChannelsFixture(): Element {
+  document.body.innerHTML = CHANNELS_FIXTURE
+  document
+    .querySelectorAll<HTMLImageElement>('ytd-channel-renderer #avatar img')
+    .forEach((img) => {
+      img.src = PLACEHOLDER_AVATAR
+    })
+  return document.querySelector(
+    "ytd-browse[page-subtype='subscriptions-channels']",
+  )!
+}
+
+function unwrapElement(element: Element | null): void {
+  if (!element || !element.parentNode) return
+  while (element.firstChild) {
+    element.parentNode.insertBefore(element.firstChild, element)
+  }
+  element.remove()
+}
+
+const mountContext = () => ({
+  route: 'collections' as const,
+  signal: new AbortController().signal,
+})
+
+beforeEach(() => {
+  collectionsState.collections = null
+  collectionsState.subscribedChannels = {}
+  collectionsState.subscribedChannelsElements = []
+})
+
+describe('collections feature null safety and state hygiene', () => {
+  it('mounts on the channels fixture and resets stale unsubscribed channels on remount', () => {
+    const browse = mountChannelsFixture()
+    collectionsState.subscribedChannels = {
+      'Unsubscribed Channel': {
+        subscribers: '10K',
+        img: PLACEHOLDER_AVATAR,
+        url: 'https://www.youtube.com/@unsubscribed',
+      },
+    }
+    localStorage.setItem(
+      'yt-collections',
+      JSON.stringify({
+        Favorites: {
+          'Channel A': {
+            subscribers: '469K subscribers',
+            img: PLACEHOLDER_AVATAR,
+            url: 'https://www.youtube.com/@channel-a',
+          },
+        },
+      }),
+    )
+
+    expect(collectionsFeature.mount(mountContext())).toBe(true)
+    expect(collectionsState.subscribedChannels).toHaveProperty('Channel A')
+    expect(collectionsState.subscribedChannels).not.toHaveProperty(
+      'Unsubscribed Channel',
+    )
+    expect(browse.querySelector('.yt-collections__collections')).not.toBeNull()
+  })
+
+  it.each([
+    '#info #text-container #text',
+    '#metadata #video-count',
+    'a#main-link',
+  ])(
+    'returns false without throwing or mutating state when a channel card is missing %s',
+    (selectorToRemove) => {
+      mountChannelsFixture()
+      const firstCard = document.querySelector('ytd-channel-renderer')!
+      const target = firstCard.querySelector(selectorToRemove)
+      if (selectorToRemove === 'a#main-link') unwrapElement(target)
+      else target?.remove()
+
+      expect(collectionsFeature.mount(mountContext())).toBe(false)
+      expect(collectionsState.subscribedChannels).toEqual({})
+    },
+  )
+
+  it('guards a missing avatar image in buildCollectionChannels without clobbering existing img', () => {
+    mountChannelsFixture()
+    expect(collectionsFeature.mount(mountContext())).toBe(true)
+
+    const firstCard = document.querySelector('ytd-channel-renderer')!
+    firstCard.querySelector('#avatar img')?.remove()
+
+    const built = buildCollectionChannels([{ value: 'Channel A' }])
+    expect(built['Channel A']?.img).toBe(PLACEHOLDER_AVATAR)
+  })
+
+  it('does not throw in upsertCollectionCallback when the channels page is absent', () => {
+    expect(() => upsertCollectionCallback()).not.toThrow()
+  })
+
+  it('renders collection items safely when link, badge, or subscriber count are missing', () => {
+    const browse = mountChannelsFixture()
+    expect(collectionsFeature.mount(mountContext())).toBe(true)
+
+    const firstCard = document.querySelector('ytd-channel-renderer')!
+    unwrapElement(firstCard.querySelector('a#main-link'))
+    firstCard
+      .querySelector('ytd-badge-supported-renderer.ytd-channel-name')
+      ?.remove()
+    firstCard.querySelector('#metadata #video-count')?.remove()
+
+    collectionsState.collections = {
+      Favorites: {
+        'Channel A': {
+          subscribers: 'stored count',
+          img: PLACEHOLDER_AVATAR,
+          url: 'https://www.youtube.com/@channel-a',
+        },
+      },
+    }
+
+    expect(collectionsPageList(browse, true)).toBe(true)
+    const channelButton = browse.querySelector<HTMLButtonElement>(
+      '.yt-collection__channel',
+    )!
+    expect(() => channelButton.click()).not.toThrow()
+    expect(
+      browse.querySelector('.yt-collection__channel-verified'),
+    ).toBeNull()
+    expect(
+      browse.querySelector('.yt-collection__channel-subscribers')?.textContent,
+    ).toBe('stored count')
+  })
+
+  it('returns false without throwing when #primary is missing or empty', () => {
+    const browse = mountChannelsFixture()
+    collectionsState.collections = { Favorites: {} }
+
+    const primary = browse.querySelector('#primary')!
+    primary.replaceChildren()
+    expect(collectionsPageList(browse, true)).toBe(false)
+
+    primary.remove()
+    expect(collectionsPageList(browse, true)).toBe(false)
+  })
+})

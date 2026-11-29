@@ -50,8 +50,6 @@ export function startRouter(
     if (location.href === pageState.url) return
 
     const pageManager = document.querySelector('#page-manager')
-    // TODO(phase-2): this ran after the element lookups, so a missing
-    // #page-manager threw and was swallowed. Returning early is equivalent.
     if (!pageManager) return
 
     const matched = PAGE_ROUTES.map((page) => ({
@@ -88,8 +86,7 @@ export function startRouter(
       )
       handleNavigation()
     } catch (error) {
-      // TODO(phase-2): errors are only visible with debug on.
-      logger.debug('router', error)
+      logger.warn('router', error)
     }
   })
 

@@ -17,10 +17,11 @@ export function buildCollectionChannels(
     const channelElement = findSubscribedChannelElement(channel.value)
     if (!channelElement) return
 
-    // TODO(phase-2): throws when the card has no avatar.
     const imgSrc =
-      channelElement.querySelector<HTMLImageElement>('#avatar img')!.src
-    collectionChannel.img = imgSrc
+      channelElement.querySelector<HTMLImageElement>('#avatar img')?.src
+    if (imgSrc) {
+      collectionChannel.img = imgSrc
+    }
 
     collectionChannels[channel.value] = collectionChannel
   })

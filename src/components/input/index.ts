@@ -1,6 +1,5 @@
 export function getInputValue(inputWrapper: Element) {
-  // TODO(phase-2): throws when the wrapper has no input.
-  const value = inputWrapper.querySelector('input')!.value
+  const value = inputWrapper.querySelector('input')?.value ?? ''
   const defaultValue = inputWrapper.getAttribute('data-default-value')
 
   return {
