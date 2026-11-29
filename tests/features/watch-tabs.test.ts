@@ -40,7 +40,7 @@ describe('watch-tabs feature null safety and idempotency', () => {
     ).toBe(true)
   })
 
-  it('does not throw or duplicate .secondary__tabs when an existing tab option or input is missing', () => {
+  it('rebuilds an incomplete .secondary__tabs once instead of retrying or duplicating it', () => {
     document.body.innerHTML = WATCH_FIXTURE
     expect(watchTabsFeature.mount(mountContext())).toBe(true)
 
@@ -48,8 +48,11 @@ describe('watch-tabs feature null safety and idempotency', () => {
     options[2]?.remove()
     options[0]?.querySelector('input')?.remove()
 
-    expect(watchTabsFeature.mount(mountContext())).toBe(false)
+    expect(watchTabsFeature.mount(mountContext())).toBe(true)
     expect(document.querySelectorAll('.secondary__tabs')).toHaveLength(1)
+    expect(
+      document.querySelectorAll('.secondary__tabs .yt-watch-tabs__option input'),
+    ).toHaveLength(options.length)
   })
 
   it('returns false without throwing when #secondary-inner is absent', () => {

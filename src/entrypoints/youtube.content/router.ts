@@ -79,6 +79,14 @@ export function startRouter(
     }
   }
 
+  const warnedErrors = new Set<string>()
+  function warnOncePerError(error: unknown): void {
+    const key = String(error)
+    if (warnedErrors.has(key)) return
+    warnedErrors.add(key)
+    logger.warn('router', error)
+  }
+
   const observer = new MutationObserver(() => {
     try {
       globalFeatures.forEach((feature) =>
@@ -86,7 +94,7 @@ export function startRouter(
       )
       handleNavigation()
     } catch (error) {
-      logger.warn('router', error)
+      warnOncePerError(error)
     }
   })
 

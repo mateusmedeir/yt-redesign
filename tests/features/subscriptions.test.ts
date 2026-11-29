@@ -103,7 +103,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
       'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
     )!
 
-    expect(subscriptionsVideos('Late')).toBe(true)
+    expect(subscriptionsVideos('Late', new AbortController().signal)).toBe(true)
 
     grid.appendChild(createLockupCard('Channel A'))
     await Promise.resolve()
@@ -127,6 +127,38 @@ describe('subscriptions feature null safety and resilient observers', () => {
     )
   })
 
+  it('stops marking new videos after the mount signal aborts', async () => {
+    collectionsState.collections = {
+      Focus: {
+        'Channel A': { subscribers: '100K', img: '', url: '/@channel-a' },
+      },
+    }
+    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    const grid = document.querySelector(
+      'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
+    )!
+    const controller = new AbortController()
+    expect(subscriptionsVideos('Focus', controller.signal)).toBe(true)
+
+    const cardBeforeAbort = createLockupCard('Channel A')
+    grid.appendChild(cardBeforeAbort)
+    await vi.waitFor(
+      () => expect(cardBeforeAbort.getAttribute('collections')).toBe('Focus'),
+      WAIT,
+    )
+
+    controller.abort()
+    let sentinelSawAppend = false
+    new MutationObserver(() => {
+      sentinelSawAppend = true
+    }).observe(grid, { childList: true, subtree: true })
+    const cardAfterAbort = createLockupCard('Channel A')
+    grid.appendChild(cardAfterAbort)
+    await vi.waitFor(() => expect(sentinelSawAppend).toBe(true), WAIT)
+
+    expect(cardAfterAbort.hasAttribute('collections')).toBe(false)
+  })
+
   it('observes a recreated subscriptions grid after SPA replacement', async () => {
     collectionsState.collections = {
       Focus: {
@@ -135,13 +167,13 @@ describe('subscriptions feature null safety and resilient observers', () => {
     }
 
     document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
-    expect(subscriptionsVideos('Focus')).toBe(true)
+    expect(subscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
 
     document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
     const recreatedGrid = document.querySelector(
       'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
     )!
-    expect(subscriptionsVideos('Focus')).toBe(true)
+    expect(subscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
 
     const newCard = createLockupCard('Channel B')
     recreatedGrid.appendChild(newCard)

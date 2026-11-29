@@ -4,10 +4,11 @@ import {
   loadChannelToCollectionsMap,
 } from './channel-map'
 
+// TODO(phase-3): move to src/youtube/selectors.ts.
 const CHANNEL_NAME_SELECTORS = [
+  'ytd-channel-name yt-formatted-string a.yt-simple-endpoint',
   '.ytLockupViewModelHost .ytContentMetadataViewModelMetadataRow a.ytAttributedStringLink',
   '.yt-lockup-view-model__metadata .yt-lockup-metadata-view-model__metadata .yt-content-metadata-view-model__metadata-row a',
-  'ytd-channel-name yt-formatted-string a.yt-simple-endpoint',
 ] as const
 
 function findChannelNameElement(video: Element): Element | null {
@@ -47,6 +48,7 @@ const observedWrappers = new WeakSet<Element>()
 
 export function subscriptionsVideos(
   selectedCollection: string | null,
+  signal: AbortSignal,
 ): boolean {
   const videosWrapper = document.querySelector(
     'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
@@ -76,6 +78,9 @@ export function subscriptionsVideos(
   videosObserver.observe(videosWrapper, {
     childList: true,
     subtree: true,
+  })
+  signal.addEventListener('abort', () => videosObserver.disconnect(), {
+    once: true,
   })
   return true
 }

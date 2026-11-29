@@ -44,8 +44,20 @@ function decodeNamesSavedAsInnerHtmlOnce(collections: Collections | null): void 
   localStorage.setItem(INNER_HTML_NAMES_DECODED, '1')
 }
 
-function isCollectionsRecord(value: unknown): value is Collections {
+function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isCollectionsRecord(value: unknown): value is Collections {
+  return isPlainObject(value) && Object.values(value).every(isPlainObject)
+}
+
+const CORRUPT_COLLECTIONS_BACKUP = 'yt-collections-corrupt'
+
+function backUpCorruptCollectionsOnce(raw: string, reason: string): void {
+  if (localStorage.getItem(CORRUPT_COLLECTIONS_BACKUP) === raw) return
+  localStorage.setItem(CORRUPT_COLLECTIONS_BACKUP, raw)
+  logger.warn(`collections: ${reason}, backed up to ${CORRUPT_COLLECTIONS_BACKUP}`)
 }
 
 export function readStoredCollections(): Collections | null {
@@ -58,8 +70,8 @@ export function readStoredCollections(): Collections | null {
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
-  } catch (error) {
-    logger.warn('collections: invalid stored JSON', error)
+  } catch {
+    backUpCorruptCollectionsOnce(raw, 'invalid stored JSON')
     return null
   }
 
@@ -69,7 +81,7 @@ export function readStoredCollections(): Collections | null {
   }
 
   if (!isCollectionsRecord(parsed)) {
-    logger.warn('collections: stored value is not an object')
+    backUpCorruptCollectionsOnce(raw, 'stored value has an unexpected shape')
     return null
   }
 

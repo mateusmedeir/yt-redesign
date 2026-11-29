@@ -88,8 +88,8 @@ describe('collections feature null safety and state hygiene', () => {
     'returns false without throwing or mutating state when a channel card is missing %s',
     (selectorToRemove) => {
       mountChannelsFixture()
-      const firstCard = document.querySelector('ytd-channel-renderer')!
-      const target = firstCard.querySelector(selectorToRemove)
+      const secondCard = document.querySelectorAll('ytd-channel-renderer')[1]!
+      const target = secondCard.querySelector(selectorToRemove)
       if (selectorToRemove === 'a#main-link') unwrapElement(target)
       else target?.remove()
 
@@ -113,7 +113,7 @@ describe('collections feature null safety and state hygiene', () => {
     expect(() => upsertCollectionCallback()).not.toThrow()
   })
 
-  it('renders collection items safely when link, badge, or subscriber count are missing', () => {
+  it('renders collection items safely when link or badge are missing and the subscriber count is empty', () => {
     const browse = mountChannelsFixture()
     expect(collectionsFeature.mount(mountContext())).toBe(true)
 
@@ -122,7 +122,7 @@ describe('collections feature null safety and state hygiene', () => {
     firstCard
       .querySelector('ytd-badge-supported-renderer.ytd-channel-name')
       ?.remove()
-    firstCard.querySelector('#metadata #video-count')?.remove()
+    firstCard.querySelector('#metadata #video-count')!.textContent = ''
 
     collectionsState.collections = {
       Favorites: {
@@ -157,5 +157,17 @@ describe('collections feature null safety and state hygiene', () => {
 
     primary.remove()
     expect(collectionsPageList(browse, true)).toBe(false)
+  })
+
+  it('inserts the collections list into the first element of #primary when a comment node comes first', () => {
+    const browse = mountChannelsFixture()
+    collectionsState.collections = { Favorites: {} }
+    const primary = browse.querySelector('#primary')!
+    primary.prepend(document.createComment('css-build:shady'))
+
+    expect(collectionsPageList(browse, true)).toBe(true)
+    expect(
+      primary.firstElementChild?.querySelector('.yt-collections__collections'),
+    ).not.toBeNull()
   })
 })

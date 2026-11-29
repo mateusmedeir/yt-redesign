@@ -219,7 +219,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
     channelSubscribers.textContent =
       channelElement
         .querySelector('#metadata #video-count')
-        ?.textContent?.trim() ?? data.subscribers
+        ?.textContent?.trim() || data.subscribers
     channelMetadata.appendChild(channelSubscribers)
 
     channelInfo.appendChild(channelTitle)
@@ -263,7 +263,7 @@ export function collectionsPageList(
     return true
   }
 
-  const container = wrapper.querySelector('#primary')?.firstChild
+  const container = wrapper.querySelector('#primary')?.firstElementChild
   if (!container) return false
 
   if (existingCollections && isUpdate) {

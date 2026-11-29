@@ -54,22 +54,20 @@ function selectDefaultTab(): void {
   liveChatTab.activated = isLive
 }
 
-function updateTabs(secondaryTabs: Element): boolean {
-  selectDefaultTab()
-
+function findTabInputs(secondaryTabs: Element): HTMLInputElement[] | null {
   const tabs = secondaryTabs.querySelectorAll('.yt-watch-tabs__option')
-  let allUpdated = true
+  const inputs = watchTabs.options.map(
+    (_, index) => tabs[index]?.querySelector('input') ?? null,
+  )
+  return inputs.every((input) => input !== null) ? inputs : null
+}
 
+function updateTabs(tabInputs: HTMLInputElement[]): boolean {
+  selectDefaultTab()
   watchTabs.options.forEach((option, index) => {
-    const tabInput = tabs[index]?.querySelector('input')
-    if (!tabInput) {
-      allUpdated = false
-      return
-    }
-    tabInput.checked = !!option.activated
+    tabInputs[index]!.checked = !!option.activated
   })
-
-  return allUpdated
+  return true
 }
 
 function createWatchTabs(
@@ -92,12 +90,9 @@ function createWatchTabs(
 function mountWatchTabs(): boolean {
   const secondaryTabs = document.querySelector('.secondary__tabs')
   if (secondaryTabs) {
-    try {
-      return updateTabs(secondaryTabs)
-    } catch (error) {
-      logger.debug('watch tabs: update failed', error)
-      return false
-    }
+    const tabInputs = findTabInputs(secondaryTabs)
+    if (tabInputs) return updateTabs(tabInputs)
+    secondaryTabs.remove()
   }
 
   try {

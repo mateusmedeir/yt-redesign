@@ -32,6 +32,27 @@ describe('collections state', () => {
     },
   )
 
+  it.each(['{"Tech":null}', '{"Tech":"text"}', '{"Tech":[]}'])(
+    'returns null when a stored collection is not an object (%s)',
+    (raw) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      localStorage.setItem('yt-collections', raw)
+
+      expect(readStoredCollections()).toBeNull()
+    },
+  )
+
+  it('backs up unreadable collections once and warns once across repeated reads', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    localStorage.setItem('yt-collections', '{not valid json')
+
+    readStoredCollections()
+    readStoredCollections()
+
+    expect(localStorage.getItem('yt-collections-corrupt')).toBe('{not valid json')
+    expect(warnSpy.mock.calls).toHaveLength(1)
+  })
+
   it('returns null without warning when storage is empty or literal null', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
