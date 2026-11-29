@@ -1,4 +1,14 @@
 import { createButton } from '../../components/button'
+import { writeCollectionsPageHandoff } from '../../storage/handoff'
+import { pageState } from '../../utils/page-state'
+import { redirectToEndpoint } from '../sidebar/endpoint'
+
+async function navigateAfterSavingPageRequest(
+  collectionToEdit: string | null,
+): Promise<void> {
+  await writeCollectionsPageHandoff(collectionToEdit)
+  redirectToEndpoint('/feed/channels')
+}
 
 function createManageCollectionButton(
   selectedCollection: string | null,
@@ -6,11 +16,9 @@ function createManageCollectionButton(
   return createButton({
     text: 'Manage Collections',
     textSize: 'small',
-    href: '/feed/channels',
     className: 'ytr-subscriptions__manage-collection',
     onclick: () => {
-      localStorage.setItem('ytr-selected-collections-tab', 'collections')
-      localStorage.setItem('ytr-collection-to-edit', selectedCollection || '')
+      void navigateAfterSavingPageRequest(selectedCollection)
     },
   })
 }
@@ -77,7 +85,7 @@ function reuseSubscriptionsHeader(
 }
 
 export function subscriptionsPageHeader(): boolean {
-  const selectedCollection = localStorage.getItem('yt-collection-selected')
+  const { selectedCollection } = pageState
 
   const wrapper = document.querySelector(
     'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',

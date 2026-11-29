@@ -7,6 +7,7 @@ beforeEach(() => {
   fakeBrowser.reset()
   pageState.url = null
   pageState.lastSelectedCollection = null
+  pageState.selectedCollection = null
 
   // Files in the `node` environment have no DOM.
   if (typeof window === 'undefined') return

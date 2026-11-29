@@ -7,9 +7,10 @@ import {
   getMultSelectValue,
 } from '../../components/mult-select'
 import { createTabs } from '../../components/tabs'
+import { takeCollectionsPageHandoff } from '../../storage/handoff'
 import { icons } from '../../utils/assets'
 import { buildCollectionChannels } from './channels'
-import { upsertCollectionCallback } from './list'
+import { openCollectionEditor, upsertCollectionCallback } from './list'
 import { collectionsState } from './state'
 
 function createAddButton(dialog: HTMLDialogElement): HTMLButtonElement {
@@ -106,23 +107,35 @@ function createAddSection(): HTMLDivElement {
   return addWrapper
 }
 
+function checkTab(header: Element, tab: 'channels' | 'collections'): void {
+  const input = header.querySelector<HTMLInputElement>(
+    `.ytr-tabs input[value="${tab}"]`,
+  )
+  if (input) input.checked = true
+}
+
+function applyHandoff(page: Element, header: Element): void {
+  void takeCollectionsPageHandoff().then((handoff) => {
+    if (!handoff) return
+    checkTab(header, 'collections')
+    if (handoff.collectionToEdit) {
+      openCollectionEditor(page, handoff.collectionToEdit)
+    }
+  })
+}
+
 export function collectionsPageHeader(wrapper: Element): boolean {
   const header = wrapper.querySelector(
     '.ytd-page-manager #header #page-header-container',
   )
   if (!header) return false
 
-  const selectedTab =
-    localStorage.getItem('ytr-selected-collections-tab') || 'channels'
-
   const existingHeader = header.querySelector(
     '.ytr-channel-collections__header',
   )
   if (existingHeader) {
-    const existingTab = existingHeader.querySelector<HTMLInputElement>(
-      `.ytr-channel-collections__header .ytr-tabs input[value="${CSS.escape(selectedTab)}"]`,
-    )
-    if (existingTab) existingTab.checked = true
+    checkTab(existingHeader, 'channels')
+    applyHandoff(wrapper, existingHeader)
 
     return true
   }
@@ -137,18 +150,18 @@ export function collectionsPageHeader(wrapper: Element): boolean {
       {
         label: 'Channels',
         value: 'channels',
-        checked: selectedTab === 'channels',
+        checked: true,
       },
       {
         label: 'Collections',
         value: 'collections',
-        checked: selectedTab === 'collections',
       },
     ],
   })
   headerWrapper.appendChild(headerTabs)
 
   headerWrapper.appendChild(createAddSection())
+  applyHandoff(wrapper, headerWrapper)
 
   return true
 }

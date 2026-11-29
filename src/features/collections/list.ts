@@ -114,7 +114,6 @@ function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
     title: 'Manage Collection',
     content: formContent,
     onSubmit: submitUpdateForm,
-    isOpen: localStorage.getItem('ytr-collection-to-edit') === collection[0],
     submitText: 'Save',
     validateForm: validateUpdateForm,
   })
@@ -235,6 +234,13 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
   return collectionWrapper
 }
 
+export function openCollectionEditor(page: Element, name: string): void {
+  Array.from(page.querySelectorAll('.yt-collections__collection'))
+    .find((collection) => collection.getAttribute('collection-name') === name)
+    ?.querySelector<HTMLElement>('.yt-collection__header-manage button')
+    ?.click()
+}
+
 export function collectionsPageList(
   wrapper: Element,
   isUpdate = false,
@@ -245,23 +251,7 @@ export function collectionsPageList(
   const existingCollections = wrapper.querySelector(
     '.yt-collections__collections',
   )
-  if (existingCollections && !isUpdate) {
-    const collectionToEdit = localStorage.getItem('ytr-collection-to-edit')
-    if (!collectionToEdit) return true
-
-    const collectionToEditElement = existingCollections.querySelector(
-      `.yt-collections__collection[collection-name="${CSS.escape(collectionToEdit)}"]`,
-    )
-    if (!collectionToEditElement) return true
-
-    const collectionToEditDialogButton =
-      collectionToEditElement.querySelector<HTMLElement>(
-        '.yt-collection__header-manage button',
-      )
-    if (collectionToEditDialogButton) collectionToEditDialogButton.click()
-
-    return true
-  }
+  if (existingCollections && !isUpdate) return true
 
   const container = wrapper.querySelector('#primary')?.firstElementChild
   if (!container) return false

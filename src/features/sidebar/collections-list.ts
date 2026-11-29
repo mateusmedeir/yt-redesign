@@ -4,6 +4,7 @@ import { createEndpoint } from './endpoint'
 
 export function insertAsideCollectionsContent(
   collectionsContent: Element,
+  signal?: AbortSignal,
 ): void {
   const collectionsList = readStoredCollections()
 
@@ -15,11 +16,12 @@ export function insertAsideCollectionsContent(
         null,
         null,
         () => {
-          localStorage.setItem('yt-collection-selected', key)
+          pageState.selectedCollection = key
           pageState.url = null
           triggerObserver()
         },
         true,
+        signal,
       )
 
       collectionsContent.appendChild(collectionButton)
