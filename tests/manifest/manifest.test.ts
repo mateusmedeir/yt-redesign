@@ -30,13 +30,6 @@ const filesIn = (dir: string) =>
       relative(dir, join(entry.parentPath, entry.name)).split(sep).join('/'),
     )
 
-// In `web_accessible_resources`, `*` matches any run of characters, `/`
-// included. The `/` in `**/` is literal, so it needs a directory.
-const resourcePattern = (glob: string) => {
-  const escaped = glob.replace(/^\//, '').replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`^${escaped.replace(/\*+/g, '.*')}$`)
-}
-
 describe.each(['chrome-mv3', 'firefox-mv3'])('%s manifest', (target) => {
   const dir = join('.output', target)
   const manifest = readManifest(target)
@@ -49,9 +42,10 @@ describe.each(['chrome-mv3', 'firefox-mv3'])('%s manifest', (target) => {
   it('injects only into www.youtube.com', () => {
     expect(manifest.content_scripts).toHaveLength(1)
     expect(manifest.content_scripts[0].matches).toEqual(MATCHES)
-    manifest.web_accessible_resources.forEach(
-      (entry: { matches: string[] }) => expect(entry.matches).toEqual(MATCHES),
-    )
+  })
+
+  it('exposes no resource to web pages', () => {
+    expect(manifest).not.toHaveProperty('web_accessible_resources')
   })
 
   it('asks for the storage permission only', () => {
@@ -88,22 +82,6 @@ describe.each(['chrome-mv3', 'firefox-mv3'])('%s manifest', (target) => {
     })
   })
 
-  it('ships a file for every web accessible resource', () => {
-    const resources: string[] = (
-      manifest.web_accessible_resources ?? []
-    ).flatMap((entry: { resources: string[] }) => entry.resources)
-    const built = filesIn(dir)
-
-    expect(resources.length).toBeGreaterThan(0)
-    expect(
-      resources.filter((resource) => {
-        const pattern = resourcePattern(resource)
-        return !built.some((file) => pattern.test(file))
-      }),
-    ).toEqual([])
-  })
-
-  // A glob above is satisfied by a single file: this catches a partial copy.
   it('copies every file of public/', () => {
     const sources = filesIn('public')
 

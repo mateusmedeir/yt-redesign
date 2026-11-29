@@ -1,7 +1,5 @@
 import { defineConfig } from 'wxt'
 
-const YOUTUBE_MATCHES = ['https://www.youtube.com/*']
-
 // The only source of the manifest for both browsers.
 export default defineConfig({
   srcDir: 'src',
@@ -20,12 +18,6 @@ export default defineConfig({
     name: 'Youtube Redesign',
     description: 'Extension based on the Juxtopposed Youtube UI redesign',
     permissions: ['storage'],
-    web_accessible_resources: [
-      {
-        resources: ['assets/*.svg'],
-        matches: YOUTUBE_MATCHES,
-      },
-    ],
     ...(browser === 'firefox' && {
       browser_specific_settings: {
         gecko: {

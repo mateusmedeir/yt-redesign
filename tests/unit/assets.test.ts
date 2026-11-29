@@ -1,22 +1,46 @@
 // @vitest-environment node
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { fakeBrowser } from 'wxt/testing/fake-browser'
 
 import { icons } from '../../src/utils/assets'
 
-describe('icons', () => {
-  it('returns one extension URL for each SVG in public/assets', () => {
-    const urls = Object.values(icons).map((getter) => new URL(getter()))
+const ICONS_DIR = 'src/assets/icons'
+const SVG_DATA_PREFIX = 'data:image/svg+xml,'
 
-    urls.forEach((url) => {
-      expect(url.protocol).toBe('chrome-extension:')
-      expect(url.host).toBe(fakeBrowser.runtime.id)
-    })
-    expect(urls.map((url) => url.pathname).sort()).toEqual(
-      readdirSync('public/assets')
-        .map((file) => `/assets/${file}`)
-        .sort(),
+const ICON_FILES: Record<keyof typeof icons, string> = {
+  arrowDown: 'arrow-down-icon.svg',
+  calendar: 'calendar-icon.svg',
+  check: 'check-icon.svg',
+  collections: 'collections-icon.svg',
+  collectionsActive: 'collections-a-icon.svg',
+  comments: 'comments-icon.svg',
+  delete: 'delete-icon.svg',
+  explore: 'explore-icon.svg',
+  exploreActive: 'explore-a-icon.svg',
+  stickyPlayer: 'sticky-player-icon.svg',
+  subscriptions: 'subscriptions-icon.svg',
+  subscriptionsActive: 'subscriptions-a-icon.svg',
+  verified: 'verified-icon.svg',
+  views: 'views-icon.svg',
+  x: 'x-icon.svg',
+}
+
+const iconNames = Object.keys(ICON_FILES) as (keyof typeof icons)[]
+
+describe('icons', () => {
+  it.each(iconNames)('%s is its SVG file inlined as a data URL', (name) => {
+    const url = icons[name]()
+
+    expect(url.startsWith(SVG_DATA_PREFIX), url).toBe(true)
+    expect(decodeURIComponent(url.slice(SVG_DATA_PREFIX.length))).toBe(
+      readFileSync(join(ICONS_DIR, ICON_FILES[name]), 'utf8'),
+    )
+  })
+
+  it('has an icon for every file of src/assets/icons', () => {
+    expect(Object.values(ICON_FILES).sort()).toEqual(
+      readdirSync(ICONS_DIR).sort(),
     )
   })
 })
