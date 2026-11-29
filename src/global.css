@@ -21,6 +21,17 @@
     --ytr-input-border: rgba(var(--ytr-foreground), 0.15) !important;
     --ytr-dialog-border: rgba(var(--ytr-foreground), 0.11) !important;
     --ytr-default-foreground-color: rgba(var(--ytr-foreground), 0.14) !important;
+    --ytr-divider: var(--yt-sys-color-baseline--tonal-background, rgba(0, 0, 0, 0.1));
+    --ytr-border-description: rgba(0, 0, 0, 0.12);
+    --ytr-surface-button: rgba(0, 0, 0, 0.05);
+    --ytr-surface-button-hover: rgba(0, 0, 0, 0.1);
+}
+
+html[dark] {
+    --ytr-divider: var(--yt-sys-color-baseline--tonal-background, rgba(255, 255, 255, 0.1));
+    --ytr-border-description: rgba(255, 255, 255, 0.15);
+    --ytr-surface-button: rgba(255, 255, 255, 0.08);
+    --ytr-surface-button-hover: rgba(255, 255, 255, 0.16);
 }
 
 html,
@@ -87,10 +98,6 @@ yt-chip-cloud-chip-renderer[chip-style=STYLE_HOME_FILTER] #chip-container.yt-chi
 yt-chip-cloud-chip-renderer[chip-style=STYLE_DEFAULT][selected] #chip-container.yt-chip-cloud-chip-renderer,
 yt-chip-cloud-chip-renderer[chip-style=STYLE_HOME_FILTER][selected] #chip-container.yt-chip-cloud-chip-renderer {
     background-color: var(--yt-spec-icon-inactive) !important;
-}
-
-.yt-spec-button-shape-next--mono.yt-spec-button-shape-next--tonal {
-    background-color: var(--yt-spec-badge-chip-background) !important;
 }
 
 .display-none {
@@ -179,5 +186,5 @@ yt-chip-cloud-chip-renderer[chip-style=STYLE_HOME_FILTER][selected] #chip-contai
     width: 100%;
     max-width: 1px;
     margin: 8px 0;
-    background-color: var(--yt-spec-10-percent-layer);
+    background-color: var(--ytr-divider);
 }

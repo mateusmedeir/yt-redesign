@@ -61,6 +61,43 @@ export const SELECTORS = {
     'ytd-guide-entry-renderer a#endpoint[href="/premium"]',
     'ytd-guide-entry-renderer a#endpoint[href="/labs"]',
   ],
+  'watch.metadata': ['ytd-watch-metadata'],
+  'watch.topRow': ['#top-row'],
+  'watch.actions': ['#top-row #actions'],
+  'watch.likeDislike': ['segmented-like-dislike-button-view-model'],
+  'watch.topLevelButton': [
+    '#top-level-buttons-computed yt-button-view-model button, #top-level-buttons-computed ytd-button-renderer button',
+  ],
+  'watch.flexibleButton': ['#flexible-item-buttons button'],
+  'watch.moreButton': [
+    '#menu ytd-menu-renderer > yt-button-shape#button-shape button',
+    '#menu ytd-menu-renderer > yt-button-shape button',
+  ],
+  'watch.buttonIcon': [
+    '.ytSpecButtonShapeNextIcon',
+    '.yt-spec-button-shape-next__icon',
+  ],
+  'watch.buttonLabel': [
+    '.ytSpecButtonShapeNextButtonTextContent',
+    '.yt-spec-button-shape-next__button-text-content',
+  ],
+  'watch.infoText': ['#ytd-watch-info-text', 'ytd-watch-info-text'],
+  'watch.viewCount': ['#view-count'],
+  'watch.infoTooltip': ['tp-yt-paper-tooltip #tooltip', '#tooltip'],
+  'watch.infoLine': ['#info', '#info-container > yt-formatted-string'],
+  // The stylesheet targets these stable anchors directly; listed for the canary.
+  'watch.description': [
+    'ytd-watch-metadata #description',
+    '#bottom-row #description',
+  ],
+  'watch.subscribeButton': [
+    'ytd-watch-metadata ytd-subscribe-button-renderer #subscribe-button-shape button',
+    '#owner #subscribe-button-shape button',
+  ],
+  'watch.sponsorButton': [
+    'ytd-watch-metadata #sponsor-button button',
+    '#owner #sponsor-button button',
+  ],
   'header.masthead': ['ytd-masthead#masthead', '#masthead'],
   'header.center': ['ytd-masthead #center', '#masthead #center'],
   'header.end': ['ytd-masthead #end', '#masthead #end'],

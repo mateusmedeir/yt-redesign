@@ -116,4 +116,16 @@ describe('selector map', () => {
 
     expect(unresolved('header.')).toEqual(absent)
   })
+
+  it.each([
+    ['2026-11-28', ['watch.sponsorButton'] as SelectorKey[]],
+    ['2026-11-29-logged-in', ['watch.infoTooltip'] as SelectorKey[]],
+  ])('every watch.* key resolves on the %s watch fixture, except the expected', (name, absent) => {
+    document.body.innerHTML = readFileSync(
+      `tests/fixtures/watch/${name}.html`,
+      'utf8',
+    )
+
+    expect(unresolved('watch.')).toEqual(absent)
+  })
 })
