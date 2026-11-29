@@ -1,48 +1,65 @@
-.primary-inner--sticky {
+:root {
+    --ytr-sticky-player-height: 262px;
+}
+
+[data-ytr-sticky="wrapper"] {
     height: 100%;
 }
 
-.player--sticky {
+[data-ytr-sticky="player"] {
     position: sticky !important;
-    top: 56px;
-    height: 262px;
+    top: var(--ytd-masthead-height, 56px);
+    height: var(--ytr-sticky-player-height);
     background-color: black;
     z-index: 500;
 }
 
-.player__container--sticky {
-    height: 262px;
+[data-ytr-sticky="container"] {
+    height: var(--ytr-sticky-player-height);
 }
 
-.player__container-inner--sticky {
-    padding-top: 262px !important;
+[data-ytr-sticky="container-inner"] {
+    padding-top: var(--ytr-sticky-player-height) !important;
 }
 
-.player__video--sticky {
+/* YouTube sizes the video with inline styles. */
+[data-ytr-sticky="video"] {
+    top: 0 !important;
     left: 0 !important;
     right: 0 !important;
     margin-inline: auto !important;
-    width: 465.95px !important;
-    height: 262px !important;
+    width: auto !important;
+    max-width: 100% !important;
+    height: var(--ytr-sticky-player-height) !important;
+    object-fit: contain;
 }
 
-.ytp-sticky-player {
-    background-color: transparent;
-    border: none;
-    height: 100%;
-}
-
-.ytp-sticky-player__content {
-    display: flex;
+.ytr-sticky-player {
+    display: inline-flex !important;
     justify-content: center;
     align-items: center;
-    max-width: 55.6%;
-    height: 100%;
-    margin: auto;
 }
 
-.ytp-sticky-player__icon {
-    width: 100%;
-    height: 100%;
-    aspect-ratio: 1;
+.ytr-sticky-player__icon {
+    width: 22px;
+    height: auto;
+    pointer-events: none;
+}
+
+/* YouTube hides the ::after of every pressed player button. */
+#movie_player .ytr-sticky-player[aria-pressed="true"]::after {
+    content: "";
+    display: block;
+    position: absolute;
+    top: auto;
+    bottom: 6px;
+    left: calc(50% - 9px);
+    width: 18px;
+    height: 2px;
+    border-radius: 2px;
+    background-color: var(--ytr-player-toggle-active);
+}
+
+.ytp-fullscreen .ytr-sticky-player {
+    display: none !important;
 }
