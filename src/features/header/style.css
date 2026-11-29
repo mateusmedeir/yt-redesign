@@ -96,14 +96,14 @@
     margin: 0 !important;
 }
 
-/* The 28px avatar sits 2px closer to its box edge than an icon does. */
+/* The avatar photo fills its box, while the icons have about 3px of inner padding. */
 #masthead #avatar-btn {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 40px !important;
     height: 40px !important;
-    margin: 0 0 0 3px !important;
+    margin: 0 0 0 5px !important;
     padding: 0 !important;
     border-radius: 50%;
 }
