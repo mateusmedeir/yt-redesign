@@ -238,8 +238,9 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
     await writeCollectionsPageHandoff(collectionNeedingCssEscape)
     expect(collectionsPageHeader(browse)).toBe(true)
 
-    await vi.waitFor(() =>
-      expect(document.querySelector('dialog[open]')).not.toBeNull(),
+    await vi.waitFor(
+      () => expect(document.querySelector('dialog[open]')).not.toBeNull(),
+      { interval: 1 },
     )
   })
 })
