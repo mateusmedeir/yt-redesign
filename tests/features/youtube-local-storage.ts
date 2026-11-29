@@ -1,4 +1,8 @@
-const COLLECTIONS_DATA_KEYS = ['yt-collections', 'ytr-collections-names-migrated']
+const COLLECTIONS_DATA_KEYS = [
+  'yt-collections',
+  'yt-collections-corrupt',
+  'ytr-collections-names-migrated',
+]
 
 export function youtubeLocalStorageKeysBesidesCollectionsData(): string[] {
   return Object.keys(localStorage).filter(
