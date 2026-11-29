@@ -1,21 +1,27 @@
 // @vitest-environment node
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { fakeBrowser } from 'wxt/testing/fake-browser'
 
 import { icons } from '../../src/utils/assets'
 
-describe('icons', () => {
-  it('returns one extension URL for each SVG in public/assets', () => {
-    const urls = Object.values(icons).map((getter) => new URL(getter()))
+const ICONS_DIR = 'src/assets/icons'
+const SVG_DATA_PREFIX = 'data:image/svg+xml,'
 
-    urls.forEach((url) => {
-      expect(url.protocol).toBe('chrome-extension:')
-      expect(url.host).toBe(fakeBrowser.runtime.id)
-    })
-    expect(urls.map((url) => url.pathname).sort()).toEqual(
-      readdirSync('public/assets')
-        .map((file) => `/assets/${file}`)
+describe('icons', () => {
+  it('returns each SVG of src/assets/icons inlined as a data URL', () => {
+    const urls = Object.values(icons).map((getter) => getter())
+
+    expect(
+      urls.filter((url) => !url.startsWith(SVG_DATA_PREFIX)),
+    ).toEqual([])
+    expect(
+      urls
+        .map((url) => decodeURIComponent(url.slice(SVG_DATA_PREFIX.length)))
+        .sort(),
+    ).toEqual(
+      readdirSync(ICONS_DIR)
+        .map((file) => readFileSync(join(ICONS_DIR, file), 'utf8'))
         .sort(),
     )
   })

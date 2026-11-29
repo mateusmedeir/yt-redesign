@@ -1,24 +1,39 @@
-import { browser } from '#imports'
+import arrowDown from '../assets/icons/arrow-down-icon.svg?raw'
+import calendar from '../assets/icons/calendar-icon.svg?raw'
+import check from '../assets/icons/check-icon.svg?raw'
+import collectionsActive from '../assets/icons/collections-a-icon.svg?raw'
+import collections from '../assets/icons/collections-icon.svg?raw'
+import comments from '../assets/icons/comments-icon.svg?raw'
+import deleteIcon from '../assets/icons/delete-icon.svg?raw'
+import exploreActive from '../assets/icons/explore-a-icon.svg?raw'
+import explore from '../assets/icons/explore-icon.svg?raw'
+import stickyPlayer from '../assets/icons/sticky-player-icon.svg?raw'
+import subscriptionsActive from '../assets/icons/subscriptions-a-icon.svg?raw'
+import subscriptions from '../assets/icons/subscriptions-icon.svg?raw'
+import verified from '../assets/icons/verified-icon.svg?raw'
+import views from '../assets/icons/views-icon.svg?raw'
+import x from '../assets/icons/x-icon.svg?raw'
 
-import type { PublicPath } from 'wxt/browser'
+// Chromium logs "Unsafe attempt to load URL" for an extension SVG shown by YouTube.
+const dataUrl = (svg: string) => {
+  const url = `data:image/svg+xml,${encodeURIComponent(svg)}`
+  return () => url
+}
 
-const url = (path: PublicPath) => () => browser.runtime.getURL(path)
-
-/** URL getters for the bundled SVGs (public/assets/). */
 export const icons = {
-  arrowDown: url('/assets/arrow-down-icon.svg'),
-  calendar: url('/assets/calendar-icon.svg'),
-  check: url('/assets/check-icon.svg'),
-  collections: url('/assets/collections-icon.svg'),
-  collectionsActive: url('/assets/collections-a-icon.svg'),
-  comments: url('/assets/comments-icon.svg'),
-  delete: url('/assets/delete-icon.svg'),
-  explore: url('/assets/explore-icon.svg'),
-  exploreActive: url('/assets/explore-a-icon.svg'),
-  stickyPlayer: url('/assets/sticky-player-icon.svg'),
-  subscriptions: url('/assets/subscriptions-icon.svg'),
-  subscriptionsActive: url('/assets/subscriptions-a-icon.svg'),
-  verified: url('/assets/verified-icon.svg'),
-  views: url('/assets/views-icon.svg'),
-  x: url('/assets/x-icon.svg'),
+  arrowDown: dataUrl(arrowDown),
+  calendar: dataUrl(calendar),
+  check: dataUrl(check),
+  collections: dataUrl(collections),
+  collectionsActive: dataUrl(collectionsActive),
+  comments: dataUrl(comments),
+  delete: dataUrl(deleteIcon),
+  explore: dataUrl(explore),
+  exploreActive: dataUrl(exploreActive),
+  stickyPlayer: dataUrl(stickyPlayer),
+  subscriptions: dataUrl(subscriptions),
+  subscriptionsActive: dataUrl(subscriptionsActive),
+  verified: dataUrl(verified),
+  views: dataUrl(views),
+  x: dataUrl(x),
 }
