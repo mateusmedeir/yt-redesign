@@ -1,4 +1,5 @@
 import { icons } from '../../utils/assets'
+import { uniqueDomId } from '../../utils/dom-id'
 
 export interface MultSelectOption {
   label: string
@@ -17,8 +18,10 @@ export function getMultSelectValue(multSelectWrapper: Element) {
       value: option.getAttribute('value') as string,
     }
   })
-  const rawDefaultValue = multSelectWrapper.getAttribute('data-default-value')
-  const defaultValue = rawDefaultValue ? rawDefaultValue.split(',') : []
+  const serializedDefault = multSelectWrapper.getAttribute('data-default-value')
+  const defaultValue: string[] = serializedDefault
+    ? JSON.parse(serializedDefault)
+    : []
 
   return {
     value: selectedValues,
@@ -42,13 +45,16 @@ function createSelectedOption(
   selectedOption.appendChild(selectedOptionLabel)
 
   const selectedOptionRemoveButton = document.createElement('button')
+  selectedOptionRemoveButton.type = 'button'
   selectedOptionRemoveButton.classList.add('button')
   selectedOptionRemoveButton.classList.add(
     'ytr-mult-select__selected-option-remove',
   )
-  selectedOptionRemoveButton.onclick = () => {
+  selectedOptionRemoveButton.onclick = (event) => {
+    event.preventDefault()
     selectedOptions.removeChild(selectedOption)
     optionInput.checked = false
+    optionInput.dispatchEvent(new Event('input', { bubbles: true }))
   }
   selectedOption.appendChild(selectedOptionRemoveButton)
 
@@ -70,19 +76,19 @@ export function createMultSelect(
   multSelectWrapper.setAttribute('data-name', name)
   multSelectWrapper.setAttribute(
     'data-default-value',
-    options
-      .map((option) => {
-        return option.value
-      })
-      .join(','),
+    JSON.stringify(
+      options.filter((option) => option.checked).map((option) => option.value),
+    ),
   )
   multSelectWrapper.classList.add('ytr-input-wrapper')
   multSelectWrapper.classList.add('ytr-mult-select-wrapper')
 
+  const searchInputId = uniqueDomId(name)
+
   const multSelectLabel = document.createElement('label')
   multSelectLabel.classList.add('ytr-input__label')
   multSelectLabel.classList.add('ytr-mult-select__label')
-  multSelectLabel.setAttribute('for', name)
+  multSelectLabel.htmlFor = searchInputId
   multSelectLabel.textContent = label
   multSelectWrapper.appendChild(multSelectLabel)
 
@@ -93,6 +99,7 @@ export function createMultSelect(
   const multSelectInput = document.createElement('input')
   multSelectInput.classList.add('ytr-input')
   multSelectInput.classList.add('ytr-mult-select__input')
+  multSelectInput.id = searchInputId
   multSelectInput.type = 'text'
   multSelectInput.name = name
   multSelectInput.placeholder = placeholder
@@ -199,7 +206,7 @@ export function createMultSelect(
 
   window.addEventListener('click', (event) => {
     if (
-      !!multSelect.getAttribute('active') &&
+      multSelect.getAttribute('active') === 'true' &&
       !multSelect.contains(event.target as Node | null)
     ) {
       multSelect.setAttribute('active', 'false')
@@ -222,13 +229,18 @@ export function createMultSelect(
     multSelect.setAttribute('active', 'true')
   })
 
+  multSelectInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') event.preventDefault()
+  })
+
   multSelectInput.addEventListener('keyup', () => {
     const value = multSelectInput.value.toLowerCase()
-    const items = multSelectOptions.querySelectorAll('li')
+    const items = multSelectOptions.querySelectorAll<HTMLLIElement>(
+      '.ytr-mult-select__option',
+    )
 
     items.forEach((item) => {
-      // TODO(phase-2): throws on the empty-state item, which has no span.
-      const label = item.querySelector('span')!.textContent.toLowerCase()
+      const label = item.textContent.toLowerCase()
 
       item.hidden = !label.includes(value)
     })

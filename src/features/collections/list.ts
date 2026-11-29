@@ -1,19 +1,21 @@
 import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
 import { createFormContent } from '../../components/form'
-import { createInput, getInputValue } from '../../components/input'
-import {
-  createMultSelect,
-  getMultSelectValue,
-} from '../../components/mult-select'
+import { createInput } from '../../components/input'
+import { createMultSelect } from '../../components/mult-select'
 import { icons } from '../../utils/assets'
+import { replaceEntry } from '../../utils/object'
 import { insertAsideCollectionsContent } from '../sidebar/collections-list'
 import { loadChannelToCollectionsMap } from '../subscriptions/channel-map'
 import { buildCollectionChannels } from './channels'
+import { createDeleteButton } from './delete-button'
+import { readCollectionForm } from './form'
 import {
   type ChannelData,
   collectionsState,
   findSubscribedChannelElement,
+  hasCollection,
+  saveCollections,
 } from './state'
 
 type CollectionEntry = [string, Record<string, ChannelData>]
@@ -36,54 +38,34 @@ export function upsertCollectionCallback(): void {
   loadChannelToCollectionsMap()
 }
 
-function readUpdateForm(form: Element) {
-  // The form is built by createUpdateDialog, with both fields.
-  const nameInput = form.querySelector("[data-name='collection-name']")!
-  const channelsInput = form.querySelector(
-    "[data-name='collection-channels']",
-  )!
-  return { nameInput, channelsInput }
-}
-
 function validateUpdateForm(form: Element): boolean {
-  const { nameInput, channelsInput } = readUpdateForm(form)
-  const { value: name, defaultValue: oldName } = getInputValue(nameInput)
-  if (!name || name.length < 1) return false
+  const { name, oldName, channels } = readCollectionForm(form)
+  if (!name || !channels.length || !hasCollection(oldName)) return false
 
-  const channels = getMultSelectValue(channelsInput).value
-  if (!channels || channels.length < 1) return false
-  const { collections } = collectionsState
-  if (!collections || !collections[oldName as string]) return false
-
-  return true
+  return name === oldName || !hasCollection(name)
 }
 
 function submitUpdateForm(event: SubmitEvent): void {
   const form = event.target as HTMLFormElement
   if (!validateUpdateForm(form)) return
 
-  const { nameInput, channelsInput } = readUpdateForm(form)
-  const { value: name, defaultValue } = getInputValue(nameInput)
-  const oldName = defaultValue as string
-
-  const collectionChannels = buildCollectionChannels(
-    getMultSelectValue(channelsInput).value,
+  const { name, oldName, channels } = readCollectionForm(form)
+  saveCollections(
+    replaceEntry(
+      collectionsState.collections!,
+      oldName,
+      name,
+      buildCollectionChannels(channels),
+    ),
   )
-
-  // Validation guarantees both the collections and the old entry.
-  const collections = collectionsState.collections!
-
-  // TODO(phase-2): renaming onto an existing name overwrites it silently.
-  Object.defineProperty(
-    collections,
-    name,
-    Object.getOwnPropertyDescriptor(collections, oldName)!,
-  )
-  delete collections[oldName]
-  collections[name] = collectionChannels
-  localStorage.setItem('yt-collections', JSON.stringify(collections))
 
   upsertCollectionCallback()
+}
+
+function deleteCollection(name: string): void {
+  const remaining = { ...collectionsState.collections }
+  delete remaining[name]
+  saveCollections(remaining)
 }
 
 function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
@@ -110,13 +92,23 @@ function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
   const formContent = createFormContent([nameInput, channelsMultSelect])
   formContent.classList.add('yt-collections__form')
 
-  return createDialog({
+  const deleteButton = createDeleteButton(() => {
+    deleteCollection(collection[0])
+    dialog.close()
+    upsertCollectionCallback()
+  })
+
+  const dialog = createDialog({
     title: 'Manage Collection',
     content: formContent,
     onSubmit: submitUpdateForm,
     submitText: 'Save',
     validateForm: validateUpdateForm,
+    headerAction: deleteButton.button,
   })
+  dialog.addEventListener('close', deleteButton.disarm)
+
+  return dialog
 }
 
 function createListItem(collection: CollectionEntry): HTMLDivElement {

@@ -1,7 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
-import { entriesWhere, isPlainObject } from '../../src/utils/object'
+import {
+  entriesWhere,
+  isPlainObject,
+  replaceEntry,
+} from '../../src/utils/object'
 
 describe('isPlainObject', () => {
   it.each([[{}], [{ a: 1 }], [Object.create(null)]])(
@@ -32,5 +36,20 @@ describe('entriesWhere', () => {
 
   it('returns an empty record for an empty input', () => {
     expect(entriesWhere({}, isNumber)).toEqual({})
+  })
+})
+
+describe('replaceEntry', () => {
+  it('renames and replaces an entry in its position, without mutating the input', () => {
+    const record = { a: 1, b: 2, c: 3 }
+
+    const replaced = replaceEntry(record, 'b', 'z', 9)
+
+    expect(Object.entries(replaced)).toEqual([
+      ['a', 1],
+      ['z', 9],
+      ['c', 3],
+    ])
+    expect(record).toEqual({ a: 1, b: 2, c: 3 })
   })
 })

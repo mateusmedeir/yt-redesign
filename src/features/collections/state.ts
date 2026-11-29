@@ -120,6 +120,15 @@ export function readStoredCollections(): Collections | null {
   return collections
 }
 
+export function hasCollection(name: string): boolean {
+  return Object.hasOwn(collectionsState.collections ?? {}, name)
+}
+
+export function saveCollections(collections: Collections): void {
+  collectionsState.collections = collections
+  localStorage.setItem('yt-collections', JSON.stringify(collections))
+}
+
 export function findSubscribedChannelElement(
   channelName: string,
 ): Element | undefined {

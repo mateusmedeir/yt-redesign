@@ -31,8 +31,8 @@ export function createButton({
 }: ButtonOptions): HTMLButtonElement {
   let initialDisabled = false
 
-  // TODO(phase-2): `type` is never assigned to the element.
   const button = document.createElement('button')
+  button.type = type
   button.classList.add('button')
   button.classList.add('ytr-button')
   button.setAttribute('variant', variant)

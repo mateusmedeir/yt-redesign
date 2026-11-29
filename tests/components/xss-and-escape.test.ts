@@ -67,9 +67,6 @@ describe('components XSS safety and CSS.escape', () => {
     )
     assertNoInjectedElements(multSelect)
 
-    // TODO(phase-2): search throws on the empty-state item; drop this removal once it is guarded.
-    multSelect.querySelector('.ytr-mult-select__empty')?.remove()
-
     const search = multSelect.querySelector<HTMLInputElement>('.ytr-mult-select__input')!
     search.value = 'tom & jerry'
     search.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }))

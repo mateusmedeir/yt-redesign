@@ -7,6 +7,7 @@ export interface DialogOptions {
   isOpen?: boolean
   onSubmit?: ((event: SubmitEvent) => void) | null
   submitText?: string
+  headerAction?: HTMLButtonElement | null
   validateForm?: ((form: HTMLElement) => boolean) | null
 }
 
@@ -16,6 +17,7 @@ export function createDialog({
   isOpen = false,
   onSubmit = null,
   submitText = 'Submit',
+  headerAction = null,
   validateForm = null,
 }: DialogOptions): HTMLDialogElement {
   const dialog = document.createElement('dialog')
@@ -56,15 +58,26 @@ export function createDialog({
   dialogTitle.textContent = title
   dialogHeaderWrapper.appendChild(dialogTitle)
 
+  const dialogHeaderActions = document.createElement('div')
+  dialogHeaderActions.classList.add('ytr-dialog__header-actions')
+  dialogHeaderWrapper.appendChild(dialogHeaderActions)
+
+  if (headerAction) {
+    headerAction.classList.add('ytr-dialog__icon-button')
+    dialogHeaderActions.appendChild(headerAction)
+  }
+
   const dialogCloseButton = document.createElement('button')
   dialogCloseButton.classList.add('button')
+  dialogCloseButton.classList.add('ytr-dialog__icon-button')
   dialogCloseButton.classList.add('ytr-dialog__close-button')
+  dialogCloseButton.setAttribute('autofocus', '')
   dialogCloseButton.type = 'button'
   dialogCloseButton.onclick = (event) => {
     event.preventDefault()
     dialog.close()
   }
-  dialogHeaderWrapper.appendChild(dialogCloseButton)
+  dialogHeaderActions.appendChild(dialogCloseButton)
 
   const closeIcon = document.createElement('img')
   closeIcon.src = icons.x()

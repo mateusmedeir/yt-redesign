@@ -52,7 +52,7 @@
   display: block;
 }
 
-.ytr-mult-select__option[hidden="true"] {
+.ytr-mult-select__option[hidden] {
   display: none;
 }
 

@@ -14,7 +14,19 @@ body:has(.ytr-dialog[open]) {
   border: none;
 }
 
-.ytr-dialog__close-button {
+.ytr-dialog__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.ytr-dialog__icon-button:focus-visible {
+  outline: 2px solid var(--yt-spec-text-primary);
+}
+
+.ytr-dialog__icon-button img {
+  width: 24px;
+  height: 24px;
   filter: invert(var(--ytr-black-invert));
 }
 

@@ -14,3 +14,16 @@ export function entriesWhere<T>(
     ),
   )
 }
+
+export function replaceEntry<T>(
+  record: Record<string, T>,
+  oldKey: string,
+  newKey: string,
+  value: T,
+): Record<string, T> {
+  return Object.fromEntries(
+    Object.entries(record).map(([key, current]) =>
+      key === oldKey ? [newKey, value] : [key, current],
+    ),
+  )
+}
