@@ -11,7 +11,7 @@
   color: rgb(var(--ytr-foreground));
 }
 
-.ytr-button:has(.ytr-button__icon) {
+.ytr-button:where(:not([size="icon"])):has(.ytr-button__icon) {
   padding: 6px 24px 6px 20px;
 }
 
@@ -24,11 +24,12 @@
 }
 
 
-html[dark] .ytr-button:hover, [dark] .ytr-button:hover {
+html[dark] .ytr-button:where(:not([variant="ghost"])):hover,
+[dark] .ytr-button:where(:not([variant="ghost"])):hover {
   filter: brightness(120%);
 }
 
-.ytr-button:hover {
+.ytr-button:where(:not([variant="ghost"])):hover {
   filter: brightness(90%);
 }
 
@@ -71,4 +72,29 @@ html[dark] .ytr-button:hover, [dark] .ytr-button:hover {
 
 .ytr-button[variant="default"]:hover {
   filter: brightness(120%);
+}
+
+.ytr-button[variant="ghost"] {
+  background: transparent;
+  color: inherit;
+}
+
+.ytr-button[size="icon"] {
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+}
+
+.ytr-button[size="icon"] .ytr-button__icon {
+  width: 24px;
+  height: 24px;
+}
+
+.ytr-button:focus-visible {
+  outline: 2px solid var(--yt-spec-text-primary);
+}
+
+.ytr-button[variant="ghost"]:focus-visible {
+  outline-color: currentColor;
+  outline-offset: 2px;
 }

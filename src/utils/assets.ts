@@ -12,6 +12,7 @@ export const icons = {
   collections: url('/assets/collections-icon.svg'),
   collectionsActive: url('/assets/collections-a-icon.svg'),
   comments: url('/assets/comments-icon.svg'),
+  delete: url('/assets/delete-icon.svg'),
   explore: url('/assets/explore-icon.svg'),
   exploreActive: url('/assets/explore-a-icon.svg'),
   stickyPlayer: url('/assets/sticky-player-icon.svg'),

@@ -6,15 +6,15 @@ import { q, qAll, SELECTORS, type SelectorKey } from '../../src/youtube/selector
 
 const load = (name: string) => {
   document.body.innerHTML = readFileSync(
-    `tests/fixtures/home/2026-11-28-${name}.html`,
+    `tests/fixtures/home/${name}.html`,
     'utf8',
   )
 }
 
-const unresolvedKeys = (area: 'aside.' | 'watch.') =>
-  (Object.keys(SELECTORS) as SelectorKey[]).filter(
-    (key) => key.startsWith(area) && !q(key, document, { silent: true }),
-  )
+const unresolved = (area: string) =>
+  (Object.keys(SELECTORS) as SelectorKey[])
+    .filter((key) => key.startsWith(area))
+    .filter((key) => !q(key, document, { silent: true }))
 
 describe('selector map', () => {
   let warn: ReturnType<typeof vi.spyOn>
@@ -98,9 +98,23 @@ describe('selector map', () => {
     ['logged-in', [] as SelectorKey[]],
     ['logged-out', signedInOnly],
   ])('every aside.* key resolves on the %s fixture, except the expected', (name, absent) => {
+    load(`2026-11-28-${name}`)
+
+    expect(unresolved('aside.')).toEqual(absent)
+  })
+
+  const insertedOnFocus: SelectorKey = 'header.searchInnerIcon'
+
+  it.each([
+    [
+      '2026-11-28-logged-out',
+      [insertedOnFocus, 'header.createButton'] as SelectorKey[],
+    ],
+    ['2026-11-29-masthead-logged-in', [] as SelectorKey[]],
+  ])('every header.* key resolves on the %s fixture, except the expected', (name, absent) => {
     load(name)
 
-    expect(unresolvedKeys('aside.')).toEqual(absent)
+    expect(unresolved('header.')).toEqual(absent)
   })
 
   it.each([
@@ -112,6 +126,6 @@ describe('selector map', () => {
       'utf8',
     )
 
-    expect(unresolvedKeys('watch.')).toEqual(absent)
+    expect(unresolved('watch.')).toEqual(absent)
   })
 })

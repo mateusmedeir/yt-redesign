@@ -52,7 +52,7 @@
   display: block;
 }
 
-.ytr-mult-select__option[hidden="true"] {
+.ytr-mult-select__option[hidden] {
   display: none;
 }
 
@@ -101,6 +101,6 @@
   font-weight: 500;
 }
 
-.ytr-mult-select__selected-option-remove {
-  filter: invert(var(--ytr-white-invert));
+.ytr-mult-select__selected-option .ytr-button[size="icon"] .ytr-button__icon {
+  height: auto;
 }

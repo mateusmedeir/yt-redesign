@@ -98,6 +98,52 @@ export const SELECTORS = {
     'ytd-watch-metadata #sponsor-button button',
     '#owner #sponsor-button button',
   ],
+  'header.masthead': ['ytd-masthead#masthead', '#masthead'],
+  'header.center': ['ytd-masthead #center', '#masthead #center'],
+  'header.end': ['ytd-masthead #end', '#masthead #end'],
+  'header.searchbox': [
+    '#masthead yt-searchbox',
+    'yt-searchbox[role="search"]',
+    'yt-searchbox',
+  ],
+  'header.searchInputContainer': [
+    'yt-searchbox div:has(> div > form[action="/results"]):has(> button)',
+    'yt-searchbox .ytSearchboxComponentInputContainer',
+  ],
+  'header.searchInputBox': [
+    'yt-searchbox div:has(> form[action="/results"])',
+    'yt-searchbox .ytSearchboxComponentInputBox',
+  ],
+  'header.searchForm': [
+    'yt-searchbox form[action="/results"]',
+    'yt-searchbox .ytSearchboxComponentSearchForm',
+  ],
+  'header.searchButton': [
+    'yt-searchbox div:has(> form[action="/results"]) + button',
+    'yt-searchbox button.ytSearchboxComponentSearchButton',
+  ],
+  'header.searchInnerIcon': [
+    'yt-searchbox form[action="/results"] > div:not(:has(input))',
+    'yt-searchbox .ytSearchboxComponentInnerSearchIcon',
+  ],
+  'header.searchSuggestions': [
+    'yt-searchbox [role="listbox"]',
+    'yt-searchbox .ytSearchboxComponentSuggestionsContainer',
+  ],
+  'header.endButtons': [
+    'ytd-masthead #end #buttons',
+    '#masthead #container #end #buttons',
+  ],
+  // Create's aria-label is translated; Sign in is a link, so it never matches.
+  'header.createButton': [
+    'ytd-masthead #end #buttons > ytd-button-renderer yt-button-shape > button:has(svg)',
+    '#masthead #end #buttons ytd-button-renderer button:has(svg)',
+  ],
+  // Other masthead buttons use the same label classes: query inside createButton.
+  'header.createButtonLabel': [
+    '.ytSpecButtonShapeNextButtonTextContent',
+    '.yt-spec-button-shape-next__button-text-content',
+  ],
 } as const satisfies Record<string, readonly string[]>
 
 export type SelectorKey = keyof typeof SELECTORS

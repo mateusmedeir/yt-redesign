@@ -28,3 +28,28 @@ export function buildCollectionChannels(
 
   return collectionChannels
 }
+
+export function channelsNotOffered(
+  stored: Record<string, ChannelData>,
+  offered: string[],
+): string[] {
+  return Object.keys(stored).filter((name) => !offered.includes(name))
+}
+
+export function updateCollectionChannels(
+  stored: Record<string, ChannelData>,
+  offered: string[],
+  selected: { value: string }[],
+): Record<string, ChannelData> {
+  const fromPage = buildCollectionChannels(selected)
+  const selectedButGone = selected
+    .map((channel) => channel.value)
+    .filter((name) => !Object.hasOwn(fromPage, name))
+  const keptNames = new Set([
+    ...channelsNotOffered(stored, offered),
+    ...selectedButGone,
+  ])
+  const kept = Object.entries(stored).filter(([name]) => keptNames.has(name))
+
+  return { ...fromPage, ...Object.fromEntries(kept) }
+}
