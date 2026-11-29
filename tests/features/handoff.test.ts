@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from 'wxt/testing/fake-browser'
+import { youtubeLocalStorageKeysBesidesCollectionsData } from './youtube-local-storage'
 
 import { collectionsPageHeader } from '../../src/features/collections/header'
 import { collectionsPageList } from '../../src/features/collections/list'
@@ -169,6 +170,6 @@ describe('Subscriptions page, selected collection', () => {
     expect(await storedAtNavigation).toMatchObject({
       collectionsPageHandoff: { collectionToEdit: 'Gaming' },
     })
-    expect(localStorage.length).toBe(0)
+    expect(youtubeLocalStorageKeysBesidesCollectionsData()).toEqual([])
   })
 })

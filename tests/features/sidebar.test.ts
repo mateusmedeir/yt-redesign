@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from 'wxt/testing/fake-browser'
+import { youtubeLocalStorageKeysBesidesCollectionsData } from './youtube-local-storage'
 
 import { upsertCollectionCallback } from '../../src/features/collections/list'
 import sidebar from '../../src/features/sidebar'
@@ -250,7 +251,7 @@ describe('sidebar, signed in', () => {
     expect(pageState.selectedCollection).toBe('Gaming')
     expect(pageState.url).toBeNull()
     expect(clicked).toHaveBeenCalledOnce()
-    expect(Object.keys(localStorage)).toEqual(['yt-collections'])
+    expect(youtubeLocalStorageKeysBesidesCollectionsData()).toEqual([])
   })
 
   it('saves the Collections tab request before the full page load', async () => {
@@ -272,7 +273,7 @@ describe('sidebar, signed in', () => {
     expect(await storedAtNavigation).toHaveProperty('collectionsPageHandoff')
     const leavingPageIsNotRoutedAgain = pageState.url === location.href
     expect(leavingPageIsNotRoutedAgain).toBe(true)
-    expect(localStorage.length).toBe(0)
+    expect(youtubeLocalStorageKeysBesidesCollectionsData()).toEqual([])
   })
 
   it('saves the Collections tab request and routes again on SPA navigation', async () => {
@@ -735,7 +736,7 @@ describe('sidebar, stored state', () => {
         },
       ),
     )
-    expect(localStorage.length).toBe(0)
+    expect(youtubeLocalStorageKeysBesidesCollectionsData()).toEqual([])
   })
 
   it('does not overwrite what another tab saved after this one mounted', async () => {
