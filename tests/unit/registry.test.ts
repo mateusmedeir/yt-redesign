@@ -54,8 +54,8 @@ async function mountedOn(route: keyof typeof PAGES) {
 }
 
 describe('feature registry', () => {
-  // The sidebar runs first, on every mutation. The order of the watch features
-  // is the order in which they change the page.
+  // The sidebar and header run first, on every mutation. The order of the
+  // watch features is the order in which they change the page.
   it.each([
     ['results', ['search-filters:results']],
     [
@@ -70,9 +70,13 @@ describe('feature registry', () => {
     ['subscriptions', ['subscriptions:subscriptions']],
     ['collections', ['collections:collections']],
   ] as const)(
-    'mounts the sidebar and then the %s features in order',
+    'mounts the sidebar, the header and then the %s features in order',
     async (route, expected) => {
-      expect(await mountedOn(route)).toEqual(['sidebar:other', ...expected])
+      expect(await mountedOn(route)).toEqual([
+        'sidebar:other',
+        'header:other',
+        ...expected,
+      ])
     },
   )
 

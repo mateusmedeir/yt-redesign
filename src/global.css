@@ -5,6 +5,7 @@
     --yt-tertiary-color: #FFAABB !important;
     --yt-accent-color: #FF325B !important;
     --yt-white-color: #FFFFFF !important;
+    --ytr-border-search: #D3D3D3;
     --ytr-text-color: var(--ytr-background-color-inverse) !important;
     --ytr-text-inverse-color: var(--ytr-background-color) !important;
 
@@ -35,7 +36,7 @@ html,
     --ytr-foreground-color: #f2f2f2 !important;
     --yt-glass-background-color: rgba(255, 255, 255, 0.9);
     --yt-glass-foreground-color: rgba(15, 15, 15, 0.8);
-    --ytr-outline-color: #D3D3D3 !important;
+    --ytr-outline-color: #D3D3D3;
     --yt-chip-cloud-chip-background: #F2F2F2 !important;
     --ytr-select-background-color: #E1E1E1 !important;
     --ytr-select-background-color-hover: #D0D0D0 !important;
@@ -55,7 +56,8 @@ html[dark],
     --ytr-foreground-color: #1D1D1D !important;
     --yt-glass-background-color: rgba(15, 15, 15, 0.8);
     --yt-glass-foreground-color: rgba(255, 255, 255, 0.9);
-    --ytr-outline-color: #2c2c2c !important;
+    --ytr-outline-color: #2c2c2c;
+    --ytr-border-search: #2a2a2a;
     --yt-spec-icon-inactive: #FFFFFF !important;
     --yt-chip-cloud-chip-background: #1D1D1D !important;
 

@@ -1,0 +1,147 @@
+import { q, type QueryOptions, type SelectorKey } from '../../youtube/selectors'
+import { defineFeature, type FeatureContext } from '../types'
+
+const HOOKS = {
+  searchRow: 'data-ytr-header-search-row',
+  searchInputBox: 'data-ytr-header-search-input-box',
+  searchButton: 'data-ytr-header-search-button',
+  searchInnerIcon: 'data-ytr-header-search-inner-icon',
+  searchSuggestions: 'data-ytr-header-search-suggestions',
+  create: 'data-ytr-header-create',
+  createLabel: 'data-ytr-header-create-label',
+} as const
+
+const PROBE: QueryOptions = { silent: true }
+
+interface Session {
+  masthead: Element
+  mountSignal: AbortSignal
+  anchors: Set<Element>
+  keepInSync: MutationObserver
+  dispose(): void
+}
+
+let current: Session | null = null
+
+function mark(element: Element | null, hook: string): void {
+  if (element && !element.hasAttribute(hook)) element.setAttribute(hook, '')
+}
+
+function removeHooks(masthead: Element): void {
+  Object.values(HOOKS).forEach((hook) => {
+    masthead
+      .querySelectorAll(`[${hook}]`)
+      .forEach((element) => element.removeAttribute(hook))
+  })
+}
+
+function watch(
+  session: Session,
+  anchor: Element,
+  options: MutationObserverInit = { childList: true },
+): void {
+  if (session.anchors.has(anchor)) return
+  session.anchors.add(anchor)
+  session.keepInSync.observe(anchor, options)
+}
+
+function syncSearch(session: Session): boolean {
+  const searchbox = q('header.searchbox', session.masthead, PROBE)
+  if (!searchbox) return false
+  watch(session, searchbox)
+
+  const find = (key: SelectorKey, options?: QueryOptions) =>
+    q(key, session.masthead, options)
+  mark(find('header.searchSuggestions', PROBE), HOOKS.searchSuggestions)
+
+  const row = find('header.searchInputContainer')
+  const inputBox = find('header.searchInputBox')
+  const form = find('header.searchForm')
+  const button = find('header.searchButton')
+  if (!row || !inputBox || !form || !button) return false
+
+  mark(row, HOOKS.searchRow)
+  mark(inputBox, HOOKS.searchInputBox)
+  mark(button, HOOKS.searchButton)
+  mark(find('header.searchInnerIcon', PROBE), HOOKS.searchInnerIcon)
+  watch(session, form)
+  return true
+}
+
+function syncEndButtons(session: Session): boolean {
+  const endButtons = q('header.endButtons', session.masthead, PROBE)
+  if (!endButtons) return false
+  // Polymer stamps a button's content after the renderer is already in place.
+  watch(session, endButtons, { childList: true, subtree: true })
+
+  const create = q('header.createButton', session.masthead, PROBE)
+  const label = create && q('header.createButtonLabel', create, PROBE)
+  if (label) {
+    mark(create, HOOKS.create)
+    mark(label, HOOKS.createLabel)
+  }
+  return true
+}
+
+function sync(session: Session): boolean {
+  const searchReady = syncSearch(session)
+  const endButtonsReady = syncEndButtons(session)
+  return searchReady && endButtonsReady
+}
+
+function createSession(masthead: Element, mountSignal: AbortSignal): Session {
+  const controller = new AbortController()
+  const { signal } = controller
+  const session: Session = {
+    masthead,
+    mountSignal,
+    anchors: new Set(),
+    keepInSync: new MutationObserver(() => sync(session)),
+    dispose: () => controller.abort(),
+  }
+  const waitForAnchors = new MutationObserver(() => {
+    if (sync(session)) waitForAnchors.disconnect()
+  })
+
+  mountSignal.addEventListener('abort', session.dispose, { signal })
+  signal.addEventListener('abort', () => {
+    waitForAnchors.disconnect()
+    session.keepInSync.disconnect()
+    removeHooks(masthead)
+  })
+
+  if (!sync(session)) {
+    waitForAnchors.observe(masthead, { childList: true, subtree: true })
+  }
+  return session
+}
+
+function isStillMounted(
+  session: Session,
+  masthead: Element,
+  mountSignal: AbortSignal,
+): boolean {
+  return (
+    session.masthead === masthead &&
+    session.mountSignal === mountSignal &&
+    [...session.anchors].every((anchor) => anchor.isConnected)
+  )
+}
+
+function mountHeader({ signal }: FeatureContext): boolean {
+  if (signal.aborted) return false
+
+  const masthead = q('header.masthead', document, PROBE)
+  if (!masthead) return false
+  if (current && isStillMounted(current, masthead, signal)) return true
+
+  current?.dispose()
+  current = createSession(masthead, signal)
+  return true
+}
+
+export default defineFeature({
+  name: 'header',
+  routes: 'all',
+  mount: mountHeader,
+})
