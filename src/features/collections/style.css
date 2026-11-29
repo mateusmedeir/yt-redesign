@@ -288,4 +288,14 @@ ytd-browse[page-subtype="subscriptions-channels"]:has(.ytr-channel-collections__
 
 .ytr-collections__delete-message {
     overflow-wrap: anywhere;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    color: var(--yt-spec-text-secondary);
+}
+
+.ytr-collections__delete-message strong {
+    font-weight: 500;
+    color: var(--yt-spec-text-primary);
 }
