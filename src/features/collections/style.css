@@ -61,7 +61,7 @@ ytd-browse[page-subtype="subscriptions-channels"] ytd-section-list-renderer[is-c
 }
 
 ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer {
-    justify-content: space-between !important;
+    justify-content: flex-start !important;
 }
 
 ytd-tabbed-page-header[is-constrained-list][responsive-sizing=STANDARD] #page-header-container,
@@ -83,7 +83,9 @@ ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-s
 }
 
 ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer>*.ytd-expanded-shelf-contents-renderer {
-    flex: 0 !important;
+    flex: 0 0 170px !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
 }
 
 ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer>*.ytd-expanded-shelf-contents-renderer #content-section,
@@ -141,7 +143,7 @@ ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-s
 }
 
 /* Channel @ */
-#ytd-browse[page-subtype="subscriptions-channels"] grid-container.ytd-expanded-shelf-contents-renderer #info-section #metadata #subscribers,
+ytd-browse[page-subtype="subscriptions-channels"] #grid-container.ytd-expanded-shelf-contents-renderer #info-section #metadata #subscribers,
 .yt-collections__collection #metadata #subscribers {
     text-align: center !important;
 
