@@ -241,7 +241,7 @@ function waitForTheaterAnchor(mount: Mount, moviePlayer: Element): void {
     if (mutations.every((mutation) => mutation.addedNodes.length === 0)) return
 
     if (placeButton(mount, moviePlayer)) mount.stopWaiting?.()
-    else if (!controls && q('player.rightControls', moviePlayer, PROBE)) {
+    else if (q('player.rightControls', moviePlayer, PROBE) !== controls) {
       reconcile(mount)
     }
   })

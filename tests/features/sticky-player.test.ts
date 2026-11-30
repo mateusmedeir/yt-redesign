@@ -420,6 +420,21 @@ describe('sticky player when only the controls are replaced', () => {
     },
   )
 
+  it('catches a Theater button added after an empty controls group replaced another', async () => {
+    const theater = $('.ytp-size-button')
+    const empty = controlsGroup().cloneNode(false) as HTMLElement
+    controlsGroup().replaceWith(empty)
+    mount()
+    const replacement = empty.cloneNode(false) as HTMLElement
+
+    empty.replaceWith(replacement)
+    await observersToRun()
+    replacement.append(theater)
+
+    await vi.waitFor(() => expect(buttons()).toHaveLength(1))
+    expect(button().nextElementSibling).toBe(theater)
+  })
+
   it('still promotes the button after controls that were rendered late', async () => {
     const controls = controlsGroup()
     const chrome = controls.parentElement!
