@@ -11,8 +11,8 @@ import {
   writeCollectionsPageHandoff,
 } from '../../src/storage/handoff'
 import { pageState } from '../../src/utils/page-state'
+import { WAIT } from '../wait'
 
-const WAIT = { interval: 1 }
 const stored = () => fakeBrowser.storage.local.get(null)
 
 beforeEach(() => {

@@ -11,6 +11,7 @@ import {
   writeSidebarCollapsible,
 } from '../../src/storage/sidebar'
 import { pageState } from '../../src/utils/page-state'
+import { WAIT } from '../wait'
 
 type Auth = 'logged-in' | 'logged-out'
 
@@ -27,7 +28,6 @@ const FIXTURES: Record<Auth, DocumentFragment> = {
   'logged-in': parseFixture('logged-in'),
   'logged-out': parseFixture('logged-out'),
 }
-const WAIT = { interval: 1 }
 
 const loadFixture = (auth: Auth) =>
   document.body.replaceChildren(document.importNode(FIXTURES[auth], true))
