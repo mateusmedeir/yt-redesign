@@ -9,12 +9,18 @@ import { loadChannelToCollectionsMap } from '../../src/features/subscriptions/ch
 import { subscriptionsPageHeader } from '../../src/features/subscriptions/header'
 import { subscriptionsVideos } from '../../src/features/subscriptions/videos'
 import { pageState } from '../../src/utils/page-state'
+import { WAIT } from '../wait'
 
 const SUBSCRIPTIONS_FIXTURE = readFileSync(
   resolve(__dirname, '../fixtures/subscriptions/2026-11-28.html'),
   'utf8',
 )
-const WAIT = { interval: 5 }
+const SUBSCRIPTIONS_PAGE = Object.assign(document.createElement('template'), {
+  innerHTML: SUBSCRIPTIONS_FIXTURE,
+}).content
+
+const loadFixture = () =>
+  document.body.replaceChildren(document.importNode(SUBSCRIPTIONS_PAGE, true))
 
 function createLockupCard(channelName: string): HTMLElement {
   const item = document.createElement('ytd-rich-item-renderer')
@@ -78,7 +84,7 @@ function selectionOfCard(
   collection: string,
   channelNames: string[],
 ): string | null {
-  document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+  loadFixture()
   collectionsState.collections = {
     [collection]: Object.fromEntries(
       channelNames.map((name) => [name, { subscribers: '1K', img: '', url: '' }]),
@@ -115,7 +121,7 @@ beforeEach(() => {
 
 describe('subscriptions feature null safety and resilient observers', () => {
   it('mounts on the subscriptions fixture and marks videos matching the selected collection', () => {
-    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    loadFixture()
     localStorage.setItem(
       'yt-collections',
       JSON.stringify({
@@ -146,7 +152,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
   })
 
   it('rebuilds an incomplete existing subscriptions header without throwing', () => {
-    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    loadFixture()
     const grid = document.querySelector(
       'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
     )!
@@ -169,7 +175,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
   })
 
   it('keeps observing after mounting with no collections so later collections mark new videos', async () => {
-    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    loadFixture()
     const grid = document.querySelector(
       'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
     )!
@@ -204,7 +210,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
         'Channel A': { subscribers: '100K', img: '', url: '/@channel-a' },
       },
     }
-    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    loadFixture()
     const grid = document.querySelector(
       'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
     )!
@@ -233,7 +239,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
   })
 
   it('selects a collaboration video when only the collaborating channel is in the collection', () => {
-    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    loadFixture()
     collectionsState.collections = {
       Focus: {
         'Channel B': { subscribers: '100K', img: '', url: '/@channel-b' },
@@ -247,7 +253,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
   })
 
   it('hides a collaboration video when none of its channels is in the collection', () => {
-    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    loadFixture()
     collectionsState.collections = {
       Focus: {
         'Channel Z': { subscribers: '100K', img: '', url: '/@channel-z' },
@@ -320,7 +326,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
   })
 
   it('does not match a one-letter channel against the fixture collaboration byline', () => {
-    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    loadFixture()
     collectionsState.collections = {
       Focus: { B: { subscribers: '1K', img: '', url: '/@b' } },
     }
@@ -348,7 +354,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
         'Channel A': { subscribers: '100K', img: '', url: '/@channel-a' },
       },
     }
-    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    loadFixture()
     const firstMount = new AbortController()
     subscriptionsVideos('Focus', firstMount.signal)
     firstMount.abort()
@@ -369,7 +375,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
         'Channel A': { subscribers: '100K', img: '', url: '/@channel-a' },
       },
     }
-    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    loadFixture()
     const aborted = new AbortController()
     aborted.abort()
     subscriptionsVideos('Focus', aborted.signal)
@@ -394,10 +400,10 @@ describe('subscriptions feature null safety and resilient observers', () => {
       },
     }
 
-    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    loadFixture()
     expect(subscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
 
-    document.body.innerHTML = SUBSCRIPTIONS_FIXTURE
+    loadFixture()
     const recreatedGrid = document.querySelector(
       'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
     )!
