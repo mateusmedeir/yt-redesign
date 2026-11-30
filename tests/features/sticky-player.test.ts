@@ -250,6 +250,173 @@ describe('sticky player state', () => {
   })
 })
 
+function navigate(path: string) {
+  history.pushState({}, '', path)
+  document.dispatchEvent(new Event('yt-navigate-finish'))
+}
+
+function restampPlayer(prepare: (fresh: Element) => void = () => {}) {
+  const template = document.createElement('template')
+  template.innerHTML = FIXTURE
+  const fresh = template.content.querySelector('ytd-watch-flexy')!
+  prepare(fresh)
+  const stale = $('ytd-watch-flexy')
+  stale.replaceWith(fresh)
+  return { stale, fresh }
+}
+
+const markedIn = (root: Element) =>
+  root.querySelectorAll('[data-ytr-sticky]').length
+
+const pressedStates = () =>
+  buttons().map((element) => element.getAttribute('aria-pressed'))
+
+describe('sticky player on a restamped watch page', () => {
+  it.each([
+    ['the router mounts again', () => void mount()],
+    [
+      'the navigation finishes after the mount',
+      () => void document.dispatchEvent(new Event('yt-navigate-finish')),
+    ],
+  ])('moves to the new player when %s', async (_title, revalidate) => {
+    mount()
+    button().click()
+    history.pushState({}, '', '/watch?v=second')
+
+    const { stale, fresh } = restampPlayer()
+    revalidate()
+
+    expect(markedIn(stale)).toBe(0)
+    expect(marks()).toEqual(STICKY_MARKS)
+    expect(isStickyPlayerOn()).toBe(true)
+
+    fresh.setAttribute('theater', '')
+    await vi.waitFor(() => expect(marks()).toEqual([]))
+  })
+
+  it('shows one pressed button on the new player, which turns it off in one click', () => {
+    mount()
+    button().click()
+    history.pushState({}, '', '/watch?v=second')
+    restampPlayer()
+
+    mount()
+
+    expect(pressedStates()).toEqual(['true'])
+    button().click()
+    expect(marks()).toEqual([])
+    expect(pressedStates()).toEqual(['false'])
+  })
+
+  it.each([
+    ['has no video yet', (fresh: Element) => fresh.querySelector('video')!.remove()],
+    ['is in Theater mode', (fresh: Element) => fresh.setAttribute('theater', '')],
+  ])('ends cleanly when the new player %s', (_title, prepare) => {
+    mount()
+    button().click()
+    history.pushState({}, '', '/watch?v=second')
+
+    const { stale } = restampPlayer(prepare)
+    mount()
+
+    expect(markedIn(stale)).toBe(0)
+    expect(marks()).toEqual([])
+    expect(isStickyPlayerOn()).toBe(false)
+    expect(pressedStates()).toEqual(['false'])
+  })
+
+  it('follows a replaced video element', () => {
+    mount()
+    button().click()
+    const stale = $('video')
+
+    stale.replaceWith(stale.cloneNode())
+    $('video').removeAttribute('data-ytr-sticky')
+    mount()
+
+    expect(stale.hasAttribute('data-ytr-sticky')).toBe(false)
+    expect(marks()).toEqual(STICKY_MARKS)
+  })
+
+  it('drops a pending Theater exit that belongs to the old player', async () => {
+    fakeTheaterMode().turnOn()
+    mount()
+    press()
+
+    restampPlayer()
+    mount()
+    await observersToRun()
+
+    expect(isStickyPlayerOn()).toBe(false)
+    expect(marks()).toEqual([])
+  })
+})
+
+describe('sticky player button placement', () => {
+  function removeTheaterButton() {
+    const theater = $('.ytp-size-button')
+    theater.remove()
+    return theater
+  }
+
+  it('moves before Theater when Theater is rendered after the fallback', async () => {
+    const theater = removeTheaterButton()
+    mount()
+    const placed = button()
+
+    placed.before(theater)
+
+    await vi.waitFor(() => expect(placed.nextElementSibling).toBe(theater))
+    expect(buttons()).toEqual([placed])
+  })
+
+  it('moves the same button to the Theater group instead of adding one', () => {
+    const theater = removeTheaterButton()
+    mount()
+    const placed = button()
+    const otherGroup = document.createElement('div')
+    $('.ytp-right-controls').append(otherGroup)
+    otherGroup.append(theater)
+
+    mount()
+
+    expect(buttons()).toEqual([placed])
+    expect(placed.nextElementSibling).toBe(theater)
+    placed.click()
+    expect(marks()).toEqual(STICKY_MARKS)
+  })
+
+  it('ignores the controls of another player', async () => {
+    const controls = $('.ytp-right-controls')
+    const chrome = controls.parentElement!
+    controls.remove()
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div class="html5-video-player"><button class="ytp-size-button"></button></div>',
+    )
+
+    mount()
+    expect(buttons()).toEqual([])
+
+    chrome.append(controls)
+    await vi.waitFor(() => expect(buttons()).toHaveLength(1))
+    expect($('#movie_player').contains(button())).toBe(true)
+  })
+
+  it('stops waiting for the controls after leaving the watch page', async () => {
+    const controls = $('.ytp-right-controls')
+    const chrome = controls.parentElement!
+    controls.remove()
+    mount()
+
+    navigate('/')
+    chrome.append(controls)
+    await observersToRun()
+
+    expect(buttons()).toEqual([])
+  })
+})
+
 describe('sticky player shortcut', () => {
   it('toggles on the watch page', () => {
     mount()

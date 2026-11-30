@@ -9,7 +9,10 @@ const LAYOUTS_WITHOUT_STICKY = ['theater', 'fullscreen']
 
 interface StickySession {
   controller: AbortController
-  isApplied: boolean
+  watchPage: Element
+  host: Element
+  /** `null` while Theater mode is still closing. */
+  applied: Element[] | null
 }
 
 let session: StickySession | null = null
@@ -49,18 +52,30 @@ function findStickyParts(host: Element) {
   }
 }
 
-function applySticky(
-  current: StickySession,
-  watchPage: Element,
-  host: Element,
-): boolean {
+function findPlayer() {
+  const watchPage = q('player.watchPage', document, PROBE)
+  const host = q('player.host', document, PROBE)
+  return watchPage && host ? { watchPage, host } : null
+}
+
+function createSession(watchPage: Element, host: Element): StickySession {
+  return {
+    controller: new AbortController(),
+    watchPage,
+    host,
+    applied: null,
+  }
+}
+
+function applySticky(current: StickySession): boolean {
+  const { watchPage, host } = current
   if (hasLayoutWithoutSticky(watchPage)) return false
   const parts = findStickyParts(host)
   if (!parts) return false
 
   const marked = Object.entries(parts)
   marked.forEach(([role, element]) => element.setAttribute(STICKY, role))
-  current.isApplied = true
+  current.applied = marked.map(([, element]) => element)
   showPressed(true)
 
   const exitOnLayoutChange = new MutationObserver(() => {
@@ -79,17 +94,15 @@ function applySticky(
   return true
 }
 
-function applyOnceTheaterIsGone(
-  current: StickySession,
-  watchPage: Element,
-  host: Element,
-): void {
+function applyOnceTheaterIsGone(current: StickySession): void {
   const waiting = new MutationObserver(() => {
-    if (applySticky(current, watchPage, host)) waiting.disconnect()
+    if (applySticky(current)) waiting.disconnect()
   })
   // YouTube drops the attribute and moves the player back asynchronously.
-  waiting.observe(watchPage, { attributeFilter: LAYOUTS_WITHOUT_STICKY })
-  waiting.observe(host, { childList: true, subtree: true })
+  waiting.observe(current.watchPage, {
+    attributeFilter: LAYOUTS_WITHOUT_STICKY,
+  })
+  waiting.observe(current.host, { childList: true, subtree: true })
   current.controller.signal.addEventListener('abort', () =>
     waiting.disconnect(),
   )
@@ -102,22 +115,18 @@ export function isStickyPlayerOn(): boolean {
 export function enterStickyPlayer(): void {
   if (session || !isWatchPage()) return
 
-  const watchPage = q('player.watchPage')
-  const host = q('player.host')
-  if (!watchPage || !host || watchPage.hasAttribute('fullscreen')) return
+  const player = findPlayer()
+  if (!player || player.watchPage.hasAttribute('fullscreen')) return
 
-  const next: StickySession = {
-    controller: new AbortController(),
-    isApplied: false,
-  }
+  const next = createSession(player.watchPage, player.host)
 
-  if (watchPage.hasAttribute('theater')) {
+  if (player.watchPage.hasAttribute('theater')) {
     const theaterButton = q<HTMLButtonElement>('player.theaterButton')
     if (!theaterButton) return
     session = next
-    applyOnceTheaterIsGone(next, watchPage, host)
+    applyOnceTheaterIsGone(next)
     theaterButton.click()
-  } else if (applySticky(next, watchPage, host)) {
+  } else if (applySticky(next)) {
     session = next
   }
 }
@@ -126,6 +135,39 @@ export function exitStickyPlayer(): void {
   const current = session
   session = null
   current?.controller.abort()
+}
+
+function isBoundToPlayer(
+  current: StickySession,
+  player: ReturnType<typeof findPlayer>,
+): boolean {
+  if (
+    player?.watchPage !== current.watchPage ||
+    player.host !== current.host
+  ) {
+    return false
+  }
+  if (!current.applied) return true
+
+  const parts = findStickyParts(current.host)
+  return (
+    parts !== null &&
+    Object.values(parts).every(
+      (element, index) => element === current.applied?.[index],
+    )
+  )
+}
+
+function moveStickyToCurrentPlayer(): void {
+  const current = session
+  if (!current) return
+  const player = findPlayer()
+  if (isBoundToPlayer(current, player)) return
+
+  exitStickyPlayer()
+  if (!current.applied || !player) return
+  const next = createSession(player.watchPage, player.host)
+  if (applySticky(next)) session = next
 }
 
 export function toggleStickyPlayer(): void {
@@ -139,7 +181,7 @@ function createButton(signal: AbortSignal): HTMLButtonElement {
   button.className = 'ytr-sticky-player ytp-button'
   button.setAttribute(BUTTON, '')
   button.setAttribute('aria-label', 'Sticky player (s)')
-  button.setAttribute('aria-pressed', String(session?.isApplied ?? false))
+  button.setAttribute('aria-pressed', String(Boolean(session?.applied)))
   button.title = 'Sticky (s)'
 
   const icon = document.createElement('img')
@@ -152,22 +194,25 @@ function createButton(signal: AbortSignal): HTMLButtonElement {
   return button
 }
 
-function insertButton(signal: AbortSignal): boolean {
+/** `false` until the button sits before Theater, its preferred place. */
+function placeButton(moviePlayer: Element, signal: AbortSignal): boolean {
+  const theaterButton = q('player.theaterButton', moviePlayer, PROBE)
   const anchor =
-    q('player.theaterButton', document, PROBE) ??
-    q('player.fullscreenButton', document, PROBE)
-  if (!anchor?.parentElement) return false
+    theaterButton ?? q('player.fullscreenButton', moviePlayer, PROBE)
+  if (!anchor) return false
 
-  if (!anchor.parentElement.querySelector(`[${BUTTON}]`)) {
-    anchor.parentElement.insertBefore(createButton(signal), anchor)
-  }
-  return true
+  const button = stickyButtons()[0] ?? createButton(signal)
+  if (button.nextElementSibling !== anchor) anchor.before(button)
+  return theaterButton !== null
 }
 
-function waitForControls(moviePlayer: Element, signal: AbortSignal): void {
+function waitForTheaterAnchor(moviePlayer: Element, signal: AbortSignal): void {
   stopWaitingForControls?.()
-  const waiting = new MutationObserver(() => {
-    if (insertButton(signal)) stopWaitingForControls?.()
+  if (placeButton(moviePlayer, signal)) return
+
+  const waiting = new MutationObserver((mutations) => {
+    if (mutations.every((mutation) => mutation.addedNodes.length === 0)) return
+    if (placeButton(moviePlayer, signal)) stopWaitingForControls?.()
   })
   waiting.observe(moviePlayer, { childList: true, subtree: true })
   stopWaitingForControls = () => {
@@ -190,8 +235,14 @@ function onShortcut(event: KeyboardEvent): void {
 }
 
 // TODO(phase-3): the router will abort the signal on navigation instead.
-function exitWhenLeavingWatch(): void {
-  if (!isWatchPage()) exitStickyPlayer()
+function onNavigation(): void {
+  if (isWatchPage()) {
+    // YouTube may swap the player after the router has already mounted.
+    moveStickyToCurrentPlayer()
+  } else {
+    exitStickyPlayer()
+    stopWaitingForControls?.()
+  }
 }
 
 function teardown(): void {
@@ -209,12 +260,10 @@ function mountStickyPlayer({ signal }: FeatureContext): boolean {
   // The router mounts again on every watch URL; the same listener is added once.
   signal.addEventListener('abort', teardown)
   window.addEventListener('keydown', onShortcut, { signal })
-  document.addEventListener('yt-navigate-finish', exitWhenLeavingWatch, {
-    signal,
-  })
+  document.addEventListener('yt-navigate-finish', onNavigation, { signal })
 
-  if (insertButton(signal)) stopWaitingForControls?.()
-  else waitForControls(moviePlayer, signal)
+  moveStickyToCurrentPlayer()
+  waitForTheaterAnchor(moviePlayer, signal)
   return true
 }
 
