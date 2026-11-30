@@ -15,8 +15,14 @@ interface StickySession {
   applied: Element[] | null
 }
 
+interface Mount {
+  signal: AbortSignal
+  button: HTMLButtonElement | null
+  stopWaiting: (() => void) | null
+}
+
 let session: StickySession | null = null
-let stopWaitingForControls: (() => void) | null = null
+let mounted: Mount | null = null
 
 function isWatchPage(): boolean {
   return location.pathname === '/watch'
@@ -30,9 +36,13 @@ function stickyButtons(): NodeListOf<HTMLButtonElement> {
   return document.querySelectorAll(`[${BUTTON}]`)
 }
 
-function showPressed(isPressed: boolean): void {
+function isPressed(): boolean {
+  return Boolean(session?.applied)
+}
+
+function showPressed(pressed: boolean): void {
   stickyButtons().forEach((button) =>
-    button.setAttribute('aria-pressed', String(isPressed)),
+    button.setAttribute('aria-pressed', String(pressed)),
   )
 }
 
@@ -181,7 +191,6 @@ function createButton(signal: AbortSignal): HTMLButtonElement {
   button.className = 'ytr-sticky-player ytp-button'
   button.setAttribute(BUTTON, '')
   button.setAttribute('aria-label', 'Sticky player (s)')
-  button.setAttribute('aria-pressed', String(Boolean(session?.applied)))
   button.title = 'Sticky (s)'
 
   const icon = document.createElement('img')
@@ -194,30 +203,65 @@ function createButton(signal: AbortSignal): HTMLButtonElement {
   return button
 }
 
-/** `false` until the button sits before Theater, its preferred place. */
-function placeButton(moviePlayer: Element, signal: AbortSignal): boolean {
+/** `true` once the button sits before Theater, its preferred place. */
+function placeButton(mount: Mount, moviePlayer: Element): boolean {
   const theaterButton = q('player.theaterButton', moviePlayer, PROBE)
   const anchor =
     theaterButton ?? q('player.fullscreenButton', moviePlayer, PROBE)
-  if (!anchor) return false
+  if (!anchor) {
+    mount.button = null
+    return false
+  }
 
-  const button = stickyButtons()[0] ?? createButton(signal)
+  const button = stickyButtons()[0] ?? createButton(mount.signal)
+  button.setAttribute('aria-pressed', String(isPressed()))
   if (button.nextElementSibling !== anchor) anchor.before(button)
+  mount.button = button
   return theaterButton !== null
 }
 
-function waitForTheaterAnchor(moviePlayer: Element, signal: AbortSignal): void {
-  stopWaitingForControls?.()
-  if (placeButton(moviePlayer, signal)) return
+function observeControls(
+  observer: MutationObserver,
+  moviePlayer: Element,
+  controls: Element,
+): void {
+  observer.observe(controls, { childList: true, subtree: true })
+  // Shallow watches up to the player see the group, or a parent, replaced.
+  let node = controls
+  while (node !== moviePlayer && node.parentElement) {
+    node = node.parentElement
+    observer.observe(node, { childList: true })
+  }
+}
 
+function waitForTheaterAnchor(mount: Mount, moviePlayer: Element): void {
+  const controls = q('player.rightControls', moviePlayer, PROBE)
   const waiting = new MutationObserver((mutations) => {
+    if (mount.button && !mount.button.isConnected) return reconcile(mount)
     if (mutations.every((mutation) => mutation.addedNodes.length === 0)) return
-    if (placeButton(moviePlayer, signal)) stopWaitingForControls?.()
+
+    if (placeButton(mount, moviePlayer)) mount.stopWaiting?.()
+    else if (!controls && q('player.rightControls', moviePlayer, PROBE)) {
+      reconcile(mount)
+    }
   })
-  waiting.observe(moviePlayer, { childList: true, subtree: true })
-  stopWaitingForControls = () => {
+
+  if (controls) observeControls(waiting, moviePlayer, controls)
+  else waiting.observe(moviePlayer, { childList: true, subtree: true })
+  mount.stopWaiting = () => {
     waiting.disconnect()
-    stopWaitingForControls = null
+    mount.stopWaiting = null
+  }
+}
+
+/** Brings the marks, the button and the wait in line with the current player. */
+function reconcile(mount: Mount): void {
+  mount.stopWaiting?.()
+  moveStickyToCurrentPlayer()
+
+  const moviePlayer = q('player.moviePlayer', document, PROBE)
+  if (moviePlayer && !placeButton(mount, moviePlayer)) {
+    waitForTheaterAnchor(mount, moviePlayer)
   }
 }
 
@@ -236,34 +280,37 @@ function onShortcut(event: KeyboardEvent): void {
 
 // TODO(phase-3): the router will abort the signal on navigation instead.
 function onNavigation(): void {
+  if (!mounted) return
   if (isWatchPage()) {
     // YouTube may swap the player after the router has already mounted.
-    moveStickyToCurrentPlayer()
+    reconcile(mounted)
   } else {
     exitStickyPlayer()
-    stopWaitingForControls?.()
+    mounted.stopWaiting?.()
   }
 }
 
 function teardown(): void {
   exitStickyPlayer()
-  stopWaitingForControls?.()
+  mounted?.stopWaiting?.()
+  mounted = null
   stickyButtons().forEach((button) => button.remove())
 }
 
 function mountStickyPlayer({ signal }: FeatureContext): boolean {
   if (signal.aborted) return false
-
-  const moviePlayer = q('player.moviePlayer', document, PROBE)
-  if (!moviePlayer) return false
+  if (!q('player.moviePlayer', document, PROBE)) return false
 
   // The router mounts again on every watch URL; the same listener is added once.
   signal.addEventListener('abort', teardown)
   window.addEventListener('keydown', onShortcut, { signal })
   document.addEventListener('yt-navigate-finish', onNavigation, { signal })
 
-  moveStickyToCurrentPlayer()
-  waitForTheaterAnchor(moviePlayer, signal)
+  if (mounted?.signal !== signal) {
+    mounted?.stopWaiting?.()
+    mounted = { signal, button: null, stopWaiting: null }
+  }
+  reconcile(mounted)
   return true
 }
 

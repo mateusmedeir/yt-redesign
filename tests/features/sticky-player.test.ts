@@ -352,6 +352,90 @@ describe('sticky player on a restamped watch page', () => {
   })
 })
 
+describe('sticky player when only the controls are replaced', () => {
+  const controlsGroup = () => $('.ytp-right-controls')
+
+  function freshControls() {
+    const fresh = controlsGroup().cloneNode(true) as HTMLElement
+    fresh.querySelector('[data-ytr-sticky-player]')?.remove()
+    return fresh
+  }
+
+  function expectOnePressedButtonAndCurrentMarks() {
+    expect(pressedStates()).toEqual(['true'])
+    expect(button().nextElementSibling).toBe($('.ytp-size-button'))
+    expect(marks()).toEqual(STICKY_MARKS)
+    button().click()
+    expect(marks()).toEqual([])
+  }
+
+  it('keeps one pressed button when they are swapped after the mount and the navigation then finishes', () => {
+    mount()
+    history.pushState({}, '', '/watch?v=second')
+    mount()
+    button().click()
+
+    controlsGroup().replaceWith(freshControls())
+    document.dispatchEvent(new Event('yt-navigate-finish'))
+
+    expectOnePressedButtonAndCurrentMarks()
+  })
+
+  it('places the button when the new controls arrive after the navigation finished', async () => {
+    mount()
+    button().click()
+    const fresh = freshControls()
+    const chrome = controlsGroup().parentElement!
+    controlsGroup().remove()
+    document.dispatchEvent(new Event('yt-navigate-finish'))
+
+    chrome.append(fresh)
+
+    await vi.waitFor(() => expect(buttons()).toHaveLength(1))
+    expectOnePressedButtonAndCurrentMarks()
+  })
+
+  it.each([
+    ['the controls group', '.ytp-right-controls'],
+    ['a parent of the controls', '.ytp-chrome-bottom'],
+  ])(
+    'restores the button when %s is replaced while waiting for Theater',
+    async (_title, selector) => {
+      const theater = $('.ytp-size-button')
+      theater.remove()
+      mount()
+      button().click()
+      const stale = $(selector)
+      const fresh = stale.cloneNode(true) as HTMLElement
+      fresh.querySelector('[data-ytr-sticky-player]')!.remove()
+
+      stale.replaceWith(fresh)
+
+      await vi.waitFor(() => expect(buttons()).toHaveLength(1))
+      $('.ytp-fullscreen-button').before(theater)
+      await vi.waitFor(() =>
+        expect(button().nextElementSibling).toBe(theater),
+      )
+      expectOnePressedButtonAndCurrentMarks()
+    },
+  )
+
+  it('still promotes the button after controls that were rendered late', async () => {
+    const controls = controlsGroup()
+    const chrome = controls.parentElement!
+    const theater = $('.ytp-size-button')
+    theater.remove()
+    controls.remove()
+    mount()
+
+    chrome.append(controls)
+    await vi.waitFor(() => expect(buttons()).toHaveLength(1))
+    $('.ytp-fullscreen-button').before(theater)
+
+    await vi.waitFor(() => expect(button().nextElementSibling).toBe(theater))
+  })
+})
+
 describe('sticky player button placement', () => {
   function removeTheaterButton() {
     const theater = $('.ytp-size-button')
