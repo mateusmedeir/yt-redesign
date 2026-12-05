@@ -147,6 +147,7 @@
     width: 25px;
     height: 24px;
     background-color: currentColor;
+    -webkit-mask: var(--ytr-comments-icon) center / contain no-repeat;
     mask: var(--ytr-comments-icon) center / contain no-repeat;
 }
 
