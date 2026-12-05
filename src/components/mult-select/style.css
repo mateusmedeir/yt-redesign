@@ -18,9 +18,9 @@
   margin-top: 2px;
   padding: 12px 0;
 
-  background-color: var(--ytr-select-background-color) !important;
-  border-radius: 8px !important;
-  color: var(--yt-spec-text-primary) !important;
+  background-color: var(--ytr-select-background-color);
+  border-radius: 8px;
+  color: var(--yt-spec-text-primary);
   list-style: none;
 }
 
@@ -94,9 +94,9 @@
   align-items: center;
   gap: 8px;
   padding: 6px 12px 6px 16px;
-  background-color: rgb(var(--ytr-foreground)) !important;
-  border-radius: 8px !important;
-  color: var(--yt-spec-text-primary-inverse) !important;
+  background-color: rgb(var(--ytr-foreground));
+  border-radius: 8px;
+  color: var(--yt-spec-text-primary-inverse);
   font-size: 14px;
   font-weight: 500;
 }

@@ -56,6 +56,7 @@ describe('buttons and dialogs', () => {
     expect(button.getAttribute('size')).toBe('icon')
     expect(button.getAttribute('aria-label')).toBe('Close')
     expect(button.hasAttribute('title')).toBe(false)
+    expect(button.hasAttribute('text-size')).toBe(false)
     expect(button.textContent).toBe('')
     expect(Array.from(button.children, (child) => child.outerHTML)).toEqual([
       '<img class="ytr-button__icon" data-color="white" src="x.svg" alt="">',
