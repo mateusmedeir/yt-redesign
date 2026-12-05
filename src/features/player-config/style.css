@@ -1,4 +1,5 @@
 .ytp-menuitem-toggle-checkbox {
+    box-sizing: content-box !important;
     height: 20px !important;
     width: 36px !important;
     border: 2px solid var(--yt-player-config-option-border-color) !important;
@@ -6,8 +7,9 @@
 }
 
 .ytp-menuitem-toggle-checkbox::after {
-    top: 8px !important;
-    left: 6px !important;
+    margin: 0 !important;
+    top: 5px !important;
+    left: 5px !important;
     height: 10px !important;
     width: 10px !important;
 }
@@ -20,13 +22,15 @@
 .ytp-menuitem[aria-checked=true] .ytp-menuitem-toggle-checkbox::after {
     height: 16px !important;
     width: 16px !important;
-    top: 5px !important;
-    transform: translateX(10px) !important;
+    top: 2px !important;
+    left: 2px !important;
+    transform: translateX(16px) !important;
 }
 
 /* AUTO NAV BUTTON */
 
 .ytp-small-mode .ytp-autonav-toggle-button, .ytp-autonav-toggle-button {
+    box-sizing: content-box !important;
     height: 16px !important;
     width: 32px !important;
     border: 2px solid var(--yt-player-config-option-border-color) !important;
@@ -38,12 +42,14 @@
 }
 
 .ytp-autonav-toggle-button::after {
-    top: 5px !important;
-    left: 3px !important;
+    margin: 0 !important;
+    top: 2px !important;
+    left: 2px !important;
     height: 12px !important;
     width: 12px !important;
 }
 
 .ytp-autonav-toggle-button[aria-checked=true]::after {
-    left: 1px !important;
+    left: 2px !important;
+    transform: translateX(16px) !important;
 }
