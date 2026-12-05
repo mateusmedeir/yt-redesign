@@ -59,7 +59,7 @@
 }
 
 #comments #header #count .count-text span:first-child {
-    color: var(--yt-suport-text-color) !important;
+    color: var(--ytr-support-text-color) !important;
 }
 
 /* +===== COMMENTS =====+ */
@@ -140,7 +140,14 @@
 }
 
 .yt-watch-comment__expander {
-    color: var(--yt-tertiary-color) !important;
+    color: var(--ytr-replies-accent-color) !important;
+}
+
+.ytr-watch-comment__expander-icon {
+    width: 25px;
+    height: 24px;
+    background-color: currentColor;
+    mask: var(--ytr-comments-icon) center / contain no-repeat;
 }
 
 .yt-watch-comment__expander--hidden {
@@ -151,8 +158,14 @@
     display: none !important;
 }
 
-.yt-watch-comment__buttons .yt-watch-comment__button:first-child {
+.yt-watch-comment__buttons .yt-watch-comment__button:first-child:not(.yt-watch-comment__expander) {
     border-right: 2px solid var(--ytr-buttons-border-color) !important;
+}
+
+.yt-watch-comment__expander:not(.yt-watch-comment__expander--hidden) + #reply-button-end button {
+    border-start-start-radius: 0 !important;
+    border-end-start-radius: 0 !important;
+    border-inline-start: 2px solid var(--ytr-buttons-border-color) !important;
 }
 
 .yt-watch-comment__button {
@@ -173,6 +186,7 @@
 
 .yt-watch-comment__buttons #reply-button-end {
     margin: 0 !important;
+    padding: 0 !important;
 }
 
 .yt-watch-comment__buttons button {
@@ -181,4 +195,8 @@
     background-color: transparent !important;
     line-height: 16.41px !important;
     height: auto;
+}
+
+.yt-watch-comment__buttons #reply-button-end button {
+    padding: 8px 16px !important;
 }
