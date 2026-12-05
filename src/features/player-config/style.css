@@ -26,8 +26,8 @@
 }
 
 #movie_player .ytp-settings-menu .ytp-menuitem[aria-checked="true"] .ytp-menuitem-toggle-checkbox {
-    border-color: var(--ytr-player-toggle-active);
-    background: var(--ytr-player-toggle-active);
+    border-color: var(--yt-accent-color);
+    background: var(--yt-accent-color);
 }
 
 #movie_player .ytp-settings-menu .ytp-menuitem[aria-checked="true"] .ytp-menuitem-toggle-checkbox::after {

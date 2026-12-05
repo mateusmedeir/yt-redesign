@@ -34,8 +34,8 @@
     object-fit: contain;
 }
 
-.ytr-sticky-player {
-    display: inline-flex !important;
+#movie_player .ytr-sticky-player {
+    display: inline-flex;
     justify-content: center;
     align-items: center;
 }
@@ -57,9 +57,9 @@
     width: 18px;
     height: 2px;
     border-radius: 2px;
-    background-color: var(--ytr-player-toggle-active);
+    background-color: var(--yt-accent-color);
 }
 
-.ytp-fullscreen .ytr-sticky-player {
-    display: none !important;
+#movie_player.ytp-fullscreen .ytr-sticky-player {
+    display: none;
 }

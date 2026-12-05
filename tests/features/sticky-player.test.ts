@@ -43,7 +43,12 @@ function press(
   target: EventTarget = document.body,
 ) {
   target.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 's', bubbles: true, ...init }),
+    new KeyboardEvent('keydown', {
+      key: 's',
+      code: 'KeyS',
+      bubbles: true,
+      ...init,
+    }),
   )
 }
 
@@ -526,7 +531,26 @@ describe('sticky player shortcut', () => {
     expect(marks()).toEqual([])
   })
 
-  it.each(['ctrlKey', 'metaKey', 'altKey', 'isComposing', 'repeat'])(
+  it.each([
+    ['Caps Lock', { key: 'S' }],
+    ['a Cyrillic layout', { key: 'ы' }],
+  ])('toggles with %s, since it matches the physical key', (_title, init) => {
+    mount()
+
+    press(init)
+
+    expect(marks()).toEqual(STICKY_MARKS)
+  })
+
+  it('ignores another physical key that types an s', () => {
+    mount()
+
+    press({ key: 's', code: 'Semicolon' })
+
+    expect(marks()).toEqual([])
+  })
+
+  it.each(['ctrlKey', 'metaKey', 'altKey', 'shiftKey', 'isComposing', 'repeat'])(
     'is ignored with %s',
     (flag) => {
       mount()

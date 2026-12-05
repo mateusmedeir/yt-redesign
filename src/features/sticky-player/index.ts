@@ -203,21 +203,22 @@ function createButton(signal: AbortSignal): HTMLButtonElement {
   return button
 }
 
-/** `true` once the button sits before Theater, its preferred place. */
-function placeButton(mount: Mount, moviePlayer: Element): boolean {
+type Placement = 'before-theater' | 'before-fullscreen' | 'unplaced'
+
+function placeButton(mount: Mount, moviePlayer: Element): Placement {
   const theaterButton = q('player.theaterButton', moviePlayer, PROBE)
   const anchor =
     theaterButton ?? q('player.fullscreenButton', moviePlayer, PROBE)
   if (!anchor) {
     mount.button = null
-    return false
+    return 'unplaced'
   }
 
   const button = stickyButtons()[0] ?? createButton(mount.signal)
   button.setAttribute('aria-pressed', String(isPressed()))
   if (button.nextElementSibling !== anchor) anchor.before(button)
   mount.button = button
-  return theaterButton !== null
+  return theaterButton ? 'before-theater' : 'before-fullscreen'
 }
 
 function observeControls(
@@ -240,7 +241,9 @@ function waitForTheaterAnchor(mount: Mount, moviePlayer: Element): void {
     if (mount.button && !mount.button.isConnected) return reconcile(mount)
     if (mutations.every((mutation) => mutation.addedNodes.length === 0)) return
 
-    if (placeButton(mount, moviePlayer)) mount.stopWaiting?.()
+    if (placeButton(mount, moviePlayer) === 'before-theater') {
+      mount.stopWaiting?.()
+    }
     else if (q('player.rightControls', moviePlayer, PROBE) !== controls) {
       reconcile(mount)
     }
@@ -254,13 +257,12 @@ function waitForTheaterAnchor(mount: Mount, moviePlayer: Element): void {
   }
 }
 
-/** Brings the marks, the button and the wait in line with the current player. */
 function reconcile(mount: Mount): void {
   mount.stopWaiting?.()
   moveStickyToCurrentPlayer()
 
   const moviePlayer = q('player.moviePlayer', document, PROBE)
-  if (moviePlayer && !placeButton(mount, moviePlayer)) {
+  if (moviePlayer && placeButton(mount, moviePlayer) !== 'before-theater') {
     waitForTheaterAnchor(mount, moviePlayer)
   }
 }
@@ -271,8 +273,8 @@ function isEditable(target: EventTarget | null): boolean {
 }
 
 function onShortcut(event: KeyboardEvent): void {
-  if (event.key !== 's') return
-  if (event.ctrlKey || event.metaKey || event.altKey) return
+  if (event.code !== 'KeyS') return
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
   if (event.isComposing || event.repeat || isEditable(event.target)) return
   if (!isWatchPage()) return
   toggleStickyPlayer()
