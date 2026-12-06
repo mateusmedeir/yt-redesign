@@ -50,7 +50,7 @@ export function createButton(options: ButtonOptions): HTMLButtonElement {
 
   const button = document.createElement('button')
   button.type = type
-  button.classList.add('button')
+  button.classList.add('ytr-button-reset')
   button.classList.add('ytr-button')
   button.setAttribute('variant', variant)
   button.setAttribute('size', options.size ?? 'medium')

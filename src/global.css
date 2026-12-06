@@ -46,13 +46,11 @@
 
 html[dark],
 [dark] {
-    /* YT Native Colors */
     --ytr-white-invert: 1;
     --ytr-black-invert: 0;
     --ytr-background: 0, 0, 0;
     --ytr-foreground: 255, 255, 255;
 
-    /* YTR Colors */
     --ytr-background-color: #0f0f0f;
     --ytr-background-color-inverse: #F1F1F1;
     --ytr-foreground-color: #1D1D1D;
@@ -92,29 +90,25 @@ yt-chip-cloud-chip-renderer[chip-style=STYLE_HOME_FILTER][selected] #chip-contai
     background-color: var(--ytr-chip-selected-bg) !important;
 }
 
-.display-none {
-    display: none !important;
-}
-
-.text {
+.ytr-text {
     color: var(--yt-spec-text-primary);
 }
 
-.text-sm {
+.ytr-text-sm {
     font-size: 12px;
     line-height: 18px;
     font-weight: 400;
     font-family: "Roboto", Arial, sans-serif;
 }
 
-.text-base {
+.ytr-text-base {
     font-size: 14px;
     line-height: 20px;
     letter-spacing: 0.1px;
     font-family: "Roboto", Arial, sans-serif;
 }
 
-.text-lg {
+.ytr-text-lg {
     font-size: 18px;
     line-height: 23px;
     letter-spacing: 0;
@@ -122,7 +116,7 @@ yt-chip-cloud-chip-renderer[chip-style=STYLE_HOME_FILTER][selected] #chip-contai
     font-family: "Roboto", Arial, sans-serif;
 }
 
-.text-xl {
+.ytr-text-xl {
     font-size: 20px;
     line-height: 28.29px;
     letter-spacing: 0;
@@ -130,7 +124,7 @@ yt-chip-cloud-chip-renderer[chip-style=STYLE_HOME_FILTER][selected] #chip-contai
     font-family: "Roboto", Arial, sans-serif;
 }
 
-.button {
+.ytr-button-reset {
     display: flex;
     background: none;
     color: inherit;
@@ -170,11 +164,7 @@ yt-chip-cloud-chip-renderer[chip-style=STYLE_HOME_FILTER][selected] #chip-contai
     display: none !important;
 }
 
-.divider {
-    background-color: var(--ytr-foreground-color);
-}
-
-.divider--vertical {
+.ytr-divider--vertical {
     width: 100%;
     max-width: 1px;
     margin: 8px 0;

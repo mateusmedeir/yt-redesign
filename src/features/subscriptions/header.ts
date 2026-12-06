@@ -37,7 +37,7 @@ function createSubscriptionsHeader(
   parent.insertBefore(header, wrapper)
 
   const headerTitle = document.createElement('h2')
-  headerTitle.classList.add('text', 'text-xl', 'ytr-subscriptions__title')
+  headerTitle.classList.add('ytr-text', 'ytr-text-xl', 'ytr-subscriptions__title')
   header.appendChild(headerTitle)
 
   const titleSpan = document.createElement('span')

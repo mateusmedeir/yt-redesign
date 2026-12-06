@@ -33,13 +33,13 @@ describe('components XSS safety and CSS.escape', () => {
       { label: XSS_PAYLOAD, value: 'a' },
       { label: '<img onerror="1">Second', value: 'b' },
     ], 'a')
-    expect(select.querySelector('.select__label')?.textContent).toBe(`${XSS_PAYLOAD}:`)
-    expect(select.querySelector('.select__selected-label')?.textContent).toBe(XSS_PAYLOAD)
+    expect(select.querySelector('.ytr-select__label')?.textContent).toBe(`${XSS_PAYLOAD}:`)
+    expect(select.querySelector('.ytr-select__selected-label')?.textContent).toBe(XSS_PAYLOAD)
     assertNoInjectedElements(select)
 
-    const secondInput = select.querySelectorAll<HTMLInputElement>('.select__option input')[1]!
+    const secondInput = select.querySelectorAll<HTMLInputElement>('.ytr-select__option input')[1]!
     secondInput.click()
-    expect(select.querySelector('.select__selected-label')?.textContent).toBe(
+    expect(select.querySelector('.ytr-select__selected-label')?.textContent).toBe(
       '<img onerror="1">Second',
     )
     assertNoInjectedElements(select)

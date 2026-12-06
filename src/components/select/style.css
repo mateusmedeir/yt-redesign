@@ -1,9 +1,9 @@
-.select {
+.ytr-select {
     width: fit-content;
     position: relative;
 }
 
-.select__button {
+.ytr-select__button {
     position: relative;
     width: fit-content;
     display: flex;
@@ -15,32 +15,32 @@
     color: rgb(var(--ytr-foreground));
 }
 
-.select__labels {
+.ytr-select__labels {
     display: flex;
     gap: 4px;
 }
 
-.select__label {
+.ytr-select__label {
     color: rgba(var(--ytr-foreground), 0.6);
 }
 
-.select__icon {
+.ytr-select__icon {
     pointer-events: none;
     filter: invert(var(--ytr-black-invert));
 }
 
-.select--active .select__icon {
+.ytr-select--active .ytr-select__icon {
     transform: rotate(180deg);
 }
 
-.select__button-input {
+.ytr-select__button-input {
     all: unset;
     position: absolute;
     inset: 0;
     cursor: pointer;
 }
 
-.select__options {
+.ytr-select__options {
     display: none;
     position: absolute;
     z-index: 400;
@@ -54,31 +54,31 @@
     overflow: hidden;
 }
 
-.select__option {
+.ytr-select__option {
     position: relative;
     max-width: 100%;
     padding: 12px;
 }
 
-.select__option:hover:not(:has(input[type="radio"]:disabled)) {
+.ytr-select__option:hover:not(:has(input[type="radio"]:disabled)) {
     background-color: var(--ytr-default-foreground-color);
 }
 
-.select__option:has(input[type="radio"]:disabled) {
+.ytr-select__option:has(input[type="radio"]:disabled) {
     color: var(--ytr-support-text-color);
 }
 
-.select__option input[type="radio"] {
+.ytr-select__option input[type="radio"] {
     all: unset;
     position: absolute;
     inset: 0;
     cursor: pointer;
 }
 
-.select__option input[type="radio"]:disabled {
+.ytr-select__option input[type="radio"]:disabled {
     cursor: not-allowed;
 }
 
-.select__button:has(.select__button-input:checked)+.select__options {
+.ytr-select__button:has(.ytr-select__button-input:checked)+.ytr-select__options {
     display: block;
 }

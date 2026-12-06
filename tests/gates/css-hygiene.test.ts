@@ -10,15 +10,37 @@ interface Rule {
 }
 
 function splitSelectorList(selectorList: string): string[] {
-  const selectors = ['']
+  return splitOutsideGroups(selectorList, ',').map((selector) =>
+    selector.trim(),
+  )
+}
+
+function splitOutsideGroups(text: string, separator: string): string[] {
+  const parts = ['']
   let depth = 0
-  for (const character of selectorList) {
-    if (character === '(') depth++
-    if (character === ')') depth--
-    if (character === ',' && depth === 0) selectors.push('')
-    else selectors[selectors.length - 1] += character
+  let quote = ''
+  for (const character of text) {
+    if (quote) {
+      if (character === quote) quote = ''
+    } else if (character === '"' || character === "'") quote = character
+    else if (character === '(') depth++
+    else if (character === ')') depth--
+    if (character === separator && depth === 0 && !quote) parts.push('')
+    else parts[parts.length - 1] += character
   }
-  return selectors.map((selector) => selector.trim())
+  return parts
+}
+
+function parseDeclarations(body: string): Rule['declarations'] {
+  return splitOutsideGroups(body, ';')
+    .filter((declaration) => declaration.includes(':'))
+    .map((declaration) => {
+      const colon = declaration.indexOf(':')
+      return {
+        property: declaration.slice(0, colon).trim(),
+        value: declaration.slice(colon + 1).trim(),
+      }
+    })
 }
 
 function parseRules(file: string): Rule[] {
@@ -32,16 +54,7 @@ function parseRules(file: string): Rule[] {
     ([, selectorList = '', body = '']) => ({
       file,
       selectors: splitSelectorList(selectorList),
-      declarations: body
-        .split(';')
-        .filter((declaration) => declaration.includes(':'))
-        .map((declaration) => {
-          const colon = declaration.indexOf(':')
-          return {
-            property: declaration.slice(0, colon).trim(),
-            value: declaration.slice(colon + 1).trim(),
-          }
-        }),
+      declarations: parseDeclarations(body),
     }),
   )
 }
@@ -78,7 +91,15 @@ function globalTokensDeclaredOn(isScope: (selector: string) => boolean) {
 }
 
 const TOKENS_SET_INLINE_BY_CODE = new Set(['--ytr-comments-icon'])
+const NATIVE_YT_TOKENS = new Set<string>()
 const OWN_TOKEN_READ = /var\(\s*(--(?:ytr-|yt-(?!spec-|sys-))[\w-]+)/g
+
+function ownTokenReads(value: string, nativeTokens: Set<string>): string[] {
+  return Array.from(
+    value.matchAll(OWN_TOKEN_READ),
+    ([, token = '']) => token,
+  ).filter((token) => !nativeTokens.has(token))
+}
 
 function undeclaredOwnTokenReads(): string[] {
   const globalTokens = globalTokensDeclaredOn(() => true)
@@ -89,13 +110,44 @@ function undeclaredOwnTokenReads(): string[] {
     )
 
   return declarations.flatMap(({ value, rule }) =>
-    Array.from(value.matchAll(OWN_TOKEN_READ), ([, token = '']) => token)
+    ownTokenReads(value, NATIVE_YT_TOKENS)
       .filter(
         (token) =>
           !TOKENS_SET_INLINE_BY_CODE.has(token) &&
           !isDeclaredFor(token, rule.file),
       )
       .map((token) => `src/${rule.file}: ${token}`),
+  )
+}
+
+const NATIVE_CLASS =
+  /^(?:yt[dp]?-|ytp-|tp-yt-|yt[A-Z]|tabGroupShape|page-header-view-model-wiz|guide-icon$|count-text$|underline$)/
+const LEGACY_PAGE_CLASSES = new Set([
+  'secondary-inner',
+  'secondary__tabs',
+  'primary-inner--sticky',
+  'player--sticky',
+  'player__video--sticky',
+  'player__container--sticky',
+  'player__container-inner--sticky',
+  'input-wrapper',
+])
+
+function genericClassSelectors(): string[] {
+  return rules.flatMap((rule) =>
+    rule.selectors.flatMap((selector) =>
+      Array.from(
+        selector.matchAll(/\.(-?[A-Za-z_][\w-]*)/g),
+        ([, name = '']) => name,
+      )
+        .filter(
+          (name) =>
+            !name.startsWith('ytr-') &&
+            !NATIVE_CLASS.test(name) &&
+            !LEGACY_PAGE_CLASSES.has(name),
+        )
+        .map((name) => `src/${rule.file}: .${name}`),
+    ),
   )
 }
 
@@ -153,5 +205,33 @@ describe('CSS hygiene gate', () => {
         /var\(\s*--yt-spec-text-secondary\s*\)/.test(value),
       ),
     ).toEqual([])
+  })
+
+  it('styles no generic class of ours: every class selector is ytr-, native or a known legacy page class', () => {
+    expect(genericClassSelectors()).toEqual([])
+  })
+
+  it('splits declarations only outside parentheses and quotes', () => {
+    expect(
+      parseDeclarations(
+        'mask: url("data:image/svg+xml;base64,AAA") center; color: red; content: "a;b"',
+      ),
+    ).toEqual([
+      { property: 'mask', value: 'url("data:image/svg+xml;base64,AAA") center' },
+      { property: 'color', value: 'red' },
+      { property: 'content', value: '"a;b"' },
+    ])
+  })
+
+  it('exempts only allowlisted native --yt-* tokens from the own-token check', () => {
+    const value = 'var(--yt-native-thing) var(--yt-own-thing) var(--yt-spec-x)'
+
+    expect(ownTokenReads(value, new Set())).toEqual([
+      '--yt-native-thing',
+      '--yt-own-thing',
+    ])
+    expect(ownTokenReads(value, new Set(['--yt-native-thing']))).toEqual([
+      '--yt-own-thing',
+    ])
   })
 })

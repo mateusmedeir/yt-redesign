@@ -30,7 +30,7 @@ export function upsertCollectionCallback(): void {
   }
 
   const asideCollectionContent = document.querySelector(
-    '.collapsible-content .yt-collections__content',
+    '.ytr-collapsible__content .yt-collections__content',
   )
   if (asideCollectionContent) {
     asideCollectionContent.replaceChildren()
@@ -150,7 +150,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
   collectionWrapper.setAttribute('collection-name', collection[0])
 
   const collectionHeaderWrapper = document.createElement('button')
-  collectionHeaderWrapper.classList.add('button')
+  collectionHeaderWrapper.classList.add('ytr-button-reset')
   collectionHeaderWrapper.classList.add('yt-collection__header-wrapper')
   collectionHeaderWrapper.onclick = () => {
     collectionWrapper.classList.toggle('yt-collections__collection--collapsed')
@@ -162,7 +162,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
 
   const collectionTitle = document.createElement('h3')
   collectionTitle.classList.add('yt-collection__title')
-  collectionTitle.classList.add('text-lg')
+  collectionTitle.classList.add('ytr-text-lg')
   collectionTitle.textContent = collection[0]
   collectionHeader.appendChild(collectionTitle)
 
@@ -201,7 +201,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
     if (!channelElement) return
 
     const channelWrapper = document.createElement('button')
-    channelWrapper.classList.add('button')
+    channelWrapper.classList.add('ytr-button-reset')
     channelWrapper.classList.add('yt-collection__channel')
     channelWrapper.onclick = () => {
       channelElement.querySelector<HTMLElement>('a#main-link')?.click()
@@ -220,7 +220,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
 
     const channelName = document.createElement('p')
     channelName.classList.add('yt-collection__channel-name')
-    channelName.classList.add('text-lg')
+    channelName.classList.add('ytr-text-lg')
     channelName.textContent = name
     channelTitle.appendChild(channelName)
 
@@ -236,7 +236,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
 
     const channelMetadata = document.createElement('div')
     channelMetadata.classList.add('yt-collection__channel-metadata')
-    channelMetadata.classList.add('text-sm')
+    channelMetadata.classList.add('ytr-text-sm')
 
     const channelSubscribers = document.createElement('p')
     channelSubscribers.classList.add('yt-collection__channel-subscribers')
