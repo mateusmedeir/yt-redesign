@@ -319,7 +319,7 @@ describe('sidebar, signed in', () => {
     )
 
     upsertCollectionCallback()
-    const list = $('.collapsible-content .yt-collections__content')
+    const list = $('.ytr-collapsible__content .yt-collections__content')
 
     expect(list.closest('[data-ytr-collapsible]')).toBe(
       collapsible('collections'),

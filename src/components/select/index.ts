@@ -14,45 +14,45 @@ export function createSelect(
   optionalCallback?: (event: Event) => void,
 ): HTMLDivElement {
   const select = document.createElement('div')
-  select.classList.add('select')
-  select.classList.add('text-base')
+  select.classList.add('ytr-select')
+  select.classList.add('ytr-text-base')
 
   const selectButton = document.createElement('div')
-  selectButton.classList.add('select__button')
+  selectButton.classList.add('ytr-select__button')
   select.appendChild(selectButton)
 
   const selectLabels = document.createElement('div')
-  selectLabels.classList.add('select__labels')
+  selectLabels.classList.add('ytr-select__labels')
   selectButton.appendChild(selectLabels)
 
   const selectLabel = document.createElement('p')
-  selectLabel.classList.add('select__label')
+  selectLabel.classList.add('ytr-select__label')
   selectLabel.textContent = label + ':'
   selectLabels.appendChild(selectLabel)
 
   const selectSelectedLabel = document.createElement('p')
-  selectSelectedLabel.classList.add('select__selected-label')
+  selectSelectedLabel.classList.add('ytr-select__selected-label')
   const selected = options.find((option) => option.value === selectedValue)
   selectSelectedLabel.textContent = selected?.label ?? options[0]?.label ?? ''
   selectLabels.appendChild(selectSelectedLabel)
 
   const selectButtonInput = document.createElement('input')
   selectButtonInput.type = 'checkbox'
-  selectButtonInput.classList.add('select__button-input')
+  selectButtonInput.classList.add('ytr-select__button-input')
   selectButton.appendChild(selectButtonInput)
 
   const selectIcon = document.createElement('img')
-  selectIcon.classList.add('select__icon')
+  selectIcon.classList.add('ytr-select__icon')
   selectIcon.src = icons.arrowDown()
   selectButton.appendChild(selectIcon)
 
   const selectOptions = document.createElement('ul')
-  selectOptions.classList.add('select__options')
+  selectOptions.classList.add('ytr-select__options')
   select.appendChild(selectOptions)
 
   options.forEach((option) => {
     const selectOption = document.createElement('li')
-    selectOption.classList.add('select__option')
+    selectOption.classList.add('ytr-select__option')
 
     const selectOptionInput = document.createElement('input')
     selectOptionInput.type = 'radio'
@@ -71,14 +71,14 @@ export function createSelect(
 
   window.addEventListener('click', (event) => {
     if (
-      select.classList.contains('select--active') &&
+      select.classList.contains('ytr-select--active') &&
       !select.contains(event.target as Node | null)
     )
       selectButtonInput.click()
   })
 
   selectButtonInput.addEventListener('input', () => {
-    select.classList.toggle('select--active')
+    select.classList.toggle('ytr-select--active')
   })
 
   selectOptions.addEventListener('click', (event) => {

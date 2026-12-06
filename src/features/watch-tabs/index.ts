@@ -79,7 +79,7 @@ function createWatchTabs(
   secondaryInner.classList.add('secondary-inner')
 
   const wrapper = document.createElement('div')
-  wrapper.classList.add('text-base', 'secondary__tabs')
+  wrapper.classList.add('ytr-text-base', 'secondary__tabs')
   wrapper.appendChild(createTabOptions())
 
   secondaryVideoWrapper.insertBefore(wrapper, secondaryVideoWrapper.firstChild)
