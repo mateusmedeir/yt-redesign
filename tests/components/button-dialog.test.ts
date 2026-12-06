@@ -5,6 +5,7 @@ import { createDialog } from '../../src/components/dialog'
 import { createForm } from '../../src/components/form'
 import { createInput } from '../../src/components/input'
 import { createMultSelect } from '../../src/components/mult-select'
+import { createSelect } from '../../src/components/select'
 
 const namedIconButton = {
   size: 'icon',
@@ -25,7 +26,7 @@ export const rejectedByTheTypeChecker = () => [
   createButton({ text: 'Close', size: 'icon' }),
 ]
 
-function createFormDialog(headerAction: HTMLButtonElement | null = null) {
+function createFormDialog(headerActions: HTMLElement[] = []) {
   const form = createForm({
     fields: [
       createInput({ label: 'Name', name: 'collection-name' }),
@@ -38,8 +39,8 @@ function createFormDialog(headerAction: HTMLButtonElement | null = null) {
   return createDialog({
     title: 'Manage',
     content: form,
-    headerAction,
-    actions: [
+    headerActions,
+    footerActions: [
       createButton({ text: 'Cancel', variant: 'default' }),
       createButton({
         text: 'Save',
@@ -113,7 +114,6 @@ describe('buttons and dialogs', () => {
 
   it('makes Submit the button that Enter presses in a modal form', () => {
     const dialog = createFormDialog()
-    document.body.appendChild(dialog)
     const form = dialog.querySelector('form')!
 
     const defaultButton = Array.from(form.elements).find(
@@ -140,7 +140,7 @@ describe('buttons and dialogs', () => {
   it('places the header action next to the close button, which keeps the initial focus', () => {
     const extra = createButton({ text: 'Extra' })
 
-    const dialog = createFormDialog(extra)
+    const dialog = createFormDialog([extra])
 
     const close = dialog.querySelector<HTMLButtonElement>(
       '.ytr-dialog__close-button',
@@ -158,7 +158,7 @@ describe('buttons and dialogs', () => {
     const plain = createDialog({ content: document.createElement('p') })
     const asked = createDialog({
       content: document.createElement('p'),
-      actions: [createButton({ text: 'Cancel', autofocus: true })],
+      footerActions: [createButton({ text: 'Cancel', autofocus: true })],
     })
 
     const autofocused = (dialog: HTMLElement) =>
@@ -183,13 +183,13 @@ describe('buttons and dialogs', () => {
   it('never creates a form of its own, even with actions', () => {
     const dialog = createDialog({
       content: document.createElement('p'),
-      actions: [createButton({ text: 'Go', type: 'submit' })],
+      footerActions: [createButton({ text: 'Go', type: 'submit' })],
     })
 
     expect(dialog.querySelector('form')).toBeNull()
   })
 
-  it('is named by its title and has no footer without actions', () => {
+  it('is named by its title and has no footer without footer actions', () => {
     const dialog = createDialog({
       title: 'Manage',
       content: document.createElement('p'),
@@ -198,6 +198,12 @@ describe('buttons and dialogs', () => {
     const title = dialog.querySelector('.ytr-dialog__title')!
     expect(dialog.getAttribute('aria-labelledby')).toBe(title.id)
     expect(dialog.querySelector('.ytr-dialog__footer')).toBeNull()
+  })
+
+  it('points aria-labelledby at a title only when there is one', () => {
+    const dialog = createDialog({ content: document.createElement('p') })
+
+    expect(dialog.hasAttribute('aria-labelledby')).toBe(false)
   })
 
   describe('backdrop click', () => {
@@ -221,6 +227,27 @@ describe('buttons and dialogs', () => {
       dialog.querySelector<HTMLElement>('.ytr-dialog-wrapper')!.click()
 
       expect(dialog.open).toBe(true)
+    })
+
+    it('is blocked by an open Select, then closes on the next click', () => {
+      const select = createSelect(
+        'Sort',
+        'sort',
+        [{ label: 'Newest', value: 'new' }],
+        'new',
+      )
+      const dialog = dialogWith(select)
+      const toggle = select.querySelector<HTMLInputElement>(
+        '.ytr-select__button-input',
+      )!
+
+      toggle.click()
+      dialog.click()
+      expect(dialog.open).toBe(true)
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
+
+      dialog.click()
+      expect(dialog.open).toBe(false)
     })
 
     it('is blocked only by an open popup control', () => {

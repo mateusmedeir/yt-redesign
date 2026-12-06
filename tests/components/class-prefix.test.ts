@@ -27,7 +27,7 @@ describe('component class prefix', () => {
     const dialog = createDialog({
       title: 'Manage',
       content: form,
-      actions: [createButton({ text: 'Save', type: 'submit', form: form.id })],
+      footerActions: [createButton({ text: 'Save', type: 'submit', form: form.id })],
     })
 
     expect(unprefixedClasses(dialog)).toEqual([])

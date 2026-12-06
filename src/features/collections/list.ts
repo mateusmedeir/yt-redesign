@@ -97,8 +97,8 @@ function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
   const dialog = createDialog({
     title: 'Manage Collection',
     content: form,
-    headerAction: deleteButton,
-    actions: [
+    headerActions: [deleteButton],
+    footerActions: [
       createButton({
         text: 'Cancel',
         variant: 'default',

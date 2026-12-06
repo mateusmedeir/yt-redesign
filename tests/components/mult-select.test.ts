@@ -68,7 +68,7 @@ describe('mult-select', () => {
       },
     })
     const submit = createButton({ text: 'Save', type: 'submit', form: form.id })
-    const dialog = createDialog({ content: form, actions: [submit] })
+    const dialog = createDialog({ content: form, footerActions: [submit] })
     dialog.showModal()
     const remove = wrapper.querySelector<HTMLButtonElement>(
       '.ytr-mult-select__selected-option-remove',
@@ -199,5 +199,27 @@ describe('mult-select', () => {
       'Earth, Wind & Fire',
       'Plain',
     ])
+  })
+
+  it('restores its defaults on a reset event without a form around it', () => {
+    const wrapper = mountMultSelect([option('Alpha', true), option('Beta')])
+    const search = wrapper.querySelector<HTMLInputElement>(
+      '.ytr-mult-select__input',
+    )!
+    const inputs = wrapper.querySelectorAll<HTMLInputElement>(
+      '.ytr-mult-select__option input',
+    )
+    inputs[0]!.click()
+    inputs[1]!.click()
+    search.value = 'be'
+
+    wrapper.dispatchEvent(new Event('reset'))
+
+    expect(Array.from(inputs, (input) => input.checked)).toEqual([true, false])
+    expect(getMultSelectValue(wrapper).value).toEqual([{ value: 'Alpha' }])
+    expect(
+      wrapper.querySelectorAll('.ytr-mult-select__selected-option'),
+    ).toHaveLength(1)
+    expect(search.value).toBe('')
   })
 })

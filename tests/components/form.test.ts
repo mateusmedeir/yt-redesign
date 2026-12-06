@@ -283,6 +283,31 @@ describe('createForm with validation', () => {
 
     expect(multSelect.getAttribute('active')).toBe('true')
   })
+})
+
+describe('createForm without validation', () => {
+  it('hands the submit event to onSubmit with the default prevented', () => {
+    const events: SubmitEvent[] = []
+    const form = createForm({
+      fields: [createInput({ label: 'Name', name: 'name' })],
+      onSubmit: (event) => events.push(event),
+    })
+    document.body.appendChild(form)
+
+    form.requestSubmit()
+
+    expect(events).toHaveLength(1)
+    expect(events[0]!.defaultPrevented).toBe(true)
+  })
+
+  it('gives each form its own id and marks it novalidate', () => {
+    const forms = [1, 2].map(() =>
+      createForm({ fields: [], onSubmit: () => {} }),
+    )
+
+    expect(new Set(forms.map((form) => form.id)).size).toBe(2)
+    expect(forms.every((form) => form.noValidate)).toBe(true)
+  })
 
   it('restores the defaults of every field and clears the search on reset', () => {
     const name = createInput({ label: 'Name', name: 'name', defaultValue: 'Gaming' })
@@ -317,30 +342,5 @@ describe('createForm with validation', () => {
     expect(
       Array.from(tags.querySelectorAll<HTMLElement>('.ytr-mult-select__option'), (item) => item.hidden),
     ).toEqual([false, false])
-  })
-})
-
-describe('createForm without validation', () => {
-  it('hands the submit event to onSubmit with the default prevented', () => {
-    const events: SubmitEvent[] = []
-    const form = createForm({
-      fields: [createInput({ label: 'Name', name: 'name' })],
-      onSubmit: (event) => events.push(event),
-    })
-    document.body.appendChild(form)
-
-    form.requestSubmit()
-
-    expect(events).toHaveLength(1)
-    expect(events[0]!.defaultPrevented).toBe(true)
-  })
-
-  it('gives each form its own id and marks it novalidate', () => {
-    const forms = [1, 2].map(() =>
-      createForm({ fields: [], onSubmit: () => {} }),
-    )
-
-    expect(new Set(forms.map((form) => form.id)).size).toBe(2)
-    expect(forms.every((form) => form.noValidate)).toBe(true)
   })
 })

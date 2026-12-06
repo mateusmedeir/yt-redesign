@@ -206,24 +206,23 @@ export function createMultSelect(
 
     multSelectSelectedOptions.replaceChildren()
 
-    options
-      .filter((option) => {
-        return option.checked
-      })
-      .forEach((option) => {
-        const multSelectOptionInput =
-          multSelectOptions.querySelector<HTMLInputElement>(
-            `input[value="${CSS.escape(option.value)}"]`,
-          )
-        if (!multSelectOptionInput) return
-
-        createSelectedOption(
-          multSelectOptionInput,
-          multSelectSelectedOptions,
-          option.label,
-          option.value,
+    options.forEach((option) => {
+      const multSelectOptionInput =
+        multSelectOptions.querySelector<HTMLInputElement>(
+          `input[value="${CSS.escape(option.value)}"]`,
         )
-      })
+      if (!multSelectOptionInput) return
+
+      multSelectOptionInput.checked = !!option.checked
+      if (!option.checked) return
+
+      createSelectedOption(
+        multSelectOptionInput,
+        multSelectSelectedOptions,
+        option.label,
+        option.value,
+      )
+    })
   })
 
   const clicksInsideMultSelect = new WeakSet<Event>()

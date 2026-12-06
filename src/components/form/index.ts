@@ -31,18 +31,19 @@ export function createForm<Values, Context>(
     form.appendChild(field)
   })
 
-  const validator =
-    'validation' in options ? bindFormValidation(form, options.validation) : null
-
-  form.addEventListener('submit', (event) => {
-    event.preventDefault()
-    if ('validation' in options) {
-      const { valid, values, context } = validator!.validate()
+  if ('validation' in options) {
+    const validator = bindFormValidation(form, options.validation)
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      const { valid, values, context } = validator.validate()
       if (valid) options.onSubmit(values, context, event as SubmitEvent)
-      return
-    }
-    options.onSubmit(event as SubmitEvent)
-  })
+    })
+  } else {
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      options.onSubmit(event as SubmitEvent)
+    })
+  }
 
   form.addEventListener('reset', () => {
     form

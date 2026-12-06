@@ -31,7 +31,7 @@ function createAddDialog(): HTMLDialogElement {
   const dialog = createDialog({
     title: 'Create Collection',
     content: form,
-    actions: [
+    footerActions: [
       createButton({
         text: 'Cancel',
         variant: 'default',

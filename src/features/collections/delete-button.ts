@@ -24,7 +24,7 @@ function openDeleteConfirmation(
     title: 'Delete collection',
     content: message,
     size: 'compact',
-    actions: [
+    footerActions: [
       createButton({
         text: 'Cancel',
         variant: 'default',
