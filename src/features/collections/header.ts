@@ -29,7 +29,7 @@ function submitAddForm(event: SubmitEvent): void {
   const form = readCollectionForm(event.target as HTMLFormElement)
   saveCollections({
     ...collectionsState.collections,
-    [form.name]: resolveCollectionChannels(form),
+    [form.name]: resolveCollectionChannels(form, 'create'),
   })
 
   upsertCollectionCallback()
@@ -62,7 +62,7 @@ function createAddDialog(): HTMLDialogElement {
     content: formContent,
     onSubmit: submitAddForm,
     submitText: 'Create Collection',
-    bindValidation: bindCollectionValidation,
+    bindValidation: (form) => bindCollectionValidation(form, 'create'),
   })
 }
 

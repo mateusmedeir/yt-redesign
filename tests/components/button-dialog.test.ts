@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { createButton } from '../../src/components/button'
 import { createDialog } from '../../src/components/dialog'
@@ -189,31 +189,34 @@ describe('buttons and dialogs', () => {
   })
 
   it('closes the dialog and runs the callback returned by onSubmit', () => {
-    const afterClose = vi.fn()
     const dialog = createDialog({
       content: document.createElement('p'),
-      onSubmit: () => afterClose,
+      onSubmit: () => () => {
+        document.body.dataset.afterClose = String(dialog.open)
+      },
     })
     dialog.showModal()
 
     dialog.querySelector('form')!.requestSubmit()
 
     expect(dialog.open).toBe(false)
-    expect(afterClose).toHaveBeenCalledOnce()
+    expect(document.body.dataset.afterClose).toBe('false')
   })
 
   it('does not call onSubmit while the validation fails', () => {
-    const onSubmit = vi.fn()
+    let submitted = false
     const dialog = createDialog({
       content: document.createElement('p'),
-      onSubmit,
+      onSubmit: () => {
+        submitted = true
+      },
       bindValidation: () => ({ validate: () => false }),
     })
     dialog.showModal()
 
     dialog.querySelector('form')!.requestSubmit()
 
-    expect(onSubmit).not.toHaveBeenCalled()
+    expect(submitted).toBe(false)
     expect(dialog.open).toBe(true)
   })
 })

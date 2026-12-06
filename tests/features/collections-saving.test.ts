@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { collectionsState } from '../../src/features/collections/state'
+import { collectionsState, saveCollections } from '../../src/features/collections/state'
 import {
   buttonByText,
   errorUnder,
@@ -171,6 +171,71 @@ describe('collection names', () => {
     expect(storedCollections().Legacy).toEqual(channel('Channel B'))
   })
 
+  it('saves a collection whose unchanged stored name is longer than 100 characters', () => {
+    const legacy = 'x'.repeat(120)
+    mountChannelsPage({ [legacy]: channel('Channel A') })
+    const dialog = openManageDialog(legacy)
+
+    toggleChannel(dialog, 'Channel D')
+    submitForm(dialog)
+
+    expect(dialog.open).toBe(false)
+    expect(Object.keys(storedCollections()[legacy]!)).toEqual([
+      'Channel A',
+      'Channel D',
+    ])
+  })
+
+  it('still rejects changing a long stored name to another over-long name', () => {
+    const legacy = 'x'.repeat(120)
+    mountChannelsPage({ [legacy]: channel('Channel A') })
+    const dialog = openManageDialog(legacy)
+
+    typeName(dialog, 'y'.repeat(120))
+    submitForm(dialog)
+
+    expect(dialog.open).toBe(true)
+    expect(storedNames()).toEqual([legacy])
+  })
+
+  it('counts a name by characters, not UTF-16 units', () => {
+    mountChannelsPage()
+    const dialog = openManageDialog('First')
+
+    typeName(dialog, '😀'.repeat(60))
+    submitForm(dialog)
+
+    expect(storedNames()).toContain('😀'.repeat(60))
+  })
+
+  it('creates a collection from its own channels even when a collection is stored under an empty name', () => {
+    mountChannelsPage({ ...STORED, '': channel('Not Loaded Yet') })
+    const dialog = openDialog(
+      buttonByText(
+        document.querySelector('.ytr-channel-collections__header')!,
+        'Create Collection',
+      ),
+    )
+
+    typeName(dialog, 'Fresh')
+    toggleChannel(dialog, 'Channel D')
+    submitForm(dialog)
+
+    expect(Object.keys(storedCollections().Fresh!)).toEqual(['Channel D'])
+  })
+
+  it('closes without saving or bringing back a collection deleted while its dialog was open', () => {
+    mountChannelsPage()
+    const dialog = openManageDialog('First')
+    saveCollections({ Second: STORED.Second!, Third: STORED.Third! })
+    typeName(dialog, 'Renamed')
+
+    submitForm(dialog)
+
+    expect(dialog.open).toBe(false)
+    expect(storedNames()).toEqual(['Second', 'Third'])
+  })
+
   it('edits a collection stored with surrounding spaces, found by its stored name', () => {
     mountChannelsPage({ ' Legacy ': channel('Channel A') })
     const dialog = openManageDialog(' Legacy ')
@@ -301,12 +366,29 @@ describe('collections whose channels cannot be resolved on the page', () => {
       submitForm(dialog)
 
       expect(errorUnder(dialog, 'collection-channels')).toBe(
-        'Select at least one channel',
+        'The selected channels are not loaded on this page',
       )
       expect(dialog.open).toBe(true)
       expect(storedCollections()).toEqual(STORED)
     },
   )
+
+  it('keeps the channel options closed over the error after a failed submit', () => {
+    mountChannelsPage()
+    const dialog = openManageDialog('First')
+    toggleChannel(dialog, 'Channel A')
+
+    submitForm(dialog)
+
+    expect(errorUnder(dialog, 'collection-channels')).toBe(
+      'Select at least one channel',
+    )
+    expect(
+      dialog
+        .querySelector("[data-name='collection-channels'] .ytr-mult-select")!
+        .getAttribute('active'),
+    ).not.toBe('true')
+  })
 
   it('focuses the first invalid field and reports every error at once', () => {
     mountChannelsPage()

@@ -52,6 +52,13 @@ describe('validateSchema', () => {
     )
   })
 
+  it('counts characters by code point, not UTF-16 unit', () => {
+    expect(validate({ name: '😀😀😀😀😀', tags: ['a'] }).valid).toBe(true)
+    expect(validate({ name: '😀😀😀😀😀😀', tags: ['a'] }).errors.name).toBe(
+      'Name is too long',
+    )
+  })
+
   it('passes the live context to refine on every call', () => {
     const values = { name: 'abc', tags: ['a'] }
 

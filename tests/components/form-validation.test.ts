@@ -17,16 +17,18 @@ function mountForm() {
 
   const validator = bindFormValidation(form, {
     read: () => ({
-      name: name.querySelector('input')!.value,
-      tags: Array.from(
-        tags.querySelectorAll('.ytr-mult-select__option input:checked'),
-      ),
+      values: {
+        name: name.querySelector('input')!.value,
+        tags: Array.from(
+          tags.querySelectorAll('.ytr-mult-select__option input:checked'),
+        ),
+      },
+      context: null,
     }),
     schema: {
       name: [required('Name is required')],
       tags: [minItems(1, 'Pick a tag')],
     },
-    context: () => null,
   })
 
   const field = (key: string) => {
@@ -53,7 +55,6 @@ describe('bindFormValidation', () => {
 
     for (const key of ['name', 'tags']) {
       const { control, error } = field(key)
-      expect(error.hidden).toBe(true)
       expect(error.textContent).toBe('')
       expect(control.hasAttribute('aria-invalid')).toBe(false)
       expect(control.hasAttribute('aria-describedby')).toBe(false)
@@ -74,15 +75,14 @@ describe('bindFormValidation', () => {
 
     type('')
     expect(field('name').error.textContent).toBe('Name is required')
-    expect(field('name').error.hidden).toBe(false)
+    expect(field('name').error.textContent).not.toBe('')
     expect(field('name').control.getAttribute('aria-invalid')).toBe('true')
     expect(field('name').control.getAttribute('aria-describedby')).toBe(
       field('name').error.id,
     )
-    expect(field('tags').error.hidden).toBe(true)
+    expect(field('tags').error.textContent).toBe('')
 
     type('Fresh')
-    expect(field('name').error.hidden).toBe(true)
     expect(field('name').error.textContent).toBe('')
     expect(field('name').control.hasAttribute('aria-invalid')).toBe(false)
     expect(field('name').control.hasAttribute('aria-describedby')).toBe(false)
@@ -108,7 +108,7 @@ describe('bindFormValidation', () => {
     search.value = 'alp'
     search.dispatchEvent(new Event('input', { bubbles: true }))
 
-    expect(field('tags').error.hidden).toBe(true)
+    expect(field('tags').error.textContent).toBe('')
   })
 
   it('shows every error on submit, focuses the first invalid control and reports failure', () => {
@@ -136,8 +136,8 @@ describe('bindFormValidation', () => {
     tags.querySelector<HTMLInputElement>('.ytr-mult-select__option input')!.click()
 
     expect(validator.validate()).toBe(true)
-    expect(field('name').error.hidden).toBe(true)
-    expect(field('tags').error.hidden).toBe(true)
+    expect(field('name').error.textContent).toBe('')
+    expect(field('tags').error.textContent).toBe('')
   })
 
   it('keeps validating live after a failed submit', () => {
@@ -146,8 +146,8 @@ describe('bindFormValidation', () => {
 
     type('Fresh')
 
-    expect(field('name').error.hidden).toBe(true)
-    expect(field('tags').error.hidden).toBe(false)
+    expect(field('name').error.textContent).toBe('')
+    expect(field('tags').error.textContent).not.toBe('')
   })
 
   it('clears every error and starts quiet again on reset', () => {
@@ -155,11 +155,97 @@ describe('bindFormValidation', () => {
     validator.validate()
 
     form.reset()
-    expect(field('name').error.hidden).toBe(true)
-    expect(field('tags').error.hidden).toBe(true)
+    expect(field('name').error.textContent).toBe('')
+    expect(field('tags').error.textContent).toBe('')
     expect(field('name').control.hasAttribute('aria-invalid')).toBe(false)
 
     type('Fresh')
-    expect(field('tags').error.hidden).toBe(true)
+    expect(field('tags').error.textContent).toBe('')
+  })
+
+  it('keeps each live region rendered, even with no message', () => {
+    const { field } = mountForm()
+
+    for (const key of ['name', 'tags']) {
+      expect(field(key).error.hidden).toBe(false)
+      expect(field(key).error.getAttribute('aria-live')).toBe('polite')
+    }
+  })
+
+  it('does not rewrite a message that has not changed', () => {
+    const { field, type } = mountForm()
+    type('')
+    const announced = field('name').error.firstChild
+
+    type('')
+    type(' ')
+
+    expect(field('name').error.firstChild).toBe(announced)
+  })
+
+  it('rewrites the message when it changes', () => {
+    const { validator, field, type } = mountForm()
+    validator.validate()
+    const announced = field('name').error.firstChild
+
+    type('Fresh')
+    type('')
+
+    expect(field('name').error.firstChild).not.toBe(announced)
+    expect(field('name').error.textContent).toBe('Name is required')
+  })
+
+  it('splits aria-describedby on any whitespace', () => {
+    const { field, type } = mountForm()
+    field('name').control.setAttribute('aria-describedby', 'hint\n  other\thelp')
+
+    type('')
+    type('Fresh')
+
+    expect(field('name').control.getAttribute('aria-describedby')).toBe(
+      'hint other help',
+    )
+  })
+
+  it('reads the form once for each validation', () => {
+    const reads: number[] = []
+    const form = document.createElement('form')
+    form.appendChild(createFormContent([createInput({ label: 'Name', name: 'name' })]))
+    const validator = bindFormValidation(form, {
+      read: () => {
+        reads.push(reads.length)
+        return { values: { name: 'x' }, context: null }
+      },
+      schema: { name: [required('Name is required')] },
+    })
+
+    form.querySelector('input')!.dispatchEvent(new Event('input', { bubbles: true }))
+    validator.validate()
+
+    expect(reads).toEqual([0, 1])
+  })
+
+  it('focuses the multi-select search without opening its options after a failed submit', () => {
+    const { validator, type, field } = mountForm()
+    type('Fresh')
+
+    validator.validate()
+
+    expect(document.activeElement).toBe(field('tags').control)
+    expect(
+      field('tags').control.closest('.ytr-mult-select')!.getAttribute('active'),
+    ).not.toBe('true')
+  })
+
+  it('opens the multi-select options when its already focused search is clicked', () => {
+    const { validator, type, field } = mountForm()
+    type('Fresh')
+    validator.validate()
+
+    field('tags').control.click()
+
+    expect(
+      field('tags').control.closest('.ytr-mult-select')!.getAttribute('active'),
+    ).toBe('true')
   })
 })

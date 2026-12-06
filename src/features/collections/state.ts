@@ -126,7 +126,7 @@ export function hasCollection(name: string): boolean {
 
 function isSameName(first: string, second: string): boolean {
   return (
-    first.trim().localeCompare(second.trim(), 'und', {
+    first.trim().localeCompare(second.trim(), 'en', {
       sensitivity: 'accent',
     }) === 0
   )

@@ -72,7 +72,7 @@ function submitUpdateForm(event: SubmitEvent): void | (() => void) {
       collectionsState.collections!,
       oldName,
       key,
-      resolveCollectionChannels(form),
+      resolveCollectionChannels(form, 'update'),
     ),
   )
 
@@ -128,7 +128,7 @@ function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
     content: formContent,
     onSubmit: submitUpdateForm,
     submitText: 'Save',
-    bindValidation: bindCollectionValidation,
+    bindValidation: (form) => bindCollectionValidation(form, 'update'),
     headerAction: deleteButton,
   })
 

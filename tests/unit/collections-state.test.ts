@@ -129,7 +129,7 @@ describe('collections state', () => {
 })
 
 describe('collection name comparison', () => {
-  it('ignores the default locale, so Turkish casing does not split Gaming and GAMING', () => {
+  it('uses a fixed locale, so Turkish rules never split Gaming and GAMING', () => {
     const localeCompare = String.prototype.localeCompare
     vi.spyOn(String.prototype, 'localeCompare').mockImplementation(function (
       this: string,
@@ -137,7 +137,7 @@ describe('collection name comparison', () => {
       locales,
       options,
     ) {
-      return localeCompare.call(this, that, locales ?? 'tr-TR', options)
+      return localeCompare.call(this, that, locales === 'en' ? 'en' : 'tr-TR', options)
     })
     collectionsState.collections = { Gaming: {} }
 

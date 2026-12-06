@@ -9,13 +9,13 @@ import {
 } from '../../components/mult-select'
 import {
   maxLength,
-  minItems,
   refine,
   required,
+  type Rule,
   type Schema,
 } from '../../utils/form-validation'
 import { buildCollectionChannels, updateCollectionChannels } from './channels'
-import { collectionsState, hasCollection, isNameTaken } from './state'
+import { collectionsState, isNameTaken } from './state'
 
 export const MAX_COLLECTION_NAME_LENGTH = 100
 
@@ -34,30 +34,48 @@ export function readCollectionForm(form: Element) {
   }
 }
 
+export type CollectionIntent = 'create' | 'update'
+
 export function resolveCollectionChannels(
   form: ReturnType<typeof readCollectionForm>,
+  intent: CollectionIntent,
 ) {
   const stored = collectionsState.collections?.[form.oldName]
-  return hasCollection(form.oldName) && stored
+  return intent === 'update' && stored
     ? updateCollectionChannels(stored, form.offeredChannels, form.channels)
     : buildCollectionChannels(form.channels)
 }
 
 interface CollectionFormValues {
   'collection-name': string
-  'collection-channels': string[]
+  'collection-channels': {
+    selected: readonly string[]
+    resolved: readonly string[]
+  }
 }
 
 interface CollectionFormContext {
   oldName: string
 }
 
+function unlessUnchanged(
+  rule: Rule<string, CollectionFormContext>,
+): Rule<string, CollectionFormContext> {
+  return refine(
+    (rawName, context) =>
+      rawName === context.oldName || rule.check(rawName, context),
+    rule.message,
+  )
+}
+
 const collectionSchema: Schema<CollectionFormValues, CollectionFormContext> = {
   'collection-name': [
     required('Collection name is required'),
-    maxLength(
-      MAX_COLLECTION_NAME_LENGTH,
-      `Collection name must be ${MAX_COLLECTION_NAME_LENGTH} characters or fewer`,
+    unlessUnchanged(
+      maxLength(
+        MAX_COLLECTION_NAME_LENGTH,
+        `Collection name must be ${MAX_COLLECTION_NAME_LENGTH} characters or fewer`,
+      ),
     ),
     refine(
       (rawName, { oldName }) =>
@@ -66,19 +84,35 @@ const collectionSchema: Schema<CollectionFormValues, CollectionFormContext> = {
     ),
   ],
   'collection-channels': [
-    minItems(1, 'Select at least one channel'),
+    refine(
+      ({ selected, resolved }) => selected.length > 0 || resolved.length > 0,
+      'Select at least one channel',
+    ),
+    refine(
+      ({ resolved }) => resolved.length > 0,
+      'The selected channels are not loaded on this page',
+    ),
   ],
 }
 
-export function bindCollectionValidation(form: HTMLFormElement): FormValidator {
+export function bindCollectionValidation(
+  form: HTMLFormElement,
+  intent: CollectionIntent,
+): FormValidator {
   return bindFormValidation(form, {
     schema: collectionSchema,
-    read: (element) => ({
-      'collection-name': readCollectionForm(element).rawName,
-      'collection-channels': Object.keys(
-        resolveCollectionChannels(readCollectionForm(element)),
-      ),
-    }),
-    context: (element) => ({ oldName: readCollectionForm(element).oldName }),
+    read: (element) => {
+      const values = readCollectionForm(element)
+      return {
+        values: {
+          'collection-name': values.rawName,
+          'collection-channels': {
+            selected: values.channels.map((channel) => channel.value),
+            resolved: Object.keys(resolveCollectionChannels(values, intent)),
+          },
+        },
+        context: { oldName: values.oldName },
+      }
+    },
   })
 }

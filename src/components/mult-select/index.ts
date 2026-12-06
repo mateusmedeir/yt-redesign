@@ -1,7 +1,7 @@
 import { icons } from '../../utils/assets'
 import { uniqueDomId } from '../../utils/dom-id'
 import { createButton } from '../button'
-import { createFieldError } from '../form/validation'
+import { createFieldError, VALIDATION_FOCUS_EVENT } from '../form/validation'
 
 export interface MultSelectOption {
   label: string
@@ -241,10 +241,21 @@ export function createMultSelect(
     }
   })
 
-  multSelectInput.addEventListener('focus', () => {
+  const openOptions = () => {
     multSelectOptions.style.maxWidth = `${multSelect.offsetWidth}px`
     multSelect.setAttribute('active', 'true')
+  }
+
+  let focusedByValidation = false
+  multSelectInput.addEventListener(VALIDATION_FOCUS_EVENT, () => {
+    focusedByValidation = true
   })
+  multSelectInput.addEventListener('focus', () => {
+    if (!focusedByValidation) openOptions()
+    focusedByValidation = false
+  })
+  multSelectInput.addEventListener('click', openOptions)
+  multSelectInput.addEventListener('input', openOptions)
 
   multSelectInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.isComposing) event.preventDefault()

@@ -10,17 +10,17 @@ export interface FormValidator {
 }
 
 export interface FormValidationOptions<Values, Context> {
-  read: (form: HTMLFormElement) => Values
+  read: (form: HTMLFormElement) => { values: Values; context: Context }
   schema: Schema<Values, Context>
-  context: (form: HTMLFormElement) => Context
 }
+
+export const VALIDATION_FOCUS_EVENT = 'ytr-validation-focus'
 
 export function createFieldError(name: string): HTMLParagraphElement {
   const error = document.createElement('p')
   error.classList.add('ytr-field__error')
   error.id = uniqueDomId(`${name}-error`)
   error.setAttribute('aria-live', 'polite')
-  error.hidden = true
   return error
 }
 
@@ -30,7 +30,7 @@ function setFieldError(field: Element, message: string | undefined): void {
   if (!error || !control) return
 
   const described = new Set(
-    (control.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean),
+    (control.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean),
   )
 
   if (message) {
@@ -46,13 +46,12 @@ function setFieldError(field: Element, message: string | undefined): void {
   } else {
     control.removeAttribute('aria-describedby')
   }
-  error.textContent = message ?? ''
-  error.hidden = !message
+  if (error.textContent !== (message ?? '')) error.textContent = message ?? ''
 }
 
 export function bindFormValidation<Values, Context>(
   form: HTMLFormElement,
-  { read, schema, context }: FormValidationOptions<Values, Context>,
+  { read, schema }: FormValidationOptions<Values, Context>,
 ): FormValidator {
   const fieldNames = Object.keys(schema) as (keyof Values & string)[]
   const edited = new Set<string>()
@@ -78,7 +77,10 @@ export function bindFormValidation<Values, Context>(
     })
   }
 
-  const check = () => validateSchema(schema, read(form), context(form))
+  const check = () => {
+    const { values, context } = read(form)
+    return validateSchema(schema, values, context)
+  }
 
   const markEdited = (event: Event) => {
     const name = nameOfFieldContaining(event.target)
@@ -101,7 +103,11 @@ export function bindFormValidation<Values, Context>(
       if (!valid) {
         const firstInvalid = fieldNames.find((name) => errors[name])
         const field = firstInvalid && fieldOf(firstInvalid)
-        field?.querySelector<HTMLElement>('[data-ytr-field-control]')?.focus()
+        const control = field?.querySelector<HTMLElement>(
+          '[data-ytr-field-control]',
+        )
+        control?.dispatchEvent(new Event(VALIDATION_FOCUS_EVENT))
+        control?.focus()
       }
       return valid
     },

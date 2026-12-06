@@ -169,11 +169,15 @@ yt-chip-cloud-chip-renderer[chip-style=STYLE_HOME_FILTER][selected] #chip-contai
 }
 
 .ytr-field__error {
-    margin: 8px 0 0;
+    margin: 0;
     font-size: 14px;
     line-height: 20px;
     font-weight: 400;
     color: var(--ytr-error-color);
+}
+
+.ytr-field__error:not(:empty) {
+    margin-top: 8px;
 }
 
 .ytr-hidden {
