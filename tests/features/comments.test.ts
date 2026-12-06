@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import commentsFeature from '../../src/features/comments'
 import { icons } from '../../src/utils/assets'
+import { WAIT } from '../wait'
 
 const WATCH_FIXTURE = readFileSync(
   resolve(__dirname, '../fixtures/watch/2026-11-28.html'),
@@ -16,7 +17,6 @@ const COMMENTS_STYLESHEET = readFileSync(
 )
 const FIXTURE_COMMENTS = parseFixtureComments()
 const TWO_THREAD_COMMENTS = keepFirstThreads(FIXTURE_COMMENTS, 2)
-const WAIT = { interval: 5 }
 const THREAD = 'ytd-comment-thread-renderer'
 const HIDDEN = 'yt-watch-comment__expander--hidden'
 

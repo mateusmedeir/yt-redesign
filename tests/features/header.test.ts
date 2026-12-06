@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import header from '../../src/features/header'
 import { SELECTORS } from '../../src/youtube/selectors'
+import { WAIT } from '../wait'
 
 const FIXTURES = {
   'logged-in': '2026-11-29-masthead-logged-in',
@@ -20,13 +21,19 @@ function mastheadMarkup(auth: Auth): string {
   )
 }
 
+function parseMasthead(auth: Auth): DocumentFragment {
+  const template = document.createElement('template')
+  template.innerHTML = mastheadMarkup(auth)
+  return template.content
+}
+
 const MASTHEADS = {
-  'logged-in': mastheadMarkup('logged-in'),
-  'logged-out': mastheadMarkup('logged-out'),
+  'logged-in': parseMasthead('logged-in'),
+  'logged-out': parseMasthead('logged-out'),
 }
 
 const load = (auth: Auth) => {
-  document.body.innerHTML = MASTHEADS[auth]
+  document.body.replaceChildren(document.importNode(MASTHEADS[auth], true))
 }
 
 const $ = <E extends Element = HTMLElement>(selector: string) =>
@@ -57,7 +64,7 @@ async function afterEarlierObserversRan(change: () => void) {
   })
   sentinel.observe(document.body, { childList: true, subtree: true })
   change()
-  await vi.waitFor(() => expect(notified).toBe(true))
+  await vi.waitFor(() => expect(notified).toBe(true), WAIT)
   sentinel.disconnect()
 }
 
