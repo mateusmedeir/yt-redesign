@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import commentsFeature from '../../src/features/comments'
+import { icons } from '../../src/utils/assets'
 import { WAIT } from '../wait'
 
 const WATCH_FIXTURE = readFileSync(
@@ -200,6 +201,19 @@ describe('comments feature on the watch fixture', () => {
     expect(find(thread!, '.yt-watch-comment__expander p').textContent).toBe(
       '1,5 mil',
     )
+  })
+
+  it('draws the reply-count icon as a decorative mask of the packaged art', () => {
+    const [thread] = loadFixture()
+
+    mount()
+
+    const icon = find(thread!, '.ytr-watch-comment__expander-icon')
+    expect(icon.getAttribute('aria-hidden')).toBe('true')
+    expect(icon.style.getPropertyValue('--ytr-comments-icon')).toBe(
+      `url("${icons.comments()}")`,
+    )
+    expect(thread!.querySelector('.yt-watch-comment__expander img')).toBeNull()
   })
 
   it('does not duplicate the buttons when mounted twice', () => {

@@ -278,7 +278,7 @@ ytd-browse[page-subtype="subscriptions-channels"]:has(.ytr-channel-collections__
 .yt-collection__channel-metadata {
     display: flex;
     flex-direction: column;
-    color: var(--yt-spec-text-secondary);
+    color: var(--ytr-text-tertiary-color);
     text-align: center;
 }
 
@@ -292,7 +292,7 @@ ytd-browse[page-subtype="subscriptions-channels"]:has(.ytr-channel-collections__
     font-size: 14px;
     font-weight: 400;
     line-height: 20px;
-    color: var(--yt-spec-text-secondary);
+    color: var(--ytr-text-tertiary-color);
 }
 
 .ytr-collections__delete-message strong {
