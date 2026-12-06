@@ -38,7 +38,7 @@ describe('component class prefix', () => {
       'new',
     )
     document.body.appendChild(select)
-    select.querySelector<HTMLInputElement>('.ytr-select__button-input')!.click()
+    select.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click()
 
     expect(select.classList.contains('ytr-select--active')).toBe(true)
     expect(unprefixedClasses(select)).toEqual([])

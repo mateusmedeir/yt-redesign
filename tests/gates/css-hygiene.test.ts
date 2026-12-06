@@ -19,9 +19,12 @@ function splitOutsideGroups(text: string, separator: string): string[] {
   const parts = ['']
   let depth = 0
   let quote = ''
+  let escaped = false
   for (const character of text) {
     if (quote) {
-      if (character === quote) quote = ''
+      if (escaped) escaped = false
+      else if (character === '\\') escaped = true
+      else if (character === quote) quote = ''
     } else if (character === '"' || character === "'") quote = character
     else if (character === '(') depth++
     else if (character === ')') depth--
@@ -121,7 +124,9 @@ function undeclaredOwnTokenReads(): string[] {
 }
 
 const NATIVE_CLASS =
-  /^(?:yt[dp]?-|ytp-|tp-yt-|yt[A-Z]|tabGroupShape|page-header-view-model-wiz|guide-icon$|count-text$|underline$)/
+  /^(?:ytd-|tp-yt-|yt-spec-|yt-tab-|yt-page-header-view-model__|yt-chip-cloud-chip-renderer$|ytp-(?:autonav-|menuitem|small-mode$)|yt[A-Z]|tabGroupShape|page-header-view-model-wiz|guide-icon$|count-text$|underline$|input-wrapper$)/
+const LEGACY_OWN_CLASS =
+  /^(?:yt-collections?__|yt-watch-comment__|yt-watch-tabs__|yt-results-filters$|ytp-sticky-player(?:__|$))/
 const LEGACY_PAGE_CLASSES = new Set([
   'secondary-inner',
   'secondary__tabs',
@@ -130,22 +135,32 @@ const LEGACY_PAGE_CLASSES = new Set([
   'player__video--sticky',
   'player__container--sticky',
   'player__container-inner--sticky',
-  'input-wrapper',
 ])
+
+function classNamesIn(selector: string): string[] {
+  const withoutValues = selector
+    .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '')
+    .replace(/\[[^\]]*\]/g, '')
+  return Array.from(
+    withoutValues.matchAll(/\.(-?[A-Za-z_][\w-]*)/g),
+    ([, name = '']) => name,
+  )
+}
+
+function isAllowedClass(name: string): boolean {
+  return (
+    name.startsWith('ytr-') ||
+    NATIVE_CLASS.test(name) ||
+    LEGACY_OWN_CLASS.test(name) ||
+    LEGACY_PAGE_CLASSES.has(name)
+  )
+}
 
 function genericClassSelectors(): string[] {
   return rules.flatMap((rule) =>
     rule.selectors.flatMap((selector) =>
-      Array.from(
-        selector.matchAll(/\.(-?[A-Za-z_][\w-]*)/g),
-        ([, name = '']) => name,
-      )
-        .filter(
-          (name) =>
-            !name.startsWith('ytr-') &&
-            !NATIVE_CLASS.test(name) &&
-            !LEGACY_PAGE_CLASSES.has(name),
-        )
+      classNamesIn(selector)
+        .filter((name) => !isAllowedClass(name))
         .map((name) => `src/${rule.file}: .${name}`),
     ),
   )
@@ -209,6 +224,40 @@ describe('CSS hygiene gate', () => {
 
   it('styles no generic class of ours: every class selector is ytr-, native or a known legacy page class', () => {
     expect(genericClassSelectors()).toEqual([])
+  })
+
+  it('rejects a new own yt-/ytp- class while accepting native and listed legacy ones', () => {
+    const rejected = ['yt-foo', 'yt-foo__bar', 'ytp-foo', 'ytp-sticky-playerx']
+    const accepted = [
+      'ytd-browse',
+      'yt-spec-icon-shape',
+      'ytp-menuitem',
+      'yt-collection__title',
+      'yt-collections__button',
+      'yt-watch-comment__button',
+      'ytp-sticky-player__icon',
+      'input-wrapper',
+    ]
+
+    expect(rejected.filter(isAllowedClass)).toEqual([])
+    expect(accepted.filter((name) => !isAllowedClass(name))).toEqual([])
+  })
+
+  it('reads class names but not attribute selectors or quoted values', () => {
+    expect(
+      classNamesIn('a[href*="youtube.com"].ytr-x, img[src$=\'.svg\'] .ytr-y'),
+    ).toEqual(['ytr-x', 'ytr-y'])
+    expect(classNamesIn('a[href*=youtube.com].ytr-z')).toEqual(['ytr-z'])
+    expect(classNamesIn('[title="a]b.c"].ytr-w')).toEqual(['ytr-w'])
+  })
+
+  it('does not split on a separator inside an escaped quote', () => {
+    expect(
+      parseDeclarations('content: "a\\";b"; color: red'),
+    ).toEqual([
+      { property: 'content', value: '"a\\";b"' },
+      { property: 'color', value: 'red' },
+    ])
   })
 
   it('splits declarations only outside parentheses and quotes', () => {
