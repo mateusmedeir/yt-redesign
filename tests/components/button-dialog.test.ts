@@ -200,6 +200,21 @@ describe('buttons and dialogs', () => {
     expect(dialog.querySelector('.ytr-dialog__footer')).toBeNull()
   })
 
+  it('runs onClose each time the dialog closes', () => {
+    const content = document.createElement('p')
+    const dialog = createDialog({
+      content,
+      onClose: () => content.append('closed'),
+    })
+
+    dialog.showModal()
+    dialog.close()
+    dialog.showModal()
+    dialog.querySelector<HTMLButtonElement>('.ytr-dialog__close-button')!.click()
+
+    expect(content.textContent).toBe('closedclosed')
+  })
+
   it('points aria-labelledby at a title only when there is one', () => {
     const dialog = createDialog({ content: document.createElement('p') })
 

@@ -40,12 +40,12 @@ function openDeleteConfirmation(
         },
       }),
     ],
+    onClose: () => {
+      confirmation.remove()
+      if (confirmation.returnValue !== 'confirm') trigger.focus()
+    },
   })
   confirmation.setAttribute('aria-describedby', message.id)
-  confirmation.addEventListener('close', () => {
-    confirmation.remove()
-    if (confirmation.returnValue !== 'confirm') trigger.focus()
-  })
   confirmation.showModal()
 }
 

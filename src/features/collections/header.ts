@@ -44,8 +44,8 @@ function createAddDialog(): HTMLDialogElement {
         form: form.id,
       }),
     ],
+    onClose: () => form.reset(),
   })
-  dialog.addEventListener('close', () => form.reset())
   return dialog
 }
 

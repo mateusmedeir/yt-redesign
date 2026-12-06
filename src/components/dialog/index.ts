@@ -9,6 +9,7 @@ export interface DialogOptions {
   headerActions?: HTMLElement[]
   footerActions?: HTMLElement[]
   size?: 'regular' | 'compact'
+  onClose?: () => void
 }
 
 function createDialogHeader(
@@ -80,6 +81,7 @@ export function createDialog({
   headerActions = [],
   footerActions = [],
   size = 'regular',
+  onClose,
 }: DialogOptions): HTMLDialogElement {
   const dialog = document.createElement('dialog')
   dialog.classList.add('ytr-dialog')
@@ -116,6 +118,8 @@ export function createDialog({
     dialog
       .querySelector('.ytr-dialog__close-button')!
       .setAttribute('autofocus', '')
+
+  if (onClose) dialog.addEventListener('close', onClose)
 
   document.body.appendChild(dialog)
   if (isOpen) dialog.showModal()
