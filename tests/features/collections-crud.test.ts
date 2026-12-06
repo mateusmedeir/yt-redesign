@@ -90,8 +90,10 @@ describe('updating a collection', () => {
 
     typeName(dialog, 'Second')
 
-    expect(buttonByText(dialog, 'Save').disabled).toBe(true)
     submitForm(dialog)
+
+    expect(buttonByText(dialog, 'Save').disabled).toBe(false)
+    expect(dialog.open).toBe(true)
     expect(storedCollections()).toEqual(STORED)
   })
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createButton } from '../../src/components/button'
 import { createDialog } from '../../src/components/dialog'
@@ -170,4 +170,50 @@ describe('buttons and dialogs', () => {
       }
     },
   )
+
+  it('keeps the dialog open with the typed values when onSubmit returns false', () => {
+    const dialog = createDialog({
+      content: createFormContent([
+        createInput({ label: 'Name', name: 'collection-name' }),
+      ]),
+      onSubmit: () => false,
+    })
+    dialog.showModal()
+    const input = dialog.querySelector('input')!
+    input.value = 'Typed'
+
+    dialog.querySelector('form')!.requestSubmit()
+
+    expect(dialog.open).toBe(true)
+    expect(input.value).toBe('Typed')
+  })
+
+  it('closes the dialog and runs the callback returned by onSubmit', () => {
+    const afterClose = vi.fn()
+    const dialog = createDialog({
+      content: document.createElement('p'),
+      onSubmit: () => afterClose,
+    })
+    dialog.showModal()
+
+    dialog.querySelector('form')!.requestSubmit()
+
+    expect(dialog.open).toBe(false)
+    expect(afterClose).toHaveBeenCalledOnce()
+  })
+
+  it('does not call onSubmit while the validation fails', () => {
+    const onSubmit = vi.fn()
+    const dialog = createDialog({
+      content: document.createElement('p'),
+      onSubmit,
+      bindValidation: () => ({ validate: () => false }),
+    })
+    dialog.showModal()
+
+    dialog.querySelector('form')!.requestSubmit()
+
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(dialog.open).toBe(true)
+  })
 })

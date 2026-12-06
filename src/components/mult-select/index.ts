@@ -1,6 +1,7 @@
 import { icons } from '../../utils/assets'
 import { uniqueDomId } from '../../utils/dom-id'
 import { createButton } from '../button'
+import { createFieldError } from '../form/validation'
 
 export interface MultSelectOption {
   label: string
@@ -111,6 +112,7 @@ export function createMultSelect(
   multSelectInput.name = name
   multSelectInput.placeholder = placeholder
   multSelectInput.autocomplete = 'off'
+  multSelectInput.setAttribute('data-ytr-field-control', '')
   multSelect.appendChild(multSelectInput)
 
   const multSelectOptions = document.createElement('ul')
@@ -181,6 +183,10 @@ export function createMultSelect(
   multSelectOptionsEmpty.classList.add('ytr-mult-select__empty')
   multSelectOptionsEmpty.textContent = 'No results found.'
   multSelectOptions.appendChild(multSelectOptionsEmpty)
+
+  multSelectWrapper.appendChild(createFieldError(name))
+
+  multSelectInput.addEventListener('input', (event) => event.stopPropagation())
 
   multSelectWrapper.addEventListener('reset', () => {
     multSelectOptions.querySelectorAll('li').forEach((option) => {

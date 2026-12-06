@@ -42,6 +42,8 @@
     --yt-player-config-option-border-color: #79747e;
     --ytr-select-background-color: #E1E1E1;
     --ytr-select-background-color-hover: #D0D0D0;
+    --ytr-error-color: #c60028;
+    --ytr-error-border-color: #c60028;
 }
 
 html[dark],
@@ -70,6 +72,8 @@ html[dark],
     --ytr-replies-accent-color: #ffaabb;
     --ytr-select-background-color: #2F2F2F;
     --ytr-select-background-color-hover: #3E3E3E;
+    --ytr-error-color: #ff758f;
+    --ytr-error-border-color: #ff758f;
 }
 
 #trigger-observer {
@@ -138,10 +142,10 @@ yt-chip-cloud-chip-renderer[chip-style=STYLE_HOME_FILTER][selected] #chip-contai
 .ytr-input-wrapper {
     display: flex;
     flex-direction: column;
-    gap: 22px;
 }
 
 .ytr-input__label {
+    margin-bottom: 22px;
     text-align: left;
     font-size: 16px;
     font-weight: 500;
@@ -158,6 +162,18 @@ yt-chip-cloud-chip-renderer[chip-style=STYLE_HOME_FILTER][selected] #chip-contai
     border-radius: 8px;
     color: var(--yt-spec-text-primary);
     font-size: 16px;
+}
+
+.ytr-input[aria-invalid="true"] {
+    border-color: var(--ytr-error-border-color);
+}
+
+.ytr-field__error {
+    margin: 8px 0 0;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+    color: var(--ytr-error-color);
 }
 
 .ytr-hidden {

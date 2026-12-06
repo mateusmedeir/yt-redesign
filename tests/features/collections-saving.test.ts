@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { collectionsState } from '../../src/features/collections/state'
 import {
   buttonByText,
+  errorUnder,
   channel,
   confirmDeleteIn,
   manageButton,
@@ -18,6 +19,9 @@ import {
   typeName,
   unmountCollectionsPage,
 } from './collections-page'
+
+const DUPLICATE = 'A collection with this name already exists'
+const REQUIRED = 'Collection name is required'
 
 beforeEach(resetCollectionsPage)
 
@@ -36,22 +40,64 @@ describe('collection names', () => {
   }
   const submitButtonOf = (dialog: Element) =>
     dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!
+  const nameInput = (dialog: Element) =>
+    dialog.querySelector<HTMLInputElement>("[data-name='collection-name'] input")!
 
   describe.each(['creating', 'renaming'] as const)('when %s', (action) => {
-    it.each(['Second ', '  Second', '   ', 'second', ' SECOND '])(
-      'rejects "%s" and saves nothing',
-      (typed) => {
-        mountChannelsPage()
-        const dialog = dialogFor[action]()
-        if (action === 'creating') toggleChannel(dialog, 'Channel D')
+    it.each([
+      ['Second ', DUPLICATE],
+      ['  Second', DUPLICATE],
+      ['   ', REQUIRED],
+      ['second', DUPLICATE],
+      [' SECOND ', DUPLICATE],
+    ])('rejects "%s" under Name, keeps the dialog open and saves nothing', (typed, message) => {
+      mountChannelsPage()
+      const dialog = dialogFor[action]()
+      if (action === 'creating') toggleChannel(dialog, 'Channel D')
 
-        typeName(dialog, typed)
+      typeName(dialog, typed)
+      submitForm(dialog)
 
-        expect(submitButtonOf(dialog).disabled).toBe(true)
-        submitForm(dialog)
-        expect(storedCollections()).toEqual(STORED)
-      },
-    )
+      expect(submitButtonOf(dialog).disabled).toBe(false)
+      expect(errorUnder(dialog, 'collection-name')).toBe(message)
+      expect(dialog.open).toBe(true)
+      expect(nameInput(dialog).value).toBe(typed)
+      expect(document.activeElement).toBe(nameInput(dialog))
+      expect(storedCollections()).toEqual(STORED)
+    })
+
+    it('shows nothing when the dialog opens, then clears the error once the name is fixed', () => {
+      mountChannelsPage()
+      const dialog = dialogFor[action]()
+      expect(errorUnder(dialog, 'collection-name')).toBe('')
+
+      typeName(dialog, 'Second')
+      expect(errorUnder(dialog, 'collection-name')).toBe(DUPLICATE)
+      expect(nameInput(dialog).getAttribute('aria-invalid')).toBe('true')
+
+      typeName(dialog, 'Fresh')
+      expect(errorUnder(dialog, 'collection-name')).toBe('')
+      expect(nameInput(dialog).hasAttribute('aria-invalid')).toBe(false)
+    })
+
+    it('rejects a name longer than 100 characters', () => {
+      mountChannelsPage()
+      const dialog = dialogFor[action]()
+      if (action === 'creating') toggleChannel(dialog, 'Channel D')
+
+      typeName(dialog, 'x'.repeat(101))
+      submitForm(dialog)
+
+      expect(errorUnder(dialog, 'collection-name')).toBe(
+        'Collection name must be 100 characters or fewer',
+      )
+      expect(storedCollections()).toEqual(STORED)
+
+      typeName(dialog, ` ${'x'.repeat(100)} `)
+      submitForm(dialog)
+
+      expect(storedNames()).toContain('x'.repeat(100))
+    })
 
     it('saves the name without surrounding spaces', () => {
       mountChannelsPage()
@@ -104,6 +150,25 @@ describe('collection names', () => {
 
     expect(storedNames()).toEqual(['Games', 'games'])
     expect(storedCollections().games).toHaveProperty(['Channel D'])
+  })
+
+  it('edits the channels of a collection stored with spaces next to one with the trimmed name', () => {
+    mountChannelsPage({
+      ' Legacy ': channel('Channel A'),
+      Legacy: channel('Channel B'),
+    })
+    const dialog = openManageDialog(' Legacy ')
+
+    toggleChannel(dialog, 'Channel D')
+    submitForm(dialog)
+
+    expect(dialog.open).toBe(false)
+    expect(storedNames()).toEqual([' Legacy ', 'Legacy'])
+    expect(Object.keys(storedCollections()[' Legacy ']!)).toEqual([
+      'Channel A',
+      'Channel D',
+    ])
+    expect(storedCollections().Legacy).toEqual(channel('Channel B'))
   })
 
   it('edits a collection stored with surrounding spaces, found by its stored name', () => {
@@ -211,5 +276,69 @@ describe('focus after the list is rendered again', () => {
     expect(document.activeElement).toBe(
       document.querySelector('.yt-collections__add-wrapper button'),
     )
+  })
+})
+
+describe('collections whose channels cannot be resolved on the page', () => {
+  it.each(['creating', 'renaming'] as const)(
+    'rejects %s one, shows the error under Channels and keeps the dialog open',
+    (action) => {
+      mountChannelsPage()
+      const dialog =
+        action === 'creating'
+          ? openDialog(
+              buttonByText(
+                document.querySelector('.ytr-channel-collections__header')!,
+                'Create Collection',
+              ),
+            )
+          : openManageDialog('First')
+      if (action === 'creating') typeName(dialog, 'Fresh')
+      else toggleChannel(dialog, 'Channel A')
+      toggleChannel(dialog, 'Channel D')
+      collectionsState.subscribedChannelsElements = []
+
+      submitForm(dialog)
+
+      expect(errorUnder(dialog, 'collection-channels')).toBe(
+        'Select at least one channel',
+      )
+      expect(dialog.open).toBe(true)
+      expect(storedCollections()).toEqual(STORED)
+    },
+  )
+
+  it('focuses the first invalid field and reports every error at once', () => {
+    mountChannelsPage()
+    const dialog = openDialog(
+      buttonByText(
+        document.querySelector('.ytr-channel-collections__header')!,
+        'Create Collection',
+      ),
+    )
+
+    submitForm(dialog)
+
+    expect(errorUnder(dialog, 'collection-name')).toBe(
+      'Collection name is required',
+    )
+    expect(errorUnder(dialog, 'collection-channels')).toBe(
+      'Select at least one channel',
+    )
+    expect(document.activeElement).toBe(
+      dialog.querySelector("[data-name='collection-name'] input"),
+    )
+  })
+
+  it('clears the errors when the dialog is closed', () => {
+    mountChannelsPage()
+    const dialog = openManageDialog('First')
+    typeName(dialog, 'Second')
+    submitForm(dialog)
+
+    dialog.close()
+
+    expect(errorUnder(dialog, 'collection-name')).toBe('')
+    expect(errorUnder(dialog, 'collection-channels')).toBe('')
   })
 })

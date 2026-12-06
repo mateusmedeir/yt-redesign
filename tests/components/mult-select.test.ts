@@ -54,7 +54,7 @@ describe('mult-select', () => {
     ).toBe(false)
   })
 
-  it('disables Submit when "×" removes the last selected option, without submitting', () => {
+  it('keeps Submit enabled when "×" removes the last selected option, without submitting', () => {
     let submitted = false
     const wrapper = createMultSelect('Channels', 'channels', 'Search', [
       option('Alpha', true),
@@ -65,7 +65,6 @@ describe('mult-select', () => {
         submitted = true
       },
       submitText: 'Save',
-      validateForm: (form) => getMultSelectValue(form).value.length > 0,
     })
     dialog.showModal()
     const submit = dialog.querySelector<HTMLButtonElement>(
@@ -74,13 +73,12 @@ describe('mult-select', () => {
     const remove = wrapper.querySelector<HTMLButtonElement>(
       '.ytr-mult-select__selected-option-remove',
     )!
-    expect(submit.disabled).toBe(false)
 
     remove.click()
 
     expect(remove.type).toBe('button')
     expect(getMultSelectValue(wrapper).value).toEqual([])
-    expect(submit.disabled).toBe(true)
+    expect(submit.disabled).toBe(false)
     expect(submitted).toBe(false)
     expect(dialog.open).toBe(true)
   })
