@@ -124,7 +124,7 @@ yt-chip-cloud-chip-renderer[chip-style=STYLE_HOME_FILTER][selected] #chip-contai
     font-family: "Roboto", Arial, sans-serif;
 }
 
-.ytr-button-reset {
+.ytr-button-base {
     display: flex;
     background: none;
     color: inherit;

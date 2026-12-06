@@ -150,7 +150,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
   collectionWrapper.setAttribute('collection-name', collection[0])
 
   const collectionHeaderWrapper = document.createElement('button')
-  collectionHeaderWrapper.classList.add('ytr-button-reset')
+  collectionHeaderWrapper.classList.add('ytr-button-base')
   collectionHeaderWrapper.classList.add('yt-collection__header-wrapper')
   collectionHeaderWrapper.onclick = () => {
     collectionWrapper.classList.toggle('yt-collections__collection--collapsed')
@@ -201,7 +201,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
     if (!channelElement) return
 
     const channelWrapper = document.createElement('button')
-    channelWrapper.classList.add('ytr-button-reset')
+    channelWrapper.classList.add('ytr-button-base')
     channelWrapper.classList.add('yt-collection__channel')
     channelWrapper.onclick = () => {
       channelElement.querySelector<HTMLElement>('a#main-link')?.click()
