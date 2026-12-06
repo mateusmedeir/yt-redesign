@@ -1,0 +1,9 @@
+.ytr-form {
+  display: flex;
+  flex-direction: column;
+  gap: 64px;
+}
+
+.ytr-dialog__content .ytr-form {
+  padding-bottom: 104px;
+}

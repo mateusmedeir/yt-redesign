@@ -39,6 +39,8 @@ export function createSelect(
   const selectButtonInput = document.createElement('input')
   selectButtonInput.type = 'checkbox'
   selectButtonInput.classList.add('ytr-select__button-input')
+  selectButtonInput.setAttribute('aria-haspopup', 'listbox')
+  selectButtonInput.setAttribute('aria-expanded', 'false')
   selectButton.appendChild(selectButtonInput)
 
   const selectIcon = document.createElement('img')
@@ -78,7 +80,8 @@ export function createSelect(
   })
 
   selectButtonInput.addEventListener('input', () => {
-    select.classList.toggle('ytr-select--active')
+    const active = select.classList.toggle('ytr-select--active')
+    selectButtonInput.setAttribute('aria-expanded', String(active))
   })
 
   selectOptions.addEventListener('click', (event) => {

@@ -1,58 +1,25 @@
-import { uniqueDomId } from '../../utils/dom-id'
 import {
   type FieldErrors,
   type Schema,
   validateSchema,
 } from '../../utils/form-validation'
-
-export interface FormValidator {
-  validate: () => boolean
-}
+import { setFieldError } from './field-errors'
 
 export interface FormValidationOptions<Values, Context> {
   read: (form: HTMLFormElement) => { values: Values; context: Context }
   schema: Schema<Values, Context>
 }
 
+export interface FormValidator<Values, Context> {
+  validate: () => { valid: boolean; values: Values; context: Context }
+}
+
 export const VALIDATION_FOCUS_EVENT = 'ytr-validation-focus'
-
-export function createFieldError(name: string): HTMLParagraphElement {
-  const error = document.createElement('p')
-  error.classList.add('ytr-field__error')
-  error.id = uniqueDomId(`${name}-error`)
-  error.setAttribute('aria-live', 'polite')
-  return error
-}
-
-function setFieldError(field: Element, message: string | undefined): void {
-  const error = field.querySelector<HTMLElement>('.ytr-field__error')
-  const control = field.querySelector<HTMLElement>('[data-ytr-field-control]')
-  if (!error || !control) return
-
-  const described = new Set(
-    (control.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean),
-  )
-
-  if (message) {
-    described.add(error.id)
-    control.setAttribute('aria-invalid', 'true')
-  } else {
-    described.delete(error.id)
-    control.removeAttribute('aria-invalid')
-  }
-
-  if (described.size > 0) {
-    control.setAttribute('aria-describedby', [...described].join(' '))
-  } else {
-    control.removeAttribute('aria-describedby')
-  }
-  if (error.textContent !== (message ?? '')) error.textContent = message ?? ''
-}
 
 export function bindFormValidation<Values, Context>(
   form: HTMLFormElement,
   { read, schema }: FormValidationOptions<Values, Context>,
-): FormValidator {
+): FormValidator<Values, Context> {
   const fieldNames = Object.keys(schema) as (keyof Values & string)[]
   const edited = new Set<string>()
   let submitted = false
@@ -79,7 +46,7 @@ export function bindFormValidation<Values, Context>(
 
   const check = () => {
     const { values, context } = read(form)
-    return validateSchema(schema, values, context)
+    return { ...validateSchema(schema, values, context), values, context }
   }
 
   const markEdited = (event: Event) => {
@@ -98,7 +65,7 @@ export function bindFormValidation<Values, Context>(
   return {
     validate() {
       submitted = true
-      const { valid, errors } = check()
+      const { valid, errors, values, context } = check()
       render(errors)
       if (!valid) {
         const firstInvalid = fieldNames.find((name) => errors[name])
@@ -109,7 +76,7 @@ export function bindFormValidation<Values, Context>(
         control?.dispatchEvent(new Event(VALIDATION_FOCUS_EVENT))
         control?.focus()
       }
-      return valid
+      return { valid, values, context }
     },
   }
 }

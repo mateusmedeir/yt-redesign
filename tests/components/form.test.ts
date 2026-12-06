@@ -1,35 +1,41 @@
 import { describe, expect, it } from 'vitest'
 
-import { createFormContent } from '../../src/components/form'
-import { bindFormValidation } from '../../src/components/form/validation'
+import { createForm } from '../../src/components/form'
 import { createInput } from '../../src/components/input'
 import { createMultSelect } from '../../src/components/mult-select'
 import { minItems, required } from '../../src/utils/form-validation'
 
 function mountForm() {
-  const form = document.createElement('form')
   const name = createInput({ label: 'Name', name: 'name' })
   const tags = createMultSelect('Tags', 'tags', 'Search', [
     { label: 'Alpha', value: 'Alpha' },
   ])
-  form.appendChild(createFormContent([name, tags]))
-  document.body.appendChild(form)
-
-  const validator = bindFormValidation(form, {
-    read: () => ({
-      values: {
-        name: name.querySelector('input')!.value,
-        tags: Array.from(
-          tags.querySelectorAll('.ytr-mult-select__option input:checked'),
-        ),
+  const submissions: { name: string; tags: number }[] = []
+  const reads: number[] = []
+  const form = createForm({
+    fields: [name, tags],
+    validation: {
+      read: () => {
+        reads.push(reads.length)
+        return {
+          values: {
+            name: name.querySelector('input')!.value,
+            tags: Array.from(
+              tags.querySelectorAll('.ytr-mult-select__option input:checked'),
+            ),
+          },
+          context: null,
+        }
       },
-      context: null,
-    }),
-    schema: {
-      name: [required('Name is required')],
-      tags: [minItems(1, 'Pick a tag')],
+      schema: {
+        name: [required('Name is required')],
+        tags: [minItems(1, 'Pick a tag')],
+      },
     },
+    onSubmit: (values) =>
+      submissions.push({ name: values.name, tags: values.tags.length }),
   })
+  document.body.appendChild(form)
 
   const field = (key: string) => {
     const wrapper = form.querySelector(`[data-name="${key}"]`)!
@@ -45,11 +51,12 @@ function mountForm() {
     control.value = value
     control.dispatchEvent(new Event('input', { bubbles: true }))
   }
+  const submit = () => form.requestSubmit()
 
-  return { form, validator, field, type, tags }
+  return { form, submit, field, type, tags, submissions, reads }
 }
 
-describe('bindFormValidation', () => {
+describe('createForm with validation', () => {
   it('shows no error when the form opens', () => {
     const { field } = mountForm()
 
@@ -112,9 +119,11 @@ describe('bindFormValidation', () => {
   })
 
   it('shows every error on submit, focuses the first invalid control and reports failure', () => {
-    const { validator, field } = mountForm()
+    const { submit, field, submissions } = mountForm()
 
-    expect(validator.validate()).toBe(false)
+    submit()
+
+    expect(submissions).toEqual([])
 
     expect(field('name').error.textContent).toBe('Name is required')
     expect(field('tags').error.textContent).toBe('Pick a tag')
@@ -122,27 +131,29 @@ describe('bindFormValidation', () => {
   })
 
   it('focuses the first invalid control in field order', () => {
-    const { validator, field, type } = mountForm()
+    const { submit, field, type } = mountForm()
     type('Fresh')
 
-    expect(validator.validate()).toBe(false)
+    submit()
 
     expect(document.activeElement).toBe(field('tags').control)
   })
 
   it('reports success without errors once every field is valid', () => {
-    const { validator, field, type, tags } = mountForm()
+    const { submit, field, type, tags, submissions } = mountForm()
     type('Fresh')
     tags.querySelector<HTMLInputElement>('.ytr-mult-select__option input')!.click()
 
-    expect(validator.validate()).toBe(true)
+    submit()
+
+    expect(submissions).toEqual([{ name: 'Fresh', tags: 1 }])
     expect(field('name').error.textContent).toBe('')
     expect(field('tags').error.textContent).toBe('')
   })
 
   it('keeps validating live after a failed submit', () => {
-    const { validator, field, type } = mountForm()
-    validator.validate()
+    const { submit, field, type } = mountForm()
+    submit()
 
     type('Fresh')
 
@@ -151,8 +162,8 @@ describe('bindFormValidation', () => {
   })
 
   it('clears every error and starts quiet again on reset', () => {
-    const { form, validator, field, type } = mountForm()
-    validator.validate()
+    const { form, submit, field, type } = mountForm()
+    submit()
 
     form.reset()
     expect(field('name').error.textContent).toBe('')
@@ -184,8 +195,8 @@ describe('bindFormValidation', () => {
   })
 
   it('rewrites the message when it changes', () => {
-    const { validator, field, type } = mountForm()
-    validator.validate()
+    const { submit, field, type } = mountForm()
+    submit()
     const announced = field('name').error.firstChild
 
     type('Fresh')
@@ -207,29 +218,23 @@ describe('bindFormValidation', () => {
     )
   })
 
-  it('reads the form once for each validation', () => {
-    const reads: number[] = []
-    const form = document.createElement('form')
-    form.appendChild(createFormContent([createInput({ label: 'Name', name: 'name' })]))
-    const validator = bindFormValidation(form, {
-      read: () => {
-        reads.push(reads.length)
-        return { values: { name: 'x' }, context: null }
-      },
-      schema: { name: [required('Name is required')] },
-    })
+  it('reads the form once for each validation and hands the same read to onSubmit', () => {
+    const { submit, type, tags, reads, submissions } = mountForm()
+    type('Fresh')
+    tags.querySelector<HTMLInputElement>('.ytr-mult-select__option input')!.click()
+    reads.length = 0
 
-    form.querySelector('input')!.dispatchEvent(new Event('input', { bubbles: true }))
-    validator.validate()
+    submit()
 
-    expect(reads).toEqual([0, 1])
+    expect(reads).toEqual([0])
+    expect(submissions).toEqual([{ name: 'Fresh', tags: 1 }])
   })
 
   it('focuses the multi-select search without opening its options after a failed submit', () => {
-    const { validator, type, field } = mountForm()
+    const { submit, type, field } = mountForm()
     type('Fresh')
 
-    validator.validate()
+    submit()
 
     expect(document.activeElement).toBe(field('tags').control)
     expect(
@@ -238,14 +243,104 @@ describe('bindFormValidation', () => {
   })
 
   it('opens the multi-select options when its already focused search is clicked', () => {
-    const { validator, type, field } = mountForm()
+    const { submit, type, field } = mountForm()
     type('Fresh')
-    validator.validate()
+    submit()
 
     field('tags').control.click()
 
     expect(
       field('tags').control.closest('.ytr-mult-select')!.getAttribute('active'),
     ).toBe('true')
+  })
+
+  it('opens the closed options on ArrowDown after a failed submit', () => {
+    const { submit, type, field } = mountForm()
+    type('Fresh')
+    submit()
+    const multSelect = field('tags').control.closest('.ytr-mult-select')!
+    expect(multSelect.getAttribute('active')).not.toBe('true')
+
+    field('tags').control.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    )
+
+    expect(multSelect.getAttribute('active')).toBe('true')
+    expect(field('tags').control.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('opens the options on the next real focus even when validation found the search already focused', () => {
+    const { submit, type, field } = mountForm()
+    type('Fresh')
+    const search = field('tags').control
+    search.focus()
+    const multSelect = search.closest('.ytr-mult-select')!
+    multSelect.setAttribute('active', 'false')
+
+    submit()
+    search.blur()
+    search.focus()
+
+    expect(multSelect.getAttribute('active')).toBe('true')
+  })
+})
+
+describe('createForm without validation', () => {
+  it('hands the submit event to onSubmit with the default prevented', () => {
+    const events: SubmitEvent[] = []
+    const form = createForm({
+      fields: [createInput({ label: 'Name', name: 'name' })],
+      onSubmit: (event) => events.push(event),
+    })
+    document.body.appendChild(form)
+
+    form.requestSubmit()
+
+    expect(events).toHaveLength(1)
+    expect(events[0]!.defaultPrevented).toBe(true)
+  })
+
+  it('gives each form its own id and marks it novalidate', () => {
+    const forms = [1, 2].map(() =>
+      createForm({ fields: [], onSubmit: () => {} }),
+    )
+
+    expect(new Set(forms.map((form) => form.id)).size).toBe(2)
+    expect(forms.every((form) => form.noValidate)).toBe(true)
+  })
+
+  it('restores the defaults of every field and clears the search on reset', () => {
+    const name = createInput({ label: 'Name', name: 'name', defaultValue: 'Gaming' })
+    const tags = createMultSelect('Tags', 'tags', 'Search', [
+      { label: 'Alpha', value: 'Alpha', checked: true },
+      { label: 'Beta', value: 'Beta' },
+    ])
+    const form = createForm({ fields: [name, tags], onSubmit: () => {} })
+    document.body.appendChild(form)
+    const search = tags.querySelector<HTMLInputElement>('.ytr-mult-select__input')!
+    const checked = () =>
+      Array.from(
+        tags.querySelectorAll<HTMLInputElement>('.ytr-mult-select__option input'),
+        (input) => input.checked,
+      )
+    const chips = () =>
+      tags.querySelectorAll('.ytr-mult-select__selected-option').length
+    name.querySelector('input')!.value = 'Other'
+    search.value = 'be'
+    search.focus()
+    tags.querySelectorAll<HTMLInputElement>('.ytr-mult-select__option input')[1]!.click()
+    search.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }))
+
+    form.reset()
+
+    expect(name.querySelector('input')!.value).toBe('Gaming')
+    expect(checked()).toEqual([true, false])
+    expect(chips()).toBe(1)
+    expect(search.value).toBe('')
+    expect(search.getAttribute('aria-expanded')).toBe('false')
+    expect(tags.querySelector('.ytr-mult-select')!.getAttribute('active')).toBe('false')
+    expect(
+      Array.from(tags.querySelectorAll<HTMLElement>('.ytr-mult-select__option'), (item) => item.hidden),
+    ).toEqual([false, false])
   })
 })

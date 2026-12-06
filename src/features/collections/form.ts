@@ -1,9 +1,8 @@
+import { createForm } from '../../components/form'
+import type { FormValidationOptions } from '../../components/form/validation'
+import { createInput, getInputValue } from '../../components/input'
 import {
-  bindFormValidation,
-  type FormValidator,
-} from '../../components/form/validation'
-import { getInputValue } from '../../components/input'
-import {
+  createMultSelect,
   getMultSelectOptionValues,
   getMultSelectValue,
 } from '../../components/mult-select'
@@ -15,7 +14,7 @@ import {
   type Schema,
 } from '../../utils/form-validation'
 import { buildCollectionChannels, updateCollectionChannels } from './channels'
-import { collectionsState, isNameTaken } from './state'
+import { type ChannelData, collectionsState, isNameTaken } from './state'
 
 export const MAX_COLLECTION_NAME_LENGTH = 100
 
@@ -54,8 +53,16 @@ interface CollectionFormValues {
   }
 }
 
+export interface CollectionSubmission {
+  name: string
+  rawName: string
+  oldName: string
+  channels: Record<string, ChannelData>
+}
+
 interface CollectionFormContext {
   oldName: string
+  submission: CollectionSubmission
 }
 
 function unlessUnchanged(
@@ -95,24 +102,66 @@ const collectionSchema: Schema<CollectionFormValues, CollectionFormContext> = {
   ],
 }
 
-export function bindCollectionValidation(
-  form: HTMLFormElement,
+export function collectionValidation(
   intent: CollectionIntent,
-): FormValidator {
-  return bindFormValidation(form, {
+): FormValidationOptions<CollectionFormValues, CollectionFormContext> {
+  return {
     schema: collectionSchema,
-    read: (element) => {
-      const values = readCollectionForm(element)
+    read: (form) => {
+      const values = readCollectionForm(form)
+      const channels = resolveCollectionChannels(values, intent)
       return {
         values: {
           'collection-name': values.rawName,
           'collection-channels': {
             selected: values.channels.map((channel) => channel.value),
-            resolved: Object.keys(resolveCollectionChannels(values, intent)),
+            resolved: Object.keys(channels),
           },
         },
-        context: { oldName: values.oldName },
+        context: {
+          oldName: values.oldName,
+          submission: {
+            name: values.name,
+            rawName: values.rawName,
+            oldName: values.oldName,
+            channels,
+          },
+        },
       }
     },
+  }
+}
+
+export function createCollectionForm({
+  intent,
+  collection,
+  onSubmit,
+}: {
+  intent: CollectionIntent
+  collection?: [string, Record<string, ChannelData>]
+  onSubmit: (submission: CollectionSubmission) => void
+}): HTMLFormElement {
+  const nameInput = createInput({
+    label: 'Name',
+    name: 'collection-name',
+    placeholder: 'Ex: Gaming',
+    defaultValue: collection?.[0],
+  })
+
+  const channelsMultSelect = createMultSelect(
+    'Channels',
+    'collection-channels',
+    'Search channels',
+    Object.keys(collectionsState.subscribedChannels).map((channel) => ({
+      label: channel,
+      value: channel,
+      checked: !!collection?.[1][channel],
+    })),
+  )
+
+  return createForm({
+    fields: [nameInput, channelsMultSelect],
+    validation: collectionValidation(intent),
+    onSubmit: (_values, { submission }) => onSubmit(submission),
   })
 }

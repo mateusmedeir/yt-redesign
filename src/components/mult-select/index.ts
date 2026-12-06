@@ -1,7 +1,8 @@
 import { icons } from '../../utils/assets'
 import { uniqueDomId } from '../../utils/dom-id'
 import { createButton } from '../button'
-import { createFieldError, VALIDATION_FOCUS_EVENT } from '../form/validation'
+import { createFieldError } from '../form/field-errors'
+import { VALIDATION_FOCUS_EVENT } from '../form/validation'
 
 export interface MultSelectOption {
   label: string
@@ -88,6 +89,7 @@ export function createMultSelect(
       options.filter((option) => option.checked).map((option) => option.value),
     ),
   )
+  multSelectWrapper.setAttribute('data-ytr-reset', '')
   multSelectWrapper.classList.add('ytr-input-wrapper')
   multSelectWrapper.classList.add('ytr-mult-select-wrapper')
 
@@ -113,6 +115,8 @@ export function createMultSelect(
   multSelectInput.placeholder = placeholder
   multSelectInput.autocomplete = 'off'
   multSelectInput.setAttribute('data-ytr-field-control', '')
+  multSelectInput.setAttribute('aria-haspopup', 'listbox')
+  multSelectInput.setAttribute('aria-expanded', 'false')
   multSelect.appendChild(multSelectInput)
 
   const multSelectOptions = document.createElement('ul')
@@ -136,7 +140,7 @@ export function createMultSelect(
     multSelectOptionInput.name = name
     multSelectOptionInput.value = option.value
     Object.assign(multSelectOptionInput, { 'data-label': option.label })
-    multSelectOptionInput.checked = option.checked || false
+    multSelectOptionInput.defaultChecked = option.checked || false
     multSelectOption.appendChild(multSelectOptionInput)
 
     if (option.checked) {
@@ -188,33 +192,37 @@ export function createMultSelect(
 
   multSelectInput.addEventListener('input', (event) => event.stopPropagation())
 
+  const setOptionsOpen = (open: boolean) => {
+    multSelect.setAttribute('active', String(open))
+    multSelectInput.setAttribute('aria-expanded', String(open))
+  }
+
   multSelectWrapper.addEventListener('reset', () => {
+    multSelectInput.value = ''
+    setOptionsOpen(false)
     multSelectOptions.querySelectorAll('li').forEach((option) => {
       option.hidden = false
     })
 
     multSelectSelectedOptions.replaceChildren()
 
-    options
-      .filter((option) => {
-        return option.checked
-      })
-      .forEach((option) => {
-        const multSelectOptionInput =
-          multSelectOptions.querySelector<HTMLInputElement>(
-            `input[value="${CSS.escape(option.value)}"]`,
-          )
-        if (!multSelectOptionInput) return
-
-        multSelectOptionInput.checked = true
-
-        createSelectedOption(
-          multSelectOptionInput,
-          multSelectSelectedOptions,
-          option.label,
-          option.value,
+    options.forEach((option) => {
+      const multSelectOptionInput =
+        multSelectOptions.querySelector<HTMLInputElement>(
+          `input[value="${CSS.escape(option.value)}"]`,
         )
-      })
+      if (!multSelectOptionInput) return
+
+      multSelectOptionInput.checked = !!option.checked
+      if (!option.checked) return
+
+      createSelectedOption(
+        multSelectOptionInput,
+        multSelectSelectedOptions,
+        option.label,
+        option.value,
+      )
+    })
   })
 
   const clicksInsideMultSelect = new WeakSet<Event>()
@@ -226,7 +234,7 @@ export function createMultSelect(
       multSelect.getAttribute('active') === 'true' &&
       !clicksInsideMultSelect.has(event)
     ) {
-      multSelect.setAttribute('active', 'false')
+      setOptionsOpen(false)
     }
   })
 
@@ -235,7 +243,7 @@ export function createMultSelect(
       event.key === 'Escape' &&
       multSelect.getAttribute('active') === 'true'
     ) {
-      multSelect.setAttribute('active', 'false')
+      setOptionsOpen(false)
       multSelectInput.blur()
       event.preventDefault()
     }
@@ -243,22 +251,25 @@ export function createMultSelect(
 
   const openOptions = () => {
     multSelectOptions.style.maxWidth = `${multSelect.offsetWidth}px`
-    multSelect.setAttribute('active', 'true')
+    setOptionsOpen(true)
   }
 
   let focusedByValidation = false
   multSelectInput.addEventListener(VALIDATION_FOCUS_EVENT, () => {
     focusedByValidation = true
+    multSelectInput.focus()
+    focusedByValidation = false
   })
   multSelectInput.addEventListener('focus', () => {
     if (!focusedByValidation) openOptions()
-    focusedByValidation = false
   })
   multSelectInput.addEventListener('click', openOptions)
   multSelectInput.addEventListener('input', openOptions)
 
   multSelectInput.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.isComposing) event.preventDefault()
+    if (event.isComposing) return
+    if (event.key === 'Enter') event.preventDefault()
+    if (event.key === 'ArrowDown') openOptions()
   })
 
   multSelectInput.addEventListener('keyup', () => {

@@ -1,16 +1,9 @@
 import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
-import { createFormContent } from '../../components/form'
-import { createInput } from '../../components/input'
-import { createMultSelect } from '../../components/mult-select'
 import { createTabs } from '../../components/tabs'
 import { takeCollectionsPageHandoff } from '../../storage/handoff'
 import { icons } from '../../utils/assets'
-import {
-  bindCollectionValidation,
-  readCollectionForm,
-  resolveCollectionChannels,
-} from './form'
+import { createCollectionForm } from './form'
 import { openCollectionEditor, upsertCollectionCallback } from './list'
 import { collectionsState, saveCollections } from './state'
 
@@ -25,45 +18,35 @@ function createAddButton(dialog: HTMLDialogElement): HTMLButtonElement {
   })
 }
 
-function submitAddForm(event: SubmitEvent): void {
-  const form = readCollectionForm(event.target as HTMLFormElement)
-  saveCollections({
-    ...collectionsState.collections,
-    [form.name]: resolveCollectionChannels(form, 'create'),
-  })
-
-  upsertCollectionCallback()
-}
-
 function createAddDialog(): HTMLDialogElement {
-  const nameInput = createInput({
-    label: 'Name',
-    name: 'collection-name',
-    placeholder: 'Ex: Gaming',
+  const form = createCollectionForm({
+    intent: 'create',
+    onSubmit: ({ name, channels }) => {
+      saveCollections({ ...collectionsState.collections, [name]: channels })
+      upsertCollectionCallback()
+      dialog.close()
+    },
   })
 
-  const channelsMultSelect = createMultSelect(
-    'Channels',
-    'collection-channels',
-    'Search channels',
-    Object.keys(collectionsState.subscribedChannels).map((channel) => {
-      return {
-        label: channel,
-        value: channel,
-      }
-    }),
-  )
-
-  const formContent = createFormContent([nameInput, channelsMultSelect])
-  formContent.classList.add('yt-collections__form')
-
-  return createDialog({
+  const dialog = createDialog({
     title: 'Create Collection',
-    content: formContent,
-    onSubmit: submitAddForm,
-    submitText: 'Create Collection',
-    bindValidation: (form) => bindCollectionValidation(form, 'create'),
+    content: form,
+    footerActions: [
+      createButton({
+        text: 'Cancel',
+        variant: 'default',
+        onclick: () => dialog.close(),
+      }),
+      createButton({
+        text: 'Create Collection',
+        variant: 'accent',
+        type: 'submit',
+        form: form.id,
+      }),
+    ],
+    onClose: () => form.reset(),
   })
+  return dialog
 }
 
 function createAddSection(): HTMLDivElement {

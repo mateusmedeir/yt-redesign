@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import { createButton } from '../../src/components/button'
 import { createDialog } from '../../src/components/dialog'
-import { createFormContent } from '../../src/components/form'
+import { createForm } from '../../src/components/form'
 import { createInput } from '../../src/components/input'
 import { createMultSelect } from '../../src/components/mult-select'
+import { createSelect } from '../../src/components/select'
 
 const namedIconButton = {
   size: 'icon',
@@ -25,18 +26,29 @@ export const rejectedByTheTypeChecker = () => [
   createButton({ text: 'Close', size: 'icon' }),
 ]
 
-function createFormDialog(headerAction: HTMLButtonElement | null = null) {
-  return createDialog({
-    title: 'Manage',
-    content: createFormContent([
+function createFormDialog(headerActions: HTMLElement[] = []) {
+  const form = createForm({
+    fields: [
       createInput({ label: 'Name', name: 'collection-name' }),
       createMultSelect('Channels', 'collection-channels', 'Search', [
         { label: 'Channel A', value: 'Channel A', checked: true },
       ]),
-    ]),
+    ],
     onSubmit: () => {},
-    submitText: 'Save',
-    headerAction,
+  })
+  return createDialog({
+    title: 'Manage',
+    content: form,
+    headerActions,
+    footerActions: [
+      createButton({ text: 'Cancel', variant: 'default' }),
+      createButton({
+        text: 'Save',
+        variant: 'accent',
+        type: 'submit',
+        form: form.id,
+      }),
+    ],
   })
 }
 
@@ -101,19 +113,34 @@ describe('buttons and dialogs', () => {
   })
 
   it('makes Submit the button that Enter presses in a modal form', () => {
-    const form = createFormDialog().querySelector('form')!
+    const dialog = createFormDialog()
+    const form = dialog.querySelector('form')!
 
-    const defaultButton = Array.from(form.querySelectorAll('button')).find(
-      (button) => button.type === 'submit',
+    const defaultButton = Array.from(form.elements).find(
+      (element) => element instanceof HTMLButtonElement && element.type === 'submit',
     )
 
     expect(defaultButton?.textContent).toBe('Save')
+    expect(defaultButton?.closest('form')).toBeNull()
+  })
+
+  it('submits the form of its id from a submit button outside the form', () => {
+    const dialog = createFormDialog()
+    dialog.showModal()
+    let submitted = 0
+    dialog.querySelector('form')!.addEventListener('submit', () => submitted++)
+
+    Array.from(dialog.querySelectorAll('button'))
+      .find((button) => button.textContent === 'Save')!
+      .click()
+
+    expect(submitted).toBe(1)
   })
 
   it('places the header action next to the close button, which keeps the initial focus', () => {
     const extra = createButton({ text: 'Extra' })
 
-    const dialog = createFormDialog(extra)
+    const dialog = createFormDialog([extra])
 
     const close = dialog.querySelector<HTMLButtonElement>(
       '.ytr-dialog__close-button',
@@ -127,19 +154,134 @@ describe('buttons and dialogs', () => {
     expect(extra.hasAttribute('autofocus')).toBe(false)
   })
 
-  it('moves the initial focus to Cancel alone when asked', () => {
-    const dialog = createDialog({
+  it('keeps the initial focus on Close unless an action asks for it', () => {
+    const plain = createDialog({ content: document.createElement('p') })
+    const asked = createDialog({
       content: document.createElement('p'),
-      onSubmit: () => {},
-      initialFocus: 'cancel',
+      footerActions: [createButton({ text: 'Cancel', autofocus: true })],
     })
 
-    expect(
+    const autofocused = (dialog: HTMLElement) =>
       Array.from(
         dialog.querySelectorAll('[autofocus]'),
-        (element) => element.textContent,
-      ),
-    ).toEqual(['Cancel'])
+        (element) => element.getAttribute('aria-label') ?? element.textContent,
+      )
+    expect(autofocused(plain)).toEqual(['Close'])
+    expect(autofocused(asked)).toEqual(['Cancel'])
+  })
+
+  it('sets the form owner and autofocus of a button only when given', () => {
+    const plain = createButton({ text: 'Go' })
+    const given = createButton({ text: 'Go', form: 'f1', autofocus: true })
+
+    expect(plain.hasAttribute('form')).toBe(false)
+    expect(plain.hasAttribute('autofocus')).toBe(false)
+    expect(given.getAttribute('form')).toBe('f1')
+    expect(given.hasAttribute('autofocus')).toBe(true)
+  })
+
+  it('never creates a form of its own, even with actions', () => {
+    const dialog = createDialog({
+      content: document.createElement('p'),
+      footerActions: [createButton({ text: 'Go', type: 'submit' })],
+    })
+
+    expect(dialog.querySelector('form')).toBeNull()
+  })
+
+  it('is named by its title and has no footer without footer actions', () => {
+    const dialog = createDialog({
+      title: 'Manage',
+      content: document.createElement('p'),
+    })
+
+    const title = dialog.querySelector('.ytr-dialog__title')!
+    expect(dialog.getAttribute('aria-labelledby')).toBe(title.id)
+    expect(dialog.querySelector('.ytr-dialog__footer')).toBeNull()
+  })
+
+  it('runs onClose each time the dialog closes', () => {
+    const content = document.createElement('p')
+    const dialog = createDialog({
+      content,
+      onClose: () => content.append('closed'),
+    })
+
+    dialog.showModal()
+    dialog.close()
+    dialog.showModal()
+    dialog.querySelector<HTMLButtonElement>('.ytr-dialog__close-button')!.click()
+
+    expect(content.textContent).toBe('closedclosed')
+  })
+
+  it('points aria-labelledby at a title only when there is one', () => {
+    const dialog = createDialog({ content: document.createElement('p') })
+
+    expect(dialog.hasAttribute('aria-labelledby')).toBe(false)
+  })
+
+  describe('backdrop click', () => {
+    const dialogWith = (content: HTMLElement) => {
+      const dialog = createDialog({ content })
+      dialog.showModal()
+      return dialog
+    }
+
+    it('closes the dialog', () => {
+      const dialog = dialogWith(document.createElement('p'))
+
+      dialog.click()
+
+      expect(dialog.open).toBe(false)
+    })
+
+    it('ignores a click inside the dialog', () => {
+      const dialog = dialogWith(document.createElement('p'))
+
+      dialog.querySelector<HTMLElement>('.ytr-dialog-wrapper')!.click()
+
+      expect(dialog.open).toBe(true)
+    })
+
+    it('is blocked by an open Select, then closes on the next click', () => {
+      const select = createSelect(
+        'Sort',
+        'sort',
+        [{ label: 'Newest', value: 'new' }],
+        'new',
+      )
+      const dialog = dialogWith(select)
+      const toggle = select.querySelector<HTMLInputElement>(
+        '.ytr-select__button-input',
+      )!
+
+      toggle.click()
+      dialog.click()
+      expect(dialog.open).toBe(true)
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
+
+      dialog.click()
+      expect(dialog.open).toBe(false)
+    })
+
+    it('is blocked only by an open popup control', () => {
+      const content = document.createElement('div')
+      const popup = document.createElement('button')
+      popup.setAttribute('aria-haspopup', 'listbox')
+      const collapsible = document.createElement('button')
+      collapsible.setAttribute('aria-expanded', 'true')
+      content.append(popup, collapsible)
+      const dialog = dialogWith(content)
+
+      popup.setAttribute('aria-expanded', 'true')
+      dialog.click()
+      expect(dialog.open).toBe(true)
+
+      popup.setAttribute('aria-expanded', 'false')
+      dialog.click()
+      expect(dialog.open).toBe(false)
+    })
   })
 
   it('names the close button and treats its icon as decoration', () => {
@@ -170,53 +312,4 @@ describe('buttons and dialogs', () => {
       }
     },
   )
-
-  it('keeps the dialog open with the typed values when onSubmit returns false', () => {
-    const dialog = createDialog({
-      content: createFormContent([
-        createInput({ label: 'Name', name: 'collection-name' }),
-      ]),
-      onSubmit: () => false,
-    })
-    dialog.showModal()
-    const input = dialog.querySelector('input')!
-    input.value = 'Typed'
-
-    dialog.querySelector('form')!.requestSubmit()
-
-    expect(dialog.open).toBe(true)
-    expect(input.value).toBe('Typed')
-  })
-
-  it('closes the dialog and runs the callback returned by onSubmit', () => {
-    const dialog = createDialog({
-      content: document.createElement('p'),
-      onSubmit: () => () => {
-        document.body.dataset.afterClose = String(dialog.open)
-      },
-    })
-    dialog.showModal()
-
-    dialog.querySelector('form')!.requestSubmit()
-
-    expect(dialog.open).toBe(false)
-    expect(document.body.dataset.afterClose).toBe('false')
-  })
-
-  it('does not call onSubmit while the validation fails', () => {
-    let submitted = false
-    const dialog = createDialog({
-      content: document.createElement('p'),
-      onSubmit: () => {
-        submitted = true
-      },
-      bindValidation: () => ({ validate: () => false }),
-    })
-    dialog.showModal()
-
-    dialog.querySelector('form')!.requestSubmit()
-
-    expect(submitted).toBe(false)
-    expect(dialog.open).toBe(true)
-  })
 })
