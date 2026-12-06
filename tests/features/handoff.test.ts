@@ -11,6 +11,7 @@ import {
   writeCollectionsPageHandoff,
 } from '../../src/storage/handoff'
 import { pageState } from '../../src/utils/page-state'
+import { WAIT } from '../wait'
 
 const stored = () => fakeBrowser.storage.local.get(null)
 
@@ -63,7 +64,7 @@ describe('Collections page handoff', () => {
 
     collectionsPageHeader(wrapper)
 
-    await vi.waitFor(() => expect(checkedTab()).toBe('collections'))
+    await vi.waitFor(() => expect(checkedTab()).toBe('collections'), WAIT)
     expect(await stored()).not.toHaveProperty('collectionsPageHandoff')
   })
 
@@ -79,7 +80,10 @@ describe('Collections page handoff', () => {
 
       mountPage()
 
-      await vi.waitFor(() => expect(openEditors()).toEqual(['Say "hi"']))
+      await vi.waitFor(
+        () => expect(openEditors()).toEqual(['Say "hi"']),
+        WAIT,
+      )
       document.querySelector<HTMLDialogElement>('dialog[open]')!.close()
       mountPage()
       await takeCollectionsPageHandoff()
@@ -103,7 +107,7 @@ describe('Collections page handoff', () => {
 
     await writeCollectionsPageHandoff()
     collectionsPageHeader(wrapper)
-    await vi.waitFor(() => expect(checkedTab()).toBe('collections'))
+    await vi.waitFor(() => expect(checkedTab()).toBe('collections'), WAIT)
 
     collectionsPageHeader(wrapper)
     expect(checkedTab()).toBe('channels')
@@ -163,8 +167,9 @@ describe('Subscriptions page, selected collection', () => {
       .querySelector<HTMLElement>('.ytr-subscriptions__manage-collection')!
       .click()
     expect(assign).not.toHaveBeenCalled()
-    await vi.waitFor(() =>
-      expect(assign).toHaveBeenCalledWith('/feed/channels'),
+    await vi.waitFor(
+      () => expect(assign).toHaveBeenCalledWith('/feed/channels'),
+      WAIT,
     )
 
     expect(await storedAtNavigation).toMatchObject({

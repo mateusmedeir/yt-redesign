@@ -14,6 +14,7 @@ import {
 import { subscriptionsPageHeader } from '../../src/features/subscriptions/header'
 import { writeCollectionsPageHandoff } from '../../src/storage/handoff'
 import { pageState } from '../../src/utils/page-state'
+import { WAIT } from '../wait'
 
 function mountChannelsPageDom(channels: Array<{ name: string; subscribers: string; url: string; img: string }>) {
   const browse = document.createElement('ytd-browse')
@@ -238,8 +239,9 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
     await writeCollectionsPageHandoff(collectionNeedingCssEscape)
     expect(collectionsPageHeader(browse)).toBe(true)
 
-    await vi.waitFor(() =>
-      expect(document.querySelector('dialog[open]')).not.toBeNull(),
+    await vi.waitFor(
+      () => expect(document.querySelector('dialog[open]')).not.toBeNull(),
+      WAIT,
     )
   })
 })
