@@ -6,6 +6,8 @@ interface ButtonBaseOptions {
   iconColor?: 'white' | 'black'
   variant?: ButtonVariant
   type?: 'button' | 'submit'
+  form?: string
+  autofocus?: boolean
   className?: string | null
   ariaLabel?: string | null
   title?: string | null
@@ -36,6 +38,8 @@ export function createButton(options: ButtonOptions): HTMLButtonElement {
     iconColor = 'white',
     variant = '',
     type = 'button',
+    form = null,
+    autofocus = false,
     className = null,
     ariaLabel = null,
     title = null,
@@ -45,6 +49,8 @@ export function createButton(options: ButtonOptions): HTMLButtonElement {
 
   const button = document.createElement('button')
   button.type = type
+  if (form) button.setAttribute('form', form)
+  button.toggleAttribute('autofocus', autofocus)
   button.classList.add('ytr-button-base')
   button.classList.add('ytr-button')
   button.setAttribute('variant', variant)

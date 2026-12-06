@@ -1,6 +1,8 @@
 import { describe, expect, it, onTestFinished } from 'vitest'
 
+import { createButton } from '../../src/components/button'
 import { createDialog } from '../../src/components/dialog'
+import { createForm } from '../../src/components/form'
 import {
   createMultSelect,
   getMultSelectValue,
@@ -55,21 +57,19 @@ describe('mult-select', () => {
   })
 
   it('keeps Submit enabled when "×" removes the last selected option, without submitting', () => {
-    let submitted = false
     const wrapper = createMultSelect('Channels', 'channels', 'Search', [
       option('Alpha', true),
     ])
-    const dialog = createDialog({
-      content: wrapper,
+    let submitted = false
+    const form = createForm({
+      fields: [wrapper],
       onSubmit: () => {
         submitted = true
       },
-      submitText: 'Save',
     })
+    const submit = createButton({ text: 'Save', type: 'submit', form: form.id })
+    const dialog = createDialog({ content: form, actions: [submit] })
     dialog.showModal()
-    const submit = dialog.querySelector<HTMLButtonElement>(
-      'button[variant="accent"]',
-    )!
     const remove = wrapper.querySelector<HTMLButtonElement>(
       '.ytr-mult-select__selected-option-remove',
     )!
@@ -119,7 +119,7 @@ describe('mult-select', () => {
     const content = createMultSelect('Channels', 'channels', 'Search', [
       option('Alpha'),
     ])
-    const dialog = createDialog({ title: 'Manage', content, onSubmit: () => {} })
+    const dialog = createDialog({ title: 'Manage', content })
     onTestFinished(() => dialog.remove())
     dialog.showModal()
     const multSelect = content.querySelector('.ytr-mult-select')!
@@ -130,6 +130,9 @@ describe('mult-select', () => {
 
     expect(dialog.open).toBe(true)
     expect(multSelect.getAttribute('active')).toBe('false')
+    expect(
+      content.querySelector('.ytr-mult-select__input')!.getAttribute('aria-expanded'),
+    ).toBe('false')
   })
 
   it('names each chip remove button after its channel', () => {

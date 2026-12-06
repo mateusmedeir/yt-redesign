@@ -1,57 +1,36 @@
 import { icons } from '../../utils/assets'
+import { uniqueDomId } from '../../utils/dom-id'
 import { createButton } from '../button'
-import type { FormValidator } from '../form/validation'
 
 export interface DialogOptions {
   title?: string
   content: HTMLElement
   isOpen?: boolean
-  onSubmit?: ((event: SubmitEvent) => void | false | (() => void)) | null
-  submitText?: string
   headerAction?: HTMLButtonElement | null
-  initialFocus?: 'close' | 'cancel'
+  actions?: HTMLElement[]
   size?: 'regular' | 'compact'
-  bindValidation?: ((form: HTMLFormElement) => FormValidator) | null
 }
 
 export function createDialog({
   title = '',
   content,
   isOpen = false,
-  onSubmit = null,
-  submitText = 'Submit',
   headerAction = null,
-  initialFocus = 'close',
+  actions = [],
   size = 'regular',
-  bindValidation = null,
 }: DialogOptions): HTMLDialogElement {
   const dialog = document.createElement('dialog')
   dialog.classList.add('ytr-dialog')
   dialog.classList.toggle('ytr-dialog--compact', size === 'compact')
 
-  dialog.onclick = (event) => {
-    if (event.target === dialog) {
-      if (
-        dialog.querySelectorAll(
-          '.ytr-mult-select[active="true"], .ytr-select[active="true"]',
-        ).length == 0
-      )
-        dialog.close()
-    }
-  }
+  dialog.addEventListener('click', (event) => {
+    const listOpen = dialog.querySelector(
+      '[aria-haspopup][aria-expanded="true"]',
+    )
+    if (event.target === dialog && !listOpen) dialog.close()
+  })
 
-  const dialogWrapper = document.createElement(onSubmit ? 'form' : 'div')
-  if (onSubmit) {
-    const validator = bindValidation?.(dialogWrapper as HTMLFormElement)
-    dialogWrapper.onsubmit = (event: Event) => {
-      event.preventDefault()
-      if (validator && !validator.validate()) return
-      const afterClose = onSubmit(event as SubmitEvent)
-      if (afterClose === false) return
-      dialog.close()
-      afterClose?.()
-    }
-  }
+  const dialogWrapper = document.createElement('div')
   dialogWrapper.classList.add('ytr-dialog-wrapper')
   dialog.appendChild(dialogWrapper)
 
@@ -65,8 +44,10 @@ export function createDialog({
 
   const dialogTitle = document.createElement('h3')
   dialogTitle.classList.add('ytr-dialog__title')
+  dialogTitle.id = uniqueDomId('dialog-title')
   dialogTitle.textContent = title
   dialogHeaderWrapper.appendChild(dialogTitle)
+  dialog.setAttribute('aria-labelledby', dialogTitle.id)
 
   const dialogHeaderActions = document.createElement('div')
   dialogHeaderActions.classList.add('ytr-dialog__header-actions')
@@ -83,7 +64,6 @@ export function createDialog({
     className: 'ytr-dialog__close-button',
     onclick: () => dialog.close(),
   })
-  dialogCloseButton.toggleAttribute('autofocus', initialFocus === 'close')
   dialogHeaderActions.appendChild(dialogCloseButton)
 
   const dialogHeaderDivider = document.createElement('hr')
@@ -100,7 +80,7 @@ export function createDialog({
 
   dialogContentWrapper.appendChild(content)
 
-  if (onSubmit) {
+  if (actions.length > 0) {
     const dialogFooter = document.createElement('div')
     dialogFooter.classList.add('ytr-dialog__footer')
     dialogWrapper.appendChild(dialogFooter)
@@ -117,34 +97,11 @@ export function createDialog({
     dialogFooterButtons.classList.add('ytr-dialog__buttons')
     dialogFooterWrapper.appendChild(dialogFooterButtons)
 
-    const dialogFooterButtonCancel = createButton({
-      text: 'Cancel',
-      variant: 'default',
-      type: 'button',
-      onclick: () => {
-        dialog.close()
-      },
-    })
-    dialogFooterButtonCancel.toggleAttribute(
-      'autofocus',
-      initialFocus === 'cancel',
-    )
-    dialogFooterButtons.appendChild(dialogFooterButtonCancel)
-
-    const dialogFooterButtonSubmit = createButton({
-      text: submitText,
-      variant: 'accent',
-      type: 'submit',
-    })
-    dialogFooterButtons.appendChild(dialogFooterButtonSubmit)
+    dialogFooterButtons.append(...actions)
   }
 
-  if (onSubmit)
-    dialog.addEventListener('close', () => {
-      // A form whenever `onSubmit` is set.
-      ;(dialogWrapper as HTMLFormElement).reset()
-      content.dispatchEvent(new Event('reset'))
-    })
+  if (!dialog.querySelector('[autofocus]'))
+    dialogCloseButton.setAttribute('autofocus', '')
 
   document.body.appendChild(dialog)
   if (isOpen) dialog.showModal()

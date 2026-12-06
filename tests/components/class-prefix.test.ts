@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import { createButton } from '../../src/components/button'
 import { createCollapsible } from '../../src/components/collapsible-button'
+import { createDialog } from '../../src/components/dialog'
+import { createForm } from '../../src/components/form'
+import { createInput } from '../../src/components/input'
 import { createSelect } from '../../src/components/select'
 import { createTabs } from '../../src/components/tabs'
 
@@ -16,6 +19,20 @@ function unprefixedClasses(root: Element): string[] {
 }
 
 describe('component class prefix', () => {
+  it('prefixes every class emitted by Dialog and Form', () => {
+    const form = createForm({
+      fields: [createInput({ label: 'Name', name: 'name' })],
+      onSubmit: () => {},
+    })
+    const dialog = createDialog({
+      title: 'Manage',
+      content: form,
+      actions: [createButton({ text: 'Save', type: 'submit', form: form.id })],
+    })
+
+    expect(unprefixedClasses(dialog)).toEqual([])
+  })
+
   it('prefixes every class emitted by Button', () => {
     const button = createButton({
       text: 'Save',

@@ -7,7 +7,7 @@ body:has(.ytr-dialog[open]) {
   width: 100%;
   max-width: 1002px;
   border-radius: 20px;
-  padding: 18px 0;
+  padding: 0;
   font-size: 18px;
   color: rgb(var(--ytr-foreground));
   background-color: var(--ytr-foreground-color);
@@ -31,6 +31,7 @@ body:has(.ytr-dialog[open]) {
 .ytr-dialog-wrapper {
   display: flex;
   flex-direction: column;
+  padding: 18px 0;
 }
 
 .ytr-dialog__header,
@@ -55,13 +56,6 @@ body:has(.ytr-dialog[open]) {
 .ytr-dialog__content {
   padding: 24px 0;
   overflow: auto;
-}
-
-.ytr-dialog__content .ytr-dialog__wrapper>div {
-  display: flex;
-  flex-direction: column;
-  gap: 64px;
-  padding-bottom: 104px;
 }
 
 .ytr-dialog__wrapper {

@@ -1,18 +1,11 @@
 import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
-import { createFormContent } from '../../components/form'
-import { createInput } from '../../components/input'
-import { createMultSelect } from '../../components/mult-select'
 import { icons } from '../../utils/assets'
 import { replaceEntry } from '../../utils/object'
 import { insertAsideCollectionsContent } from '../sidebar/collections-list'
 import { loadChannelToCollectionsMap } from '../subscriptions/channel-map'
 import { createDeleteButton } from './delete-button'
-import {
-  bindCollectionValidation,
-  readCollectionForm,
-  resolveCollectionChannels,
-} from './form'
+import { createCollectionForm } from './form'
 import {
   type ChannelData,
   collectionsState,
@@ -60,26 +53,6 @@ function focusCollectionControl(name: string | undefined): void {
   control?.focus()
 }
 
-function submitUpdateForm(event: SubmitEvent): void | (() => void) {
-  const form = readCollectionForm(event.target as HTMLFormElement)
-  const { name, oldName, rawName } = form
-  if (!hasCollection(oldName)) return
-
-  const keepsStoredName = rawName === oldName && isNameTaken(name, oldName)
-  const key = keepsStoredName ? oldName : name
-  saveCollections(
-    replaceEntry(
-      collectionsState.collections!,
-      oldName,
-      key,
-      resolveCollectionChannels(form, 'update'),
-    ),
-  )
-
-  upsertCollectionCallback()
-  return () => focusCollectionControl(key)
-}
-
 function deleteCollection(name: string): string | undefined {
   const names = Object.keys(collectionsState.collections ?? {})
   const position = names.indexOf(name)
@@ -93,28 +66,26 @@ function deleteCollection(name: string): string | undefined {
 }
 
 function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
-  const nameInput = createInput({
-    label: 'Name',
-    name: 'collection-name',
-    placeholder: 'Ex: Gaming',
-    defaultValue: collection[0],
-  })
-
-  const channelsMultSelect = createMultSelect(
-    'Channels',
-    'collection-channels',
-    'Search channels',
-    Object.keys(collectionsState.subscribedChannels).map((channel) => {
-      return {
-        label: channel,
-        value: channel,
-        checked: !!collection[1][channel],
+  const form = createCollectionForm({
+    intent: 'update',
+    collection,
+    onSubmit: ({ name, oldName, rawName, channels }) => {
+      if (!hasCollection(oldName)) {
+        dialog.close()
+        return
       }
-    }),
-  )
 
-  const formContent = createFormContent([nameInput, channelsMultSelect])
-  formContent.classList.add('yt-collections__form')
+      const keepsStoredName = rawName === oldName && isNameTaken(name, oldName)
+      const key = keepsStoredName ? oldName : name
+      saveCollections(
+        replaceEntry(collectionsState.collections!, oldName, key, channels),
+      )
+
+      upsertCollectionCallback()
+      dialog.close()
+      focusCollectionControl(key)
+    },
+  })
 
   const deleteButton = createDeleteButton(collection[0], () => {
     const neighbour = deleteCollection(collection[0])
@@ -125,13 +96,23 @@ function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
 
   const dialog = createDialog({
     title: 'Manage Collection',
-    content: formContent,
-    onSubmit: submitUpdateForm,
-    submitText: 'Save',
-    bindValidation: (form) => bindCollectionValidation(form, 'update'),
+    content: form,
     headerAction: deleteButton,
+    actions: [
+      createButton({
+        text: 'Cancel',
+        variant: 'default',
+        onclick: () => dialog.close(),
+      }),
+      createButton({
+        text: 'Save',
+        variant: 'accent',
+        type: 'submit',
+        form: form.id,
+      }),
+    ],
   })
-
+  dialog.addEventListener('close', () => form.reset())
   return dialog
 }
 

@@ -1,0 +1,37 @@
+import { uniqueDomId } from '../../utils/dom-id'
+
+export function createFieldError(name: string): HTMLParagraphElement {
+  const error = document.createElement('p')
+  error.classList.add('ytr-field__error')
+  error.id = uniqueDomId(`${name}-error`)
+  error.setAttribute('aria-live', 'polite')
+  return error
+}
+
+export function setFieldError(
+  field: Element,
+  message: string | undefined,
+): void {
+  const error = field.querySelector<HTMLElement>('.ytr-field__error')
+  const control = field.querySelector<HTMLElement>('[data-ytr-field-control]')
+  if (!error || !control) return
+
+  const described = new Set(
+    (control.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean),
+  )
+
+  if (message) {
+    described.add(error.id)
+    control.setAttribute('aria-invalid', 'true')
+  } else {
+    described.delete(error.id)
+    control.removeAttribute('aria-invalid')
+  }
+
+  if (described.size > 0) {
+    control.setAttribute('aria-describedby', [...described].join(' '))
+  } else {
+    control.removeAttribute('aria-describedby')
+  }
+  if (error.textContent !== (message ?? '')) error.textContent = message ?? ''
+}

@@ -44,12 +44,6 @@ ytd-browse[page-subtype="subscriptions-channels"]:not(:has(.ytr-channel-collecti
     border-radius: 23.15px;
 }
 
-.yt-collections__form {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-
 .yt-collections__form-channels {
     max-height: 200px;
     overflow-y: scroll;

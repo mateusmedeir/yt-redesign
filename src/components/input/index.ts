@@ -1,5 +1,5 @@
 import { uniqueDomId } from '../../utils/dom-id'
-import { createFieldError } from '../form/validation'
+import { createFieldError } from '../form/field-errors'
 
 export function getInputValue(inputWrapper: Element) {
   const value = inputWrapper.querySelector('input')?.value ?? ''
@@ -44,15 +44,11 @@ export function createInput({
   input.type = type
   input.name = name
   input.placeholder = placeholder
-  input.value = defaultValue
+  input.defaultValue = defaultValue
   input.autocomplete = 'off'
   input.setAttribute('data-ytr-field-control', '')
   inputWrapper.appendChild(input)
   inputWrapper.appendChild(createFieldError(name))
-
-  inputWrapper.addEventListener('reset', () => {
-    input.value = defaultValue
-  })
 
   return inputWrapper
 }

@@ -6,8 +6,9 @@ export function pressEnter(input: HTMLInputElement): void {
   })
   if (!input.dispatchEvent(keydown)) return
 
-  const defaultButton = Array.from(
-    input.form!.querySelectorAll('button'),
-  ).find((button) => button.type === 'submit')
+  const defaultButton = Array.from(input.form!.elements).find(
+    (element): element is HTMLButtonElement =>
+      element instanceof HTMLButtonElement && element.type === 'submit',
+  )
   if (!defaultButton?.disabled) defaultButton?.click()
 }
