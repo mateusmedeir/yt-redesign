@@ -11,8 +11,6 @@ interface ButtonBaseOptions {
   title?: string | null
   href?: string | null
   onclick?: ((event: MouseEvent) => void) | null
-  form?: HTMLElement | null
-  validateForm?: ((form: HTMLElement) => boolean) | null
 }
 
 export interface TextButtonOptions extends ButtonBaseOptions {
@@ -43,10 +41,7 @@ export function createButton(options: ButtonOptions): HTMLButtonElement {
     title = null,
     href = null,
     onclick = null,
-    form = null,
-    validateForm = null,
   } = options
-  let initialDisabled = false
 
   const button = document.createElement('button')
   button.type = type
@@ -59,11 +54,6 @@ export function createButton(options: ButtonOptions): HTMLButtonElement {
 
   if (className) {
     button.classList.add(className)
-  }
-
-  if (type === 'submit' && form && validateForm) {
-    initialDisabled = !validateForm(form)
-    button.disabled = initialDisabled
   }
 
   if (icon) {
@@ -81,16 +71,6 @@ export function createButton(options: ButtonOptions): HTMLButtonElement {
     buttonText.classList.add('ytr-button__text')
     buttonText.textContent = options.text
     button.appendChild(buttonText)
-  }
-
-  if (type === 'submit' && form && validateForm) {
-    form.addEventListener('input', () => {
-      button.disabled = !validateForm(form)
-    })
-
-    form.addEventListener('reset', () => {
-      button.disabled = initialDisabled
-    })
   }
 
   button.onclick = (event) => {

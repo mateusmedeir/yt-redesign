@@ -122,3 +122,7 @@ export function toggleChannel(dialog: Element, channelName: string): void {
 
 export const submitForm = (dialog: Element) =>
   dialog.querySelector('form')!.requestSubmit()
+
+export const errorUnder = (dialog: Element, field: string) =>
+  dialog.querySelector(`[data-name='${field}'] .ytr-field__error`)!
+    .textContent

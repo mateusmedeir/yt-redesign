@@ -1,16 +1,17 @@
 import { icons } from '../../utils/assets'
 import { createButton } from '../button'
+import type { FormValidator } from '../form/validation'
 
 export interface DialogOptions {
   title?: string
   content: HTMLElement
   isOpen?: boolean
-  onSubmit?: ((event: SubmitEvent) => void | (() => void)) | null
+  onSubmit?: ((event: SubmitEvent) => void | false | (() => void)) | null
   submitText?: string
   headerAction?: HTMLButtonElement | null
   initialFocus?: 'close' | 'cancel'
   size?: 'regular' | 'compact'
-  validateForm?: ((form: HTMLElement) => boolean) | null
+  bindValidation?: ((form: HTMLFormElement) => FormValidator) | null
 }
 
 export function createDialog({
@@ -22,7 +23,7 @@ export function createDialog({
   headerAction = null,
   initialFocus = 'close',
   size = 'regular',
-  validateForm = null,
+  bindValidation = null,
 }: DialogOptions): HTMLDialogElement {
   const dialog = document.createElement('dialog')
   dialog.classList.add('ytr-dialog')
@@ -41,9 +42,12 @@ export function createDialog({
 
   const dialogWrapper = document.createElement(onSubmit ? 'form' : 'div')
   if (onSubmit) {
+    const validator = bindValidation?.(dialogWrapper as HTMLFormElement)
     dialogWrapper.onsubmit = (event: Event) => {
       event.preventDefault()
+      if (validator && !validator.validate()) return
       const afterClose = onSubmit(event as SubmitEvent)
+      if (afterClose === false) return
       dialog.close()
       afterClose?.()
     }
@@ -131,8 +135,6 @@ export function createDialog({
       text: submitText,
       variant: 'accent',
       type: 'submit',
-      form: dialogWrapper,
-      validateForm,
     })
     dialogFooterButtons.appendChild(dialogFooterButtonSubmit)
   }

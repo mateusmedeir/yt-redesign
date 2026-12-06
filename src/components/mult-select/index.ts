@@ -1,6 +1,7 @@
 import { icons } from '../../utils/assets'
 import { uniqueDomId } from '../../utils/dom-id'
 import { createButton } from '../button'
+import { createFieldError, VALIDATION_FOCUS_EVENT } from '../form/validation'
 
 export interface MultSelectOption {
   label: string
@@ -111,6 +112,7 @@ export function createMultSelect(
   multSelectInput.name = name
   multSelectInput.placeholder = placeholder
   multSelectInput.autocomplete = 'off'
+  multSelectInput.setAttribute('data-ytr-field-control', '')
   multSelect.appendChild(multSelectInput)
 
   const multSelectOptions = document.createElement('ul')
@@ -182,6 +184,10 @@ export function createMultSelect(
   multSelectOptionsEmpty.textContent = 'No results found.'
   multSelectOptions.appendChild(multSelectOptionsEmpty)
 
+  multSelectWrapper.appendChild(createFieldError(name))
+
+  multSelectInput.addEventListener('input', (event) => event.stopPropagation())
+
   multSelectWrapper.addEventListener('reset', () => {
     multSelectOptions.querySelectorAll('li').forEach((option) => {
       option.hidden = false
@@ -235,10 +241,21 @@ export function createMultSelect(
     }
   })
 
-  multSelectInput.addEventListener('focus', () => {
+  const openOptions = () => {
     multSelectOptions.style.maxWidth = `${multSelect.offsetWidth}px`
     multSelect.setAttribute('active', 'true')
+  }
+
+  let focusedByValidation = false
+  multSelectInput.addEventListener(VALIDATION_FOCUS_EVENT, () => {
+    focusedByValidation = true
   })
+  multSelectInput.addEventListener('focus', () => {
+    if (!focusedByValidation) openOptions()
+    focusedByValidation = false
+  })
+  multSelectInput.addEventListener('click', openOptions)
+  multSelectInput.addEventListener('input', openOptions)
 
   multSelectInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.isComposing) event.preventDefault()

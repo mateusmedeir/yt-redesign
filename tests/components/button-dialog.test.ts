@@ -170,4 +170,53 @@ describe('buttons and dialogs', () => {
       }
     },
   )
+
+  it('keeps the dialog open with the typed values when onSubmit returns false', () => {
+    const dialog = createDialog({
+      content: createFormContent([
+        createInput({ label: 'Name', name: 'collection-name' }),
+      ]),
+      onSubmit: () => false,
+    })
+    dialog.showModal()
+    const input = dialog.querySelector('input')!
+    input.value = 'Typed'
+
+    dialog.querySelector('form')!.requestSubmit()
+
+    expect(dialog.open).toBe(true)
+    expect(input.value).toBe('Typed')
+  })
+
+  it('closes the dialog and runs the callback returned by onSubmit', () => {
+    const dialog = createDialog({
+      content: document.createElement('p'),
+      onSubmit: () => () => {
+        document.body.dataset.afterClose = String(dialog.open)
+      },
+    })
+    dialog.showModal()
+
+    dialog.querySelector('form')!.requestSubmit()
+
+    expect(dialog.open).toBe(false)
+    expect(document.body.dataset.afterClose).toBe('false')
+  })
+
+  it('does not call onSubmit while the validation fails', () => {
+    let submitted = false
+    const dialog = createDialog({
+      content: document.createElement('p'),
+      onSubmit: () => {
+        submitted = true
+      },
+      bindValidation: () => ({ validate: () => false }),
+    })
+    dialog.showModal()
+
+    dialog.querySelector('form')!.requestSubmit()
+
+    expect(submitted).toBe(false)
+    expect(dialog.open).toBe(true)
+  })
 })

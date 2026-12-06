@@ -7,9 +7,12 @@ import { icons } from '../../utils/assets'
 import { replaceEntry } from '../../utils/object'
 import { insertAsideCollectionsContent } from '../sidebar/collections-list'
 import { loadChannelToCollectionsMap } from '../subscriptions/channel-map'
-import { channelsNotOffered, updateCollectionChannels } from './channels'
 import { createDeleteButton } from './delete-button'
-import { readCollectionForm } from './form'
+import {
+  bindCollectionValidation,
+  readCollectionForm,
+  resolveCollectionChannels,
+} from './form'
 import {
   type ChannelData,
   collectionsState,
@@ -57,36 +60,24 @@ function focusCollectionControl(name: string | undefined): void {
   control?.focus()
 }
 
-function validateUpdateForm(form: Element): boolean {
-  const { name, oldName, channels, offeredChannels } = readCollectionForm(form)
-  if (!name || !hasCollection(oldName)) return false
-
-  const stored = collectionsState.collections![oldName]!
-  const keepsAChannel =
-    channels.length > 0 ||
-    channelsNotOffered(stored, offeredChannels).length > 0
-  if (!keepsAChannel) return false
-
-  return name === oldName || !isNameTaken(name, oldName)
-}
-
 function submitUpdateForm(event: SubmitEvent): void | (() => void) {
-  const form = event.target as HTMLFormElement
-  if (!validateUpdateForm(form)) return
+  const form = readCollectionForm(event.target as HTMLFormElement)
+  const { name, oldName, rawName } = form
+  if (!hasCollection(oldName)) return
 
-  const { name, oldName, channels, offeredChannels } = readCollectionForm(form)
-  const collections = collectionsState.collections!
+  const keepsStoredName = rawName === oldName && isNameTaken(name, oldName)
+  const key = keepsStoredName ? oldName : name
   saveCollections(
     replaceEntry(
-      collections,
+      collectionsState.collections!,
       oldName,
-      name,
-      updateCollectionChannels(collections[oldName]!, offeredChannels, channels),
+      key,
+      resolveCollectionChannels(form, 'update'),
     ),
   )
 
   upsertCollectionCallback()
-  return () => focusCollectionControl(name)
+  return () => focusCollectionControl(key)
 }
 
 function deleteCollection(name: string): string | undefined {
@@ -137,7 +128,7 @@ function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
     content: formContent,
     onSubmit: submitUpdateForm,
     submitText: 'Save',
-    validateForm: validateUpdateForm,
+    bindValidation: (form) => bindCollectionValidation(form, 'update'),
     headerAction: deleteButton,
   })
 

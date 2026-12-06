@@ -6,10 +6,13 @@ import { createMultSelect } from '../../components/mult-select'
 import { createTabs } from '../../components/tabs'
 import { takeCollectionsPageHandoff } from '../../storage/handoff'
 import { icons } from '../../utils/assets'
-import { buildCollectionChannels } from './channels'
-import { readCollectionForm } from './form'
+import {
+  bindCollectionValidation,
+  readCollectionForm,
+  resolveCollectionChannels,
+} from './form'
 import { openCollectionEditor, upsertCollectionCallback } from './list'
-import { collectionsState, isNameTaken, saveCollections } from './state'
+import { collectionsState, saveCollections } from './state'
 
 function createAddButton(dialog: HTMLDialogElement): HTMLButtonElement {
   return createButton({
@@ -22,19 +25,11 @@ function createAddButton(dialog: HTMLDialogElement): HTMLButtonElement {
   })
 }
 
-function validateAddForm(form: Element): boolean {
-  const { name, channels } = readCollectionForm(form)
-  return !!name && !isNameTaken(name) && channels.length > 0
-}
-
 function submitAddForm(event: SubmitEvent): void {
-  const form = event.target as HTMLFormElement
-  if (!validateAddForm(form)) return
-
-  const { name, channels } = readCollectionForm(form)
+  const form = readCollectionForm(event.target as HTMLFormElement)
   saveCollections({
     ...collectionsState.collections,
-    [name]: buildCollectionChannels(channels),
+    [form.name]: resolveCollectionChannels(form, 'create'),
   })
 
   upsertCollectionCallback()
@@ -67,7 +62,7 @@ function createAddDialog(): HTMLDialogElement {
     content: formContent,
     onSubmit: submitAddForm,
     submitText: 'Create Collection',
-    validateForm: validateAddForm,
+    bindValidation: (form) => bindCollectionValidation(form, 'create'),
   })
 }
 
