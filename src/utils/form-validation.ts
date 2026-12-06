@@ -24,7 +24,7 @@ export function refine<Value, Context = unknown>(
 export const required = (message: string) =>
   refine<string>((value) => value.trim().length > 0, message)
 
-export const maxLength = (max: number, message: string) =>
+export const maxCharacters = (max: number, message: string) =>
   refine<string>((value) => [...value.trim()].length <= max, message)
 
 export const minItems = (min: number, message: string) =>

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  maxLength,
+  maxCharacters,
   minItems,
   refine,
   required,
@@ -18,11 +18,18 @@ interface Values {
 const schema: Schema<Values, { taken: string[] }> = {
   name: [
     required('Name is required'),
-    maxLength(5, 'Name is too long'),
+    maxCharacters(5, 'Name is too long'),
     refine((name, { taken }) => !taken.includes(name), 'Name is taken'),
   ],
   tags: [minItems(1, 'Pick a tag')],
 }
+
+export const rejectedByTheTypeChecker = (): Schema<Values>[] => [
+  // @ts-expect-error text rule on a list field
+  { tags: [maxCharacters(5, 'Too long')] },
+  // @ts-expect-error list rule on a text field
+  { name: [minItems(1, 'Pick one')] },
+]
 
 const validate = (values: Values, taken: string[] = []) =>
   validateSchema(schema, values, { taken })
@@ -45,7 +52,7 @@ describe('validateSchema', () => {
     })
   })
 
-  it('measures required and maxLength on the trimmed value', () => {
+  it('measures required and maxCharacters on the trimmed value', () => {
     expect(validate({ name: '  abc  ', tags: ['a'] }).valid).toBe(true)
     expect(validate({ name: ' 123456 ', tags: ['a'] }).errors.name).toBe(
       'Name is too long',

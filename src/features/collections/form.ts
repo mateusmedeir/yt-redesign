@@ -8,7 +8,7 @@ import {
   getMultSelectValue,
 } from '../../components/mult-select'
 import {
-  maxLength,
+  maxCharacters,
   refine,
   required,
   type Rule,
@@ -72,7 +72,7 @@ const collectionSchema: Schema<CollectionFormValues, CollectionFormContext> = {
   'collection-name': [
     required('Collection name is required'),
     unlessUnchanged(
-      maxLength(
+      maxCharacters(
         MAX_COLLECTION_NAME_LENGTH,
         `Collection name must be ${MAX_COLLECTION_NAME_LENGTH} characters or fewer`,
       ),
