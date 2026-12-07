@@ -1,82 +1,164 @@
 // @vitest-environment node
+import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
 
 import {
-  maxCharacters,
-  minItems,
-  refine,
+  getFormFieldNames,
   required,
-  type Schema,
-  validateSchema,
+  safeParseForm,
 } from '../../src/utils/form-validation'
 
-interface Values {
-  name: string
-  tags: string[]
-}
-
-const schema: Schema<Values, { taken: string[] }> = {
-  name: [
+const schema = v.object({
+  name: v.pipe(
+    v.string(),
     required('Name is required'),
-    maxCharacters(5, 'Name is too long'),
-    refine((name, { taken }) => !taken.includes(name), 'Name is taken'),
-  ],
-  tags: [minItems(1, 'Pick a tag')],
-}
+    v.maxLength(5, 'Name is too long'),
+  ),
+  tags: v.pipe(v.array(v.string()), v.minLength(1, 'Pick a tag')),
+})
 
-export const rejectedByTheTypeChecker = (): Schema<Values>[] => [
-  // @ts-expect-error text rule on a list field
-  { tags: [maxCharacters(5, 'Too long')] },
-  // @ts-expect-error list rule on a text field
-  { name: [minItems(1, 'Pick one')] },
-]
+describe('required', () => {
+  const parse = (input: unknown) =>
+    safeParseForm(v.object({ name: v.pipe(v.string(), required('Required')) }), {
+      name: input,
+    })
 
-const validate = (values: Values, taken: string[] = []) =>
-  validateSchema(schema, values, { taken })
+  it('rejects empty and whitespace-only text, keeping the value as typed', () => {
+    expect(parse('')).toEqual({ success: false, errors: { name: 'Required' } })
+    expect(parse('   ')).toEqual({ success: false, errors: { name: 'Required' } })
+    expect(parse(' a ')).toEqual({ success: true, data: { name: ' a ' } })
+  })
+})
 
-describe('validateSchema', () => {
-  it('is valid without errors when every rule passes', () => {
-    expect(validate({ name: 'ok', tags: ['a'] })).toEqual({
-      valid: true,
+describe('getFormFieldNames', () => {
+  it('lists the fields in declaration order', () => {
+    expect(getFormFieldNames(schema)).toEqual(['name', 'tags'])
+  })
+
+  it('rejects a schema with object-level checks, which have no field to show them on', () => {
+    const piped = v.pipe(
+      v.object({ a: v.string(), b: v.string() }),
+      v.check((data) => data.a !== data.b, 'Must differ'),
+    )
+
+    // @ts-expect-error object-level checks are not form schemas
+    safeParseForm(piped, { a: 'x', b: 'x' })
+  })
+})
+
+describe('safeParseForm', () => {
+  it('returns the typed data when every field passes', () => {
+    const result = safeParseForm(schema, { name: 'Ann', tags: ['a'] })
+
+    expect(result).toEqual({ success: true, data: { name: 'Ann', tags: ['a'] } })
+    if (result.success) {
+      const name: string = result.data.name
+      const tags: string[] = result.data.tags
+      expect([name, tags]).toEqual(['Ann', ['a']])
+    }
+  })
+
+  it('reports only the first failing step of each field and still checks the others', () => {
+    expect(safeParseForm(schema, { name: '   ', tags: [] })).toEqual({
+      success: false,
+      errors: { name: 'Name is required', tags: 'Pick a tag' },
+    })
+    expect(safeParseForm(schema, { name: 'toolong', tags: ['a'] })).toEqual({
+      success: false,
+      errors: { name: 'Name is too long' },
+    })
+  })
+
+  it('fails the field on a wrong type or a missing value', () => {
+    const result = safeParseForm(schema, { name: 4 })
+
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      expect(Object.keys(result.errors)).toEqual(['name', 'tags'])
+    }
+  })
+
+  it('rejects a non-object input without field errors', () => {
+    expect(safeParseForm(schema, null)).toEqual({ success: false, errors: {} })
+    expect(safeParseForm(schema, 'text')).toEqual({
+      success: false,
       errors: {},
     })
   })
 
-  it('reports only the first failing rule of each field', () => {
-    expect(validate({ name: '   ', tags: [] }).errors).toEqual({
-      name: 'Name is required',
-      tags: 'Pick a tag',
+  it('skips later steps of a field after the first failure', () => {
+    const calls: string[] = []
+    const guarded = v.object({
+      name: v.pipe(
+        v.string(),
+        v.check(() => (calls.push('first'), false), 'First'),
+        v.check(() => (calls.push('second'), true), 'Second'),
+      ),
     })
-    expect(validate({ name: 'toolong', tags: ['a'] }).errors).toEqual({
-      name: 'Name is too long',
+
+    expect(safeParseForm(guarded, { name: 'x' })).toEqual({
+      success: false,
+      errors: { name: 'First' },
+    })
+    expect(calls).toEqual(['first'])
+  })
+
+  it('does not run a transform after a failed check and hands over the transformed output', () => {
+    let transforms = 0
+    const piped = v.object({
+      tags: v.pipe(
+        v.array(v.string()),
+        v.check((tags) => tags.length > 0, 'Pick a tag'),
+        v.transform((tags) => (transforms++, { count: tags.length })),
+        v.check((resolved) => resolved.count < 3, 'Too many'),
+      ),
+    })
+
+    expect(safeParseForm(piped, { tags: [] })).toEqual({
+      success: false,
+      errors: { tags: 'Pick a tag' },
+    })
+    expect(transforms).toBe(0)
+    expect(safeParseForm(piped, { tags: ['a', 'b', 'c'] })).toEqual({
+      success: false,
+      errors: { tags: 'Too many' },
+    })
+    expect(safeParseForm(piped, { tags: ['a'] })).toEqual({
+      success: true,
+      data: { tags: { count: 1 } },
     })
   })
 
-  it('measures required and maxCharacters on the trimmed value', () => {
-    expect(validate({ name: '  abc  ', tags: ['a'] }).valid).toBe(true)
-    expect(validate({ name: ' 123456 ', tags: ['a'] }).errors.name).toBe(
-      'Name is too long',
-    )
+  it('reads the live state in a check on every parse', () => {
+    let taken = false
+    const live = v.object({
+      name: v.pipe(
+        v.string(),
+        v.check(() => !taken, 'Taken'),
+      ),
+    })
+
+    expect(safeParseForm(live, { name: 'a' }).success).toBe(true)
+    taken = true
+    expect(safeParseForm(live, { name: 'a' }).success).toBe(false)
   })
 
-  it('counts characters by code point, not UTF-16 unit', () => {
-    expect(validate({ name: '😀😀😀😀😀', tags: ['a'] }).valid).toBe(true)
-    expect(validate({ name: '😀😀😀😀😀😀', tags: ['a'] }).errors.name).toBe(
-      'Name is too long',
-    )
+  it('keeps the first message when two issues hit the same field', () => {
+    const result = safeParseForm(schema, { name: 'Ann', tags: ['x', 3, 4] })
+
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      expect(result.errors.tags).toContain('received 3')
+      expect(result.errors.tags).not.toContain('received 4')
+    }
   })
 
-  it('passes the live context to refine on every call', () => {
-    const values = { name: 'abc', tags: ['a'] }
+  it('reports a field named like an Object.prototype member', () => {
+    const odd = v.object({ toString: v.pipe(v.string(), required('Required')) })
 
-    expect(validate(values).valid).toBe(true)
-    expect(validate(values, ['abc']).errors).toEqual({ name: 'Name is taken' })
-  })
-
-  it('skips fields without rules', () => {
-    expect(
-      validateSchema<Values, null>({ tags: [minItems(1, 'Pick')] }, { name: '', tags: ['a'] }, null)
-        .valid,
-    ).toBe(true)
+    expect(safeParseForm(odd, { toString: '' })).toEqual({
+      success: false,
+      errors: { toString: 'Required' },
+    })
   })
 })

@@ -1,25 +1,29 @@
+import type * as v from 'valibot'
+
 import { uniqueDomId } from '../../utils/dom-id'
-import { bindFormValidation, type FormValidationOptions } from './validation'
+import type { FormSchema } from '../../utils/form-validation'
+import { bindFormValidation } from './validation'
 
 interface FormOptions {
   fields: HTMLElement[]
 }
 
-export interface ValidatedFormOptions<Values, Context> extends FormOptions {
-  validation: FormValidationOptions<Values, Context>
-  onSubmit: (values: Values, context: Context, event: SubmitEvent) => void
+export interface ValidatedFormOptions<Schema extends FormSchema>
+  extends FormOptions {
+  schema: Schema
+  onSubmit: (values: v.InferOutput<Schema>, event: SubmitEvent) => void
 }
 
 export interface PlainFormOptions extends FormOptions {
   onSubmit: (event: SubmitEvent) => void
 }
 
-export function createForm<Values, Context>(
-  options: ValidatedFormOptions<Values, Context>,
+export function createForm<Schema extends FormSchema>(
+  options: ValidatedFormOptions<Schema>,
 ): HTMLFormElement
 export function createForm(options: PlainFormOptions): HTMLFormElement
-export function createForm<Values, Context>(
-  options: ValidatedFormOptions<Values, Context> | PlainFormOptions,
+export function createForm<Schema extends FormSchema>(
+  options: ValidatedFormOptions<Schema> | PlainFormOptions,
 ): HTMLFormElement {
   const form = document.createElement('form')
   form.classList.add('ytr-form')
@@ -31,12 +35,12 @@ export function createForm<Values, Context>(
     form.appendChild(field)
   })
 
-  if ('validation' in options) {
-    const validator = bindFormValidation(form, options.validation)
+  if ('schema' in options) {
+    const validator = bindFormValidation(form, options.schema)
     form.addEventListener('submit', (event) => {
       event.preventDefault()
-      const { valid, values, context } = validator.validate()
-      if (valid) options.onSubmit(values, context, event as SubmitEvent)
+      const result = validator.validate()
+      if (result.success) options.onSubmit(result.data, event as SubmitEvent)
     })
   } else {
     form.addEventListener('submit', (event) => {
