@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createButton } from '../../src/components/button'
 import { createDialog } from '../../src/components/dialog'
@@ -25,6 +25,11 @@ export const rejectedByTheTypeChecker = () => [
   // @ts-expect-error text button with size icon
   createButton({ text: 'Close', size: 'icon' }),
 ]
+
+function clickBackdrop(dialog: HTMLDialogElement) {
+  dialog.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+  dialog.click()
+}
 
 function createFormDialog(headerActions: HTMLElement[] = []) {
   const form = createForm({
@@ -231,7 +236,7 @@ describe('buttons and dialogs', () => {
     it('closes the dialog', () => {
       const dialog = dialogWith(document.createElement('p'))
 
-      dialog.click()
+      clickBackdrop(dialog)
 
       expect(dialog.open).toBe(false)
     })
@@ -257,11 +262,11 @@ describe('buttons and dialogs', () => {
       )!
 
       toggle.click()
-      dialog.click()
+      clickBackdrop(dialog)
       expect(dialog.open).toBe(true)
       expect(toggle.getAttribute('aria-expanded')).toBe('false')
 
-      dialog.click()
+      clickBackdrop(dialog)
       expect(dialog.open).toBe(false)
     })
 
@@ -275,11 +280,109 @@ describe('buttons and dialogs', () => {
       const dialog = dialogWith(content)
 
       popup.setAttribute('aria-expanded', 'true')
-      dialog.click()
+      clickBackdrop(dialog)
       expect(dialog.open).toBe(true)
 
       popup.setAttribute('aria-expanded', 'false')
+      clickBackdrop(dialog)
+      expect(dialog.open).toBe(false)
+    })
+  })
+
+  describe('drag from inside the dialog to the backdrop', () => {
+    it('keeps the dialog open and the typed value', () => {
+      const form = createForm({
+        fields: [createInput({ label: 'Name', name: 'name' })],
+        onSubmit: () => {},
+      })
+      const dialog = createDialog({ content: form, onClose: () => form.reset() })
+      dialog.showModal()
+      const input = form.querySelector('input')!
+      input.value = 'typed'
+
+      input.dispatchEvent(new Event('pointerdown', { bubbles: true }))
       dialog.click()
+
+      expect(dialog.open).toBe(true)
+      expect(input.value).toBe('typed')
+    })
+
+    it('keeps the dialog open when the press starts on the backdrop and ends inside', () => {
+      const dialog = createDialog({ content: document.createElement('p') })
+      dialog.showModal()
+
+      dialog.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      dialog
+        .querySelector('.ytr-dialog-wrapper')!
+        .dispatchEvent(new Event('pointerup', { bubbles: true }))
+      dialog.click()
+
+      expect(dialog.open).toBe(true)
+    })
+
+    it('closes when the press starts and ends on the backdrop', () => {
+      const dialog = createDialog({ content: document.createElement('p') })
+      dialog.showModal()
+
+      dialog.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      dialog.dispatchEvent(new Event('pointerup', { bubbles: true }))
+      dialog.click()
+
+      expect(dialog.open).toBe(false)
+    })
+
+    it('does not carry a press over a close into the next backdrop click', () => {
+      const dialog = createDialog({ content: document.createElement('p') })
+      dialog.showModal()
+      dialog.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      dialog.close()
+      dialog.showModal()
+
+      dialog.click()
+
+      expect(dialog.open).toBe(true)
+    })
+  })
+
+  describe('abort signal', () => {
+    it('closes an open dialog and removes it from the page', () => {
+      const controller = new AbortController()
+      const dialog = createDialog({
+        content: document.createElement('p'),
+        isOpen: true,
+        signal: controller.signal,
+      })
+      expect(dialog.open).toBe(true)
+
+      controller.abort()
+
+      expect(dialog.open).toBe(false)
+      expect(dialog.isConnected).toBe(false)
+    })
+
+    it('stops listening to the signal once the dialog is closed and removed', () => {
+      const controller = new AbortController()
+      const removeListener = vi.spyOn(controller.signal, 'removeEventListener')
+      const dialog = createDialog({
+        content: document.createElement('p'),
+        isOpen: true,
+        signal: controller.signal,
+        onClose: () => dialog.remove(),
+      })
+
+      dialog.close()
+
+      expect(removeListener).toHaveBeenCalledWith('abort', expect.any(Function))
+    })
+
+    it('neither attaches nor opens a dialog for an aborted signal', () => {
+      const dialog = createDialog({
+        content: document.createElement('p'),
+        isOpen: true,
+        signal: AbortSignal.abort(),
+      })
+
+      expect(dialog.isConnected).toBe(false)
       expect(dialog.open).toBe(false)
     })
   })

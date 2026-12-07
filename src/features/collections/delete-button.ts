@@ -7,7 +7,10 @@ function openDeleteConfirmation(
   collectionName: string,
   trigger: HTMLButtonElement,
   onConfirmed: () => void,
+  signal?: AbortSignal,
 ): void {
+  if (signal?.aborted) return
+
   const message = document.createElement('p')
   message.classList.add('ytr-collections__delete-message')
   const name = document.createElement('strong')
@@ -42,8 +45,10 @@ function openDeleteConfirmation(
     ],
     onClose: () => {
       confirmation.remove()
-      if (confirmation.returnValue !== 'confirm') trigger.focus()
+      if (confirmation.returnValue !== 'confirm' && !signal?.aborted)
+        trigger.focus()
     },
+    signal,
   })
   confirmation.setAttribute('aria-describedby', message.id)
   confirmation.showModal()
@@ -52,6 +57,7 @@ function openDeleteConfirmation(
 export function createDeleteButton(
   collectionName: string,
   onConfirmed: () => void,
+  signal?: AbortSignal,
 ): HTMLButtonElement {
   const button = createButton({
     icon: icons.delete(),
@@ -61,7 +67,7 @@ export function createDeleteButton(
     size: 'icon',
     className: 'ytr-collections__delete',
     onclick: () =>
-      openDeleteConfirmation(collectionName, button, onConfirmed),
+      openDeleteConfirmation(collectionName, button, onConfirmed, signal),
   })
 
   return button

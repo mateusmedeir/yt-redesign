@@ -47,6 +47,8 @@ export function readFieldValue(field: Element): unknown {
   if (read) return read()
   const control = field.querySelector<
     HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-  >('input, textarea, select')
+  >(
+    'input:not([type="checkbox"]):not([type="radio"]), textarea, select:not([multiple])',
+  )
   return control?.value ?? ''
 }

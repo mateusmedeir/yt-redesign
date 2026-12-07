@@ -18,7 +18,7 @@ function createAddButton(dialog: HTMLDialogElement): HTMLButtonElement {
   })
 }
 
-function createAddDialog(): HTMLDialogElement {
+function createAddDialog(signal?: AbortSignal): HTMLDialogElement {
   const form = createCollectionForm({
     intent: 'create',
     onSubmit: ({ name, channels }) => {
@@ -26,6 +26,7 @@ function createAddDialog(): HTMLDialogElement {
       upsertCollectionCallback()
       dialog.close()
     },
+    signal,
   })
 
   const dialog = createDialog({
@@ -45,15 +46,16 @@ function createAddDialog(): HTMLDialogElement {
       }),
     ],
     onClose: () => form.reset(),
+    signal,
   })
   return dialog
 }
 
-function createAddSection(): HTMLDivElement {
+function createAddSection(signal?: AbortSignal): HTMLDivElement {
   const addWrapper = document.createElement('div')
   addWrapper.classList.add('yt-collections__add-wrapper')
 
-  const dialog = createAddDialog()
+  const dialog = createAddDialog(signal)
 
   const button = createAddButton(dialog)
   addWrapper.appendChild(button)
@@ -78,7 +80,12 @@ function applyHandoff(page: Element, header: Element): void {
   })
 }
 
-export function collectionsPageHeader(wrapper: Element): boolean {
+export function collectionsPageHeader(
+  wrapper: Element,
+  signal?: AbortSignal,
+): boolean {
+  if (signal?.aborted) return false
+
   const header = wrapper.querySelector(
     '.ytd-page-manager #header #page-header-container',
   )
@@ -97,6 +104,9 @@ export function collectionsPageHeader(wrapper: Element): boolean {
   const headerWrapper = document.createElement('div')
   headerWrapper.classList.add('ytr-channel-collections__header')
   header.appendChild(headerWrapper)
+  signal?.addEventListener('abort', () => headerWrapper.remove(), {
+    once: true,
+  })
 
   const headerTabs = createTabs({
     name: 'channel-collection-tabs',
@@ -114,7 +124,7 @@ export function collectionsPageHeader(wrapper: Element): boolean {
   })
   headerWrapper.appendChild(headerTabs)
 
-  headerWrapper.appendChild(createAddSection())
+  headerWrapper.appendChild(createAddSection(signal))
   applyHandoff(wrapper, headerWrapper)
 
   return true

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createCollapsible } from '../../src/components/collapsible-button'
+import { upsertCollectionCallback } from '../../src/features/collections/list'
 import { collectionsState } from '../../src/features/collections/state'
 import { icons } from '../../src/utils/assets'
 import { pressEnter } from '../implicit-submission'
@@ -71,6 +72,20 @@ describe('pressing Enter in a collection dialog', () => {
     expect(storedCollections()).toEqual(STORED)
   })
 
+  it('does nothing on a channel checkbox', () => {
+    mountChannelsPage()
+    const dialog = openManageDialog('Second')
+    typeName(dialog, 'Renamed')
+    const checkbox = dialog.querySelector<HTMLInputElement>(
+      '.ytr-mult-select__option input[type="checkbox"]',
+    )!
+
+    pressEnter(checkbox)
+
+    expect(dialog.open).toBe(true)
+    expect(storedCollections()).toEqual(STORED)
+  })
+
   it('submits a valid form from the Name input', () => {
     mountChannelsPage()
     const dialog = openManageDialog('Second')
@@ -80,6 +95,50 @@ describe('pressing Enter in a collection dialog', () => {
 
     expect(dialog.open).toBe(false)
     expect(storedNames()).toEqual(['First', 'Renamed', 'Third'])
+  })
+})
+
+describe('unmounting the page', () => {
+  const dialogCount = () => document.querySelectorAll('dialog.ytr-dialog').length
+
+  it('keeps one dialog per collection however often a collection is saved', () => {
+    mountChannelsPage()
+    const initialCount = dialogCount()
+
+    for (const name of ['First', 'Second']) {
+      const dialog = openManageDialog(name)
+      toggleChannel(dialog, 'Channel D')
+      buttonByText(dialog, 'Save').click()
+    }
+
+    expect(initialCount).toBe(1 + Object.keys(STORED).length)
+    expect(dialogCount()).toBe(initialCount)
+  })
+
+  it('removes the header, the list, every dialog and an open confirmation', () => {
+    mountChannelsPage()
+    const confirmation = openConfirmationIn(openManageDialog('Second'))
+    expect(confirmation.open).toBe(true)
+
+    unmountCollectionsPage()
+
+    expect(dialogCount()).toBe(0)
+    expect(confirmation.open).toBe(false)
+    expect(
+      document.querySelector('.ytr-channel-collections__header'),
+    ).toBeNull()
+    expect(document.querySelector('.yt-collections__collections')).toBeNull()
+  })
+
+  it('does not rebuild the list after a save that follows the unmount', () => {
+    mountChannelsPage()
+    const dialog = openManageDialog('Second')
+    unmountCollectionsPage()
+
+    upsertCollectionCallback()
+
+    expect(dialog.isConnected).toBe(false)
+    expect(document.querySelector('.yt-collections__collections')).toBeNull()
   })
 })
 
@@ -260,7 +319,13 @@ describe('deleting a collection', () => {
   describe.each<[string, (confirmation: HTMLDialogElement) => void]>([
     ['Cancel', (dialog) => buttonByText(dialog, 'Cancel').click()],
     ['a native close, as on Escape', (dialog) => dialog.close()],
-    ['a backdrop click', (dialog) => dialog.click()],
+    [
+      'a backdrop click',
+      (dialog) => {
+        dialog.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+        dialog.click()
+      },
+    ],
     [
       'the close button',
       (dialog) =>

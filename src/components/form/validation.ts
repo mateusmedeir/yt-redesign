@@ -7,6 +7,7 @@ import {
   type SafeParseResult,
   safeParseForm,
 } from '../../utils/form-validation'
+import { logger } from '../../utils/logger'
 import { readFieldValue, setFieldError } from './field-errors'
 
 export interface FormValidator<Output> {
@@ -62,6 +63,11 @@ export function bindFormValidation<Schema extends FormSchema>(
     render(result.success ? {} : result.errors)
   }
 
+  const missingFields = fieldNames.filter((name) => !fieldOf(name))
+  if (missingFields.length > 0) {
+    logger.warn('form: schema fields missing from DOM', missingFields)
+  }
+
   form.addEventListener('input', markEdited)
   form.addEventListener('reset', () => {
     submitted = false
@@ -75,9 +81,13 @@ export function bindFormValidation<Schema extends FormSchema>(
       const result = check()
       render(result.success ? {} : result.errors)
       if (!result.success) {
-        const firstInvalid = fieldNames.find((name) => result.errors[name])
-        const field = firstInvalid && fieldOf(firstInvalid)
-        const control = field?.querySelector<HTMLElement>(
+        const firstInvalidField = Array.from(
+          form.querySelectorAll('[data-name]'),
+        ).find((field) => {
+          const name = field.getAttribute('data-name')
+          return name !== null && Object.hasOwn(result.errors, name)
+        })
+        const control = firstInvalidField?.querySelector<HTMLElement>(
           '[data-ytr-field-control]',
         )
         control?.dispatchEvent(new Event(VALIDATION_FOCUS_EVENT))

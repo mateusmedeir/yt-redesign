@@ -46,6 +46,28 @@ describe('select popup state', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
   })
 
+  it('stays open after an outside click once its signal aborts', () => {
+    const controller = new AbortController()
+    const select = createSelect(
+      'Sort',
+      'sort',
+      [{ label: 'Newest', value: 'new' }],
+      'new',
+      undefined,
+      controller.signal,
+    )
+    document.body.appendChild(select)
+    const toggle = select.querySelector<HTMLInputElement>(
+      '.ytr-select__button-input',
+    )!
+    toggle.click()
+
+    controller.abort()
+    document.body.click()
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  })
+
   it('collapses after picking an option with the mouse', () => {
     const { select, toggle } = mountSelect()
     toggle.click()
