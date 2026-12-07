@@ -35,3 +35,18 @@ export function setFieldError(
   }
   if (error.textContent !== (message ?? '')) error.textContent = message ?? ''
 }
+
+const fieldReaders = new WeakMap<Element, () => unknown>()
+
+export function registerFieldReader(field: Element, read: () => unknown): void {
+  fieldReaders.set(field, read)
+}
+
+export function readFieldValue(field: Element): unknown {
+  const read = fieldReaders.get(field)
+  if (read) return read()
+  const control = field.querySelector<
+    HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+  >('input, textarea, select')
+  return control?.value ?? ''
+}

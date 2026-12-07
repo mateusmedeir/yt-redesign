@@ -1,7 +1,7 @@
 import { icons } from '../../utils/assets'
 import { uniqueDomId } from '../../utils/dom-id'
 import { createButton } from '../button'
-import { createFieldError } from '../form/field-errors'
+import { createFieldError, registerFieldReader } from '../form/field-errors'
 import { VALIDATION_FOCUS_EVENT } from '../form/validation'
 
 export interface MultSelectOption {
@@ -30,15 +30,6 @@ export function getMultSelectValue(multSelectWrapper: Element) {
     value: selectedValues,
     defaultValue,
   }
-}
-
-export function getMultSelectOptionValues(multSelectWrapper: Element) {
-  return Array.from(
-    multSelectWrapper.querySelectorAll<HTMLInputElement>(
-      '.ytr-mult-select__option input',
-    ),
-    (input) => input.value,
-  )
 }
 
 function createSelectedOption(
@@ -111,7 +102,6 @@ export function createMultSelect(
   multSelectInput.classList.add('ytr-mult-select__input')
   multSelectInput.id = searchInputId
   multSelectInput.type = 'text'
-  multSelectInput.name = name
   multSelectInput.placeholder = placeholder
   multSelectInput.autocomplete = 'off'
   multSelectInput.setAttribute('data-ytr-field-control', '')
@@ -189,6 +179,14 @@ export function createMultSelect(
   multSelectOptions.appendChild(multSelectOptionsEmpty)
 
   multSelectWrapper.appendChild(createFieldError(name))
+  registerFieldReader(multSelectWrapper, () =>
+    Array.from(
+      multSelectWrapper.querySelectorAll<HTMLInputElement>(
+        '.ytr-mult-select__option input:checked',
+      ),
+      (input) => input.value,
+    ),
+  )
 
   multSelectInput.addEventListener('input', (event) => event.stopPropagation())
 

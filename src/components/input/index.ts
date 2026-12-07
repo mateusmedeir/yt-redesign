@@ -1,5 +1,5 @@
 import { uniqueDomId } from '../../utils/dom-id'
-import { createFieldError } from '../form/field-errors'
+import { createFieldError, registerFieldReader } from '../form/field-errors'
 
 export function getInputValue(inputWrapper: Element) {
   const value = inputWrapper.querySelector('input')?.value ?? ''
@@ -49,6 +49,7 @@ export function createInput({
   input.setAttribute('data-ytr-field-control', '')
   inputWrapper.appendChild(input)
   inputWrapper.appendChild(createFieldError(name))
+  registerFieldReader(inputWrapper, () => input.value)
 
   return inputWrapper
 }

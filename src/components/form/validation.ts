@@ -1,42 +1,46 @@
-import {
-  type FieldErrors,
-  type Schema,
-  validateSchema,
+import type {
+  FieldErrors,
+  ObjectSchema,
+  SafeParseResult,
 } from '../../utils/form-validation'
-import { setFieldError } from './field-errors'
+import { readFieldValue, setFieldError } from './field-errors'
 
-export interface FormValidationOptions<Values, Context> {
-  read: (form: HTMLFormElement) => { values: Values; context: Context }
-  schema: Schema<Values, Context>
-}
-
-export interface FormValidator<Values, Context> {
-  validate: () => { valid: boolean; values: Values; context: Context }
+export interface FormValidator<Output> {
+  validate: () => SafeParseResult<Output>
 }
 
 export const VALIDATION_FOCUS_EVENT = 'ytr-validation-focus'
 
-export function bindFormValidation<Values, Context>(
+export function bindFormValidation<Output>(
   form: HTMLFormElement,
-  { read, schema }: FormValidationOptions<Values, Context>,
-): FormValidator<Values, Context> {
-  const fieldNames = Object.keys(schema) as (keyof Values & string)[]
+  schema: ObjectSchema<Output>,
+): FormValidator<Output> {
+  const fieldNames = schema.fields
   const edited = new Set<string>()
   let submitted = false
 
   const fieldOf = (name: string) =>
     form.querySelector(`[data-name="${CSS.escape(name)}"]`)
 
+  const readValues = () => {
+    const raw: Record<string, unknown> = {}
+    for (const name of fieldNames) {
+      const field = fieldOf(name)
+      raw[name] = field ? readFieldValue(field) : undefined
+    }
+    return raw
+  }
+
   const nameOfFieldContaining = (target: EventTarget | null) => {
     const wrapper =
       target instanceof Element ? target.closest('[data-name]') : null
     const name = wrapper?.getAttribute('data-name')
-    return name && fieldNames.includes(name as keyof Values & string)
+    return name && fieldNames.includes(name as keyof Output & string)
       ? name
       : null
   }
 
-  const render = (errors: FieldErrors<Values>) => {
+  const render = (errors: FieldErrors<Output>) => {
     fieldNames.forEach((name) => {
       const showing = submitted || edited.has(name)
       const field = fieldOf(name)
@@ -44,15 +48,13 @@ export function bindFormValidation<Values, Context>(
     })
   }
 
-  const check = () => {
-    const { values, context } = read(form)
-    return { ...validateSchema(schema, values, context), values, context }
-  }
+  const check = () => schema.safeParse(readValues())
 
   const markEdited = (event: Event) => {
     const name = nameOfFieldContaining(event.target)
     if (name) edited.add(name)
-    render(check().errors)
+    const result = check()
+    render(result.success ? {} : result.errors)
   }
 
   form.addEventListener('input', markEdited)
@@ -65,10 +67,10 @@ export function bindFormValidation<Values, Context>(
   return {
     validate() {
       submitted = true
-      const { valid, errors, values, context } = check()
-      render(errors)
-      if (!valid) {
-        const firstInvalid = fieldNames.find((name) => errors[name])
+      const result = check()
+      render(result.success ? {} : result.errors)
+      if (!result.success) {
+        const firstInvalid = fieldNames.find((name) => result.errors[name])
         const field = firstInvalid && fieldOf(firstInvalid)
         const control = field?.querySelector<HTMLElement>(
           '[data-ytr-field-control]',
@@ -76,7 +78,7 @@ export function bindFormValidation<Values, Context>(
         control?.dispatchEvent(new Event(VALIDATION_FOCUS_EVENT))
         control?.focus()
       }
-      return { valid, values, context }
+      return result
     },
   }
 }

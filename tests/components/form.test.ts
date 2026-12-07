@@ -1,39 +1,32 @@
 import { describe, expect, it } from 'vitest'
 
 import { createForm } from '../../src/components/form'
+import {
+  readFieldValue,
+  registerFieldReader,
+} from '../../src/components/form/field-errors'
 import { createInput } from '../../src/components/input'
 import { createMultSelect } from '../../src/components/mult-select'
-import { minItems, required } from '../../src/utils/form-validation'
+import * as v from '../../src/utils/form-validation'
 
 function mountForm() {
   const name = createInput({ label: 'Name', name: 'name' })
   const tags = createMultSelect('Tags', 'tags', 'Search', [
     { label: 'Alpha', value: 'Alpha' },
   ])
-  const submissions: { name: string; tags: number }[] = []
+  const submissions: { name: string; tags: string[] }[] = []
   const reads: number[] = []
+  registerFieldReader(name, () => {
+    reads.push(reads.length)
+    return name.querySelector('input')!.value
+  })
   const form = createForm({
     fields: [name, tags],
-    validation: {
-      read: () => {
-        reads.push(reads.length)
-        return {
-          values: {
-            name: name.querySelector('input')!.value,
-            tags: Array.from(
-              tags.querySelectorAll('.ytr-mult-select__option input:checked'),
-            ),
-          },
-          context: null,
-        }
-      },
-      schema: {
-        name: [required('Name is required')],
-        tags: [minItems(1, 'Pick a tag')],
-      },
-    },
-    onSubmit: (values) =>
-      submissions.push({ name: values.name, tags: values.tags.length }),
+    schema: v.object({
+      name: v.string().required('Name is required'),
+      tags: v.array(v.string()).min(1, 'Pick a tag'),
+    }),
+    onSubmit: (values) => submissions.push(values),
   })
   document.body.appendChild(form)
 
@@ -56,7 +49,7 @@ function mountForm() {
   return { form, submit, field, type, tags, submissions, reads }
 }
 
-describe('createForm with validation', () => {
+describe('createForm with a schema', () => {
   it('shows no error when the form opens', () => {
     const { field } = mountForm()
 
@@ -146,7 +139,7 @@ describe('createForm with validation', () => {
 
     submit()
 
-    expect(submissions).toEqual([{ name: 'Fresh', tags: 1 }])
+    expect(submissions).toEqual([{ name: 'Fresh', tags: ['Alpha'] }])
     expect(field('name').error.textContent).toBe('')
     expect(field('tags').error.textContent).toBe('')
   })
@@ -218,7 +211,7 @@ describe('createForm with validation', () => {
     )
   })
 
-  it('reads the form once for each validation and hands the same read to onSubmit', () => {
+  it('reads each field once for each validation and hands the parsed values to onSubmit', () => {
     const { submit, type, tags, reads, submissions } = mountForm()
     type('Fresh')
     tags.querySelector<HTMLInputElement>('.ytr-mult-select__option input')!.click()
@@ -227,7 +220,7 @@ describe('createForm with validation', () => {
     submit()
 
     expect(reads).toEqual([0])
-    expect(submissions).toEqual([{ name: 'Fresh', tags: 1 }])
+    expect(submissions).toEqual([{ name: 'Fresh', tags: ['Alpha'] }])
   })
 
   it('focuses the multi-select search without opening its options after a failed submit', () => {
@@ -282,6 +275,115 @@ describe('createForm with validation', () => {
     search.focus()
 
     expect(multSelect.getAttribute('active')).toBe('true')
+  })
+})
+
+describe('field readers', () => {
+  it('reads the value a component registered for its field', () => {
+    const wrapper = document.createElement('div')
+    wrapper.innerHTML = '<input value="native">'
+    registerFieldReader(wrapper, () => ['custom'])
+
+    expect(readFieldValue(wrapper)).toEqual(['custom'])
+  })
+
+  it.each([
+    ['input', '<input value="typed">', 'typed'],
+    ['textarea', '<textarea>long text</textarea>', 'long text'],
+    [
+      'select',
+      '<select><option value="a">A</option><option value="b" selected>B</option></select>',
+      'b',
+    ],
+  ])('falls back to the native value of a %s', (_name, html, expected) => {
+    const wrapper = document.createElement('div')
+    wrapper.innerHTML = html
+
+    expect(readFieldValue(wrapper)).toBe(expected)
+  })
+
+  it('falls back to an empty string when the field has no control', () => {
+    expect(readFieldValue(document.createElement('div'))).toBe('')
+  })
+
+  it('reads a multi-select as the list of its checked values, not its search text', () => {
+    const tags = createMultSelect('Tags', 'tags', 'Search', [
+      { label: 'Alpha', value: 'Alpha', checked: true },
+      { label: 'Beta', value: 'Beta' },
+    ])
+    tags.querySelector<HTMLInputElement>('.ytr-mult-select__input')!.value = 'be'
+
+    expect(readFieldValue(tags)).toEqual(['Alpha'])
+    expect(tags.querySelector('.ytr-mult-select__input')!.hasAttribute('name')).toBe(false)
+  })
+
+  it('does not parse the default value of a multi-select when reading it', () => {
+    const tags = createMultSelect('Tags', 'tags', 'Search', [
+      { label: 'Alpha', value: 'Alpha', checked: true },
+    ])
+    tags.setAttribute('data-default-value', '{not json')
+
+    expect(readFieldValue(tags)).toEqual(['Alpha'])
+  })
+
+  it('reads an input as the text it holds', () => {
+    const name = createInput({ label: 'Name', name: 'name', defaultValue: 'Gaming' })
+
+    expect(readFieldValue(name)).toBe('Gaming')
+  })
+})
+
+describe('createForm onSubmit', () => {
+  it('receives the parsed values and the submit event', () => {
+    const received: { values: { count: number }; event: SubmitEvent }[] = []
+    const form = createForm({
+      fields: [createInput({ label: 'Name', name: 'name', defaultValue: 'abc' })],
+      schema: v.object({
+        name: v.string().transform((value) => ({ count: value.length })),
+      }),
+      onSubmit: ({ name }, event) => received.push({ values: name, event }),
+    })
+    document.body.appendChild(form)
+
+    form.requestSubmit()
+
+    expect(received).toHaveLength(1)
+    expect(received[0]!.values).toEqual({ count: 3 })
+    expect(received[0]!.event.defaultPrevented).toBe(true)
+  })
+
+  it('does not throw nor call onSubmit when a schema field is not in the DOM', () => {
+    let calls = 0
+    const name = createInput({ label: 'Name', name: 'name', defaultValue: 'ok' })
+    const form = createForm({
+      fields: [name],
+      schema: v.object({
+        name: v.string().required('Required'),
+        missing: v.string(),
+      }),
+      onSubmit: () => calls++,
+    })
+    document.body.appendChild(form)
+
+    expect(() => form.requestSubmit()).not.toThrow()
+    expect(() =>
+      name.querySelector('input')!.dispatchEvent(new Event('input', { bubbles: true })),
+    ).not.toThrow()
+    expect(calls).toBe(0)
+  })
+
+  it('is not called while a field is invalid', () => {
+    let calls = 0
+    const form = createForm({
+      fields: [createInput({ label: 'Name', name: 'name' })],
+      schema: v.object({ name: v.string().required('Required') }),
+      onSubmit: () => calls++,
+    })
+    document.body.appendChild(form)
+
+    form.requestSubmit()
+
+    expect(calls).toBe(0)
   })
 })
 
