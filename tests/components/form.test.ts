@@ -1,3 +1,4 @@
+import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
 
 import { createForm } from '../../src/components/form'
@@ -7,8 +8,6 @@ import {
 } from '../../src/components/form/field-errors'
 import { createInput } from '../../src/components/input'
 import { createMultSelect } from '../../src/components/mult-select'
-import * as v from 'valibot'
-
 import { required } from '../../src/utils/form-validation'
 
 function mountForm() {

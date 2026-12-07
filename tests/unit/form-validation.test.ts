@@ -4,13 +4,16 @@ import { describe, expect, it } from 'vitest'
 
 import {
   getFormFieldNames,
-  maxCodePoints,
   required,
   safeParseForm,
 } from '../../src/utils/form-validation'
 
 const schema = v.object({
-  name: v.pipe(v.string(), required('Name is required'), maxCodePoints(5, 'Name is too long')),
+  name: v.pipe(
+    v.string(),
+    required('Name is required'),
+    v.maxLength(5, 'Name is too long'),
+  ),
   tags: v.pipe(v.array(v.string()), v.minLength(1, 'Pick a tag')),
 })
 
@@ -27,34 +30,19 @@ describe('required', () => {
   })
 })
 
-describe('maxCodePoints', () => {
-  const parse = (input: string) =>
-    safeParseForm(
-      v.object({ name: v.pipe(v.string(), maxCodePoints(5, 'Too long')) }),
-      { name: input },
-    ).success
-
-  it('counts by code point, not UTF-16 unit', () => {
-    expect(parse('😀😀😀😀😀')).toBe(true)
-    expect(parse('😀😀😀😀😀😀')).toBe(false)
-  })
-})
-
 describe('getFormFieldNames', () => {
   it('lists the fields in declaration order', () => {
     expect(getFormFieldNames(schema)).toEqual(['name', 'tags'])
   })
 
-  it('reads the fields of a schema whose pipe starts with the object', () => {
+  it('rejects a schema with object-level checks, which have no field to show them on', () => {
     const piped = v.pipe(
       v.object({ a: v.string(), b: v.string() }),
-      v.forward(
-        v.check((data) => data.a !== data.b, 'Must differ'),
-        ['b'],
-      ),
+      v.check((data) => data.a !== data.b, 'Must differ'),
     )
 
-    expect(getFormFieldNames(piped)).toEqual(['a', 'b'])
+    // @ts-expect-error object-level checks are not form schemas
+    safeParseForm(piped, { a: 'x', b: 'x' })
   })
 })
 
@@ -90,9 +78,12 @@ describe('safeParseForm', () => {
     }
   })
 
-  it('fails every field on a non-object input', () => {
-    expect(safeParseForm(schema, null).success).toBe(false)
-    expect(safeParseForm(schema, 'text').success).toBe(false)
+  it('rejects a non-object input without field errors', () => {
+    expect(safeParseForm(schema, null)).toEqual({ success: false, errors: {} })
+    expect(safeParseForm(schema, 'text')).toEqual({
+      success: false,
+      errors: {},
+    })
   })
 
   it('skips later steps of a field after the first failure', () => {
@@ -152,30 +143,22 @@ describe('safeParseForm', () => {
     expect(safeParseForm(live, { name: 'a' }).success).toBe(false)
   })
 
-  it('keeps the first message when two issues share a field', () => {
-    const forwarded = v.pipe(
-      v.object({ a: v.string(), b: v.string() }),
-      v.forward(
-        v.check((data) => data.a !== data.b, 'Must differ'),
-        ['b'],
-      ),
-    )
+  it('keeps the first message when two issues hit the same field', () => {
+    const result = safeParseForm(schema, { name: 'Ann', tags: ['x', 3, 4] })
 
-    expect(safeParseForm(forwarded, { a: 'x', b: 'x' })).toEqual({
-      success: false,
-      errors: { b: 'Must differ' },
-    })
-    expect(safeParseForm(forwarded, { a: 'x', b: 'y' }).success).toBe(true)
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      expect(result.errors.tags).toContain('received 3')
+      expect(result.errors.tags).not.toContain('received 4')
+    }
   })
 
-  it('rejects a forwarded path that is not a field of the object', () => {
-    v.pipe(
-      v.object({ a: v.string() }),
-      v.forward(
-        v.check(() => true, 'x'),
-        // @ts-expect-error unknown field path
-        ['missing'],
-      ),
-    )
+  it('reports a field named like an Object.prototype member', () => {
+    const odd = v.object({ toString: v.pipe(v.string(), required('Required')) })
+
+    expect(safeParseForm(odd, { toString: '' })).toEqual({
+      success: false,
+      errors: { toString: 'Required' },
+    })
   })
 })
