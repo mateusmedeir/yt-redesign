@@ -1,7 +1,11 @@
-import type {
-  FieldErrors,
-  ObjectSchema,
-  SafeParseResult,
+import type * as v from 'valibot'
+
+import {
+  type FieldErrors,
+  type FormSchema,
+  getFormFieldNames,
+  type SafeParseResult,
+  safeParseForm,
 } from '../../utils/form-validation'
 import { readFieldValue, setFieldError } from './field-errors'
 
@@ -11,11 +15,12 @@ export interface FormValidator<Output> {
 
 export const VALIDATION_FOCUS_EVENT = 'ytr-validation-focus'
 
-export function bindFormValidation<Output>(
+export function bindFormValidation<Schema extends FormSchema>(
   form: HTMLFormElement,
-  schema: ObjectSchema<Output>,
-): FormValidator<Output> {
-  const fieldNames = schema.fields
+  schema: Schema,
+): FormValidator<v.InferOutput<Schema>> {
+  type Output = v.InferOutput<Schema>
+  const fieldNames = getFormFieldNames(schema)
   const edited = new Set<string>()
   let submitted = false
 
@@ -48,7 +53,7 @@ export function bindFormValidation<Output>(
     })
   }
 
-  const check = () => schema.safeParse(readValues())
+  const check = () => safeParseForm(schema, readValues())
 
   const markEdited = (event: Event) => {
     const name = nameOfFieldContaining(event.target)

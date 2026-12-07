@@ -1,7 +1,9 @@
+import * as v from 'valibot'
+
 import { createForm } from '../../components/form'
 import { createInput } from '../../components/input'
 import { createMultSelect } from '../../components/mult-select'
-import * as v from '../../utils/form-validation'
+import { required } from '../../utils/form-validation'
 import {
   buildCollectionChannels,
   channelsNotOffered,
@@ -53,30 +55,33 @@ export function createCollectionForm({
   const isUnchanged = (rawName: string) => rawName === oldName
 
   const schema = v.object({
-    'collection-name': v
-      .string()
-      .required('Collection name is required')
-      .refine(
+    'collection-name': v.pipe(
+      v.string(),
+      required('Collection name is required'),
+      v.check(
         (rawName) =>
           isUnchanged(rawName) ||
           [...rawName.trim()].length <= MAX_COLLECTION_NAME_LENGTH,
         `Collection name must be ${MAX_COLLECTION_NAME_LENGTH} characters or fewer`,
-      )
-      .refine(
+      ),
+      v.check(
         (rawName) =>
           isUnchanged(rawName) || !isNameTaken(rawName.trim(), oldName),
         'A collection with this name already exists',
       ),
-    'collection-channels': v
-      .array(v.string())
-      .refine(
+    ),
+    'collection-channels': v.pipe(
+      v.array(v.string()),
+      v.check(
         (selected) => selected.length > 0 || hasUnlistedStoredChannels(),
         'Select at least one channel',
-      )
-      .refine(
-        (selected) => Object.keys(resolveChannels(selected)).length > 0,
+      ),
+      v.transform((selected) => resolveChannels(selected)),
+      v.check(
+        (channels) => Object.keys(channels).length > 0,
         'The selected channels are not loaded on this page',
       ),
+    ),
   })
 
   return createForm({
@@ -105,7 +110,7 @@ export function createCollectionForm({
         name: rawName.trim(),
         rawName,
         oldName,
-        channels: resolveChannels(values['collection-channels']),
+        channels: values['collection-channels'],
       })
     },
   })

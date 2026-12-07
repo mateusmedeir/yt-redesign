@@ -1,26 +1,29 @@
+import type * as v from 'valibot'
+
 import { uniqueDomId } from '../../utils/dom-id'
-import type { ObjectSchema } from '../../utils/form-validation'
+import type { FormSchema } from '../../utils/form-validation'
 import { bindFormValidation } from './validation'
 
 interface FormOptions {
   fields: HTMLElement[]
 }
 
-export interface ValidatedFormOptions<Output> extends FormOptions {
-  schema: ObjectSchema<Output>
-  onSubmit: (values: Output, event: SubmitEvent) => void
+export interface ValidatedFormOptions<Schema extends FormSchema>
+  extends FormOptions {
+  schema: Schema
+  onSubmit: (values: v.InferOutput<Schema>, event: SubmitEvent) => void
 }
 
 export interface PlainFormOptions extends FormOptions {
   onSubmit: (event: SubmitEvent) => void
 }
 
-export function createForm<Output>(
-  options: ValidatedFormOptions<Output>,
+export function createForm<Schema extends FormSchema>(
+  options: ValidatedFormOptions<Schema>,
 ): HTMLFormElement
 export function createForm(options: PlainFormOptions): HTMLFormElement
-export function createForm<Output>(
-  options: ValidatedFormOptions<Output> | PlainFormOptions,
+export function createForm<Schema extends FormSchema>(
+  options: ValidatedFormOptions<Schema> | PlainFormOptions,
 ): HTMLFormElement {
   const form = document.createElement('form')
   form.classList.add('ytr-form')

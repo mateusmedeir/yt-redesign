@@ -7,7 +7,9 @@ import {
 } from '../../src/components/form/field-errors'
 import { createInput } from '../../src/components/input'
 import { createMultSelect } from '../../src/components/mult-select'
-import * as v from '../../src/utils/form-validation'
+import * as v from 'valibot'
+
+import { required } from '../../src/utils/form-validation'
 
 function mountForm() {
   const name = createInput({ label: 'Name', name: 'name' })
@@ -23,8 +25,8 @@ function mountForm() {
   const form = createForm({
     fields: [name, tags],
     schema: v.object({
-      name: v.string().required('Name is required'),
-      tags: v.array(v.string()).min(1, 'Pick a tag'),
+      name: v.pipe(v.string(), required('Name is required')),
+      tags: v.pipe(v.array(v.string()), v.minLength(1, 'Pick a tag')),
     }),
     onSubmit: (values) => submissions.push(values),
   })
@@ -339,7 +341,10 @@ describe('createForm onSubmit', () => {
     const form = createForm({
       fields: [createInput({ label: 'Name', name: 'name', defaultValue: 'abc' })],
       schema: v.object({
-        name: v.string().transform((value) => ({ count: value.length })),
+        name: v.pipe(
+          v.string(),
+          v.transform((value) => ({ count: value.length })),
+        ),
       }),
       onSubmit: ({ name }, event) => received.push({ values: name, event }),
     })
@@ -358,7 +363,7 @@ describe('createForm onSubmit', () => {
     const form = createForm({
       fields: [name],
       schema: v.object({
-        name: v.string().required('Required'),
+        name: v.pipe(v.string(), required('Required')),
         missing: v.string(),
       }),
       onSubmit: () => calls++,
@@ -376,7 +381,7 @@ describe('createForm onSubmit', () => {
     let calls = 0
     const form = createForm({
       fields: [createInput({ label: 'Name', name: 'name' })],
-      schema: v.object({ name: v.string().required('Required') }),
+      schema: v.object({ name: v.pipe(v.string(), required('Required')) }),
       onSubmit: () => calls++,
     })
     document.body.appendChild(form)
