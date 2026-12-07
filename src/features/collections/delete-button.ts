@@ -9,6 +9,8 @@ function openDeleteConfirmation(
   onConfirmed: () => void,
   signal?: AbortSignal,
 ): void {
+  if (signal?.aborted) return
+
   const message = document.createElement('p')
   message.classList.add('ytr-collections__delete-message')
   const name = document.createElement('strong')

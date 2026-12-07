@@ -89,17 +89,20 @@ export function createDialog({
   dialog.classList.add('ytr-dialog')
   dialog.classList.toggle('ytr-dialog--compact', size === 'compact')
 
-  let pointerDownOnBackdrop = false
+  let pressedOnBackdrop = false
   dialog.addEventListener('pointerdown', (event) => {
-    pointerDownOnBackdrop = event.target === dialog
+    pressedOnBackdrop = event.target === dialog
+  })
+  dialog.addEventListener('pointerup', (event) => {
+    if (event.target !== dialog) pressedOnBackdrop = false
   })
   dialog.addEventListener('close', () => {
-    pointerDownOnBackdrop = false
+    pressedOnBackdrop = false
   })
   dialog.addEventListener('click', (event) => {
-    const startedOnBackdrop = pointerDownOnBackdrop
-    pointerDownOnBackdrop = false
-    if (!startedOnBackdrop || event.target !== dialog) return
+    const wholePressOnBackdrop = pressedOnBackdrop
+    pressedOnBackdrop = false
+    if (!wholePressOnBackdrop || event.target !== dialog) return
     const popupOpen = dialog.querySelector(
       '[aria-haspopup][aria-expanded="true"]',
     )
@@ -134,14 +137,16 @@ export function createDialog({
 
   if (signal?.aborted) return dialog
 
-  signal?.addEventListener(
-    'abort',
-    () => {
+  if (signal) {
+    const teardown = () => {
       if (dialog.open) dialog.close()
       dialog.remove()
-    },
-    { once: true },
-  )
+    }
+    signal.addEventListener('abort', teardown, { once: true })
+    dialog.addEventListener('close', () => {
+      if (!dialog.isConnected) signal.removeEventListener('abort', teardown)
+    })
+  }
 
   document.body.appendChild(dialog)
   if (isOpen) dialog.showModal()

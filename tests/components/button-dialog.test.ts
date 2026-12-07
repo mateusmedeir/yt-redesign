@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createButton } from '../../src/components/button'
 import { createDialog } from '../../src/components/dialog'
@@ -307,6 +307,30 @@ describe('buttons and dialogs', () => {
       expect(input.value).toBe('typed')
     })
 
+    it('keeps the dialog open when the press starts on the backdrop and ends inside', () => {
+      const dialog = createDialog({ content: document.createElement('p') })
+      dialog.showModal()
+
+      dialog.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      dialog
+        .querySelector('.ytr-dialog-wrapper')!
+        .dispatchEvent(new Event('pointerup', { bubbles: true }))
+      dialog.click()
+
+      expect(dialog.open).toBe(true)
+    })
+
+    it('closes when the press starts and ends on the backdrop', () => {
+      const dialog = createDialog({ content: document.createElement('p') })
+      dialog.showModal()
+
+      dialog.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      dialog.dispatchEvent(new Event('pointerup', { bubbles: true }))
+      dialog.click()
+
+      expect(dialog.open).toBe(false)
+    })
+
     it('does not carry a press over a close into the next backdrop click', () => {
       const dialog = createDialog({ content: document.createElement('p') })
       dialog.showModal()
@@ -334,6 +358,21 @@ describe('buttons and dialogs', () => {
 
       expect(dialog.open).toBe(false)
       expect(dialog.isConnected).toBe(false)
+    })
+
+    it('stops listening to the signal once the dialog is closed and removed', () => {
+      const controller = new AbortController()
+      const removeListener = vi.spyOn(controller.signal, 'removeEventListener')
+      const dialog = createDialog({
+        content: document.createElement('p'),
+        isOpen: true,
+        signal: controller.signal,
+        onClose: () => dialog.remove(),
+      })
+
+      dialog.close()
+
+      expect(removeListener).toHaveBeenCalledWith('abort', expect.any(Function))
     })
 
     it('neither attaches nor opens a dialog for an aborted signal', () => {

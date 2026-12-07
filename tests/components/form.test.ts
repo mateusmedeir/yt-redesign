@@ -371,6 +371,7 @@ describe('createForm onSubmit', () => {
   })
 
   it('does not throw nor call onSubmit when a schema field is not in the DOM', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
     let calls = 0
     const name = createInput({ label: 'Name', name: 'name', defaultValue: 'ok' })
     const form = createForm({
