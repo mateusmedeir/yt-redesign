@@ -12,6 +12,7 @@ export function createSelect(
   options: SelectOption[],
   selectedValue: string,
   optionalCallback?: (event: Event) => void,
+  signal?: AbortSignal,
 ): HTMLDivElement {
   const select = document.createElement('div')
   select.classList.add('ytr-select')
@@ -71,13 +72,17 @@ export function createSelect(
     selectOptions.appendChild(selectOption)
   })
 
-  window.addEventListener('click', (event) => {
-    if (
-      select.classList.contains('ytr-select--active') &&
-      !select.contains(event.target as Node | null)
-    )
-      selectButtonInput.click()
-  })
+  window.addEventListener(
+    'click',
+    (event) => {
+      if (
+        select.classList.contains('ytr-select--active') &&
+        !select.contains(event.target as Node | null)
+      )
+        selectButtonInput.click()
+    },
+    { signal },
+  )
 
   selectButtonInput.addEventListener('input', () => {
     const active = select.classList.toggle('ytr-select--active')

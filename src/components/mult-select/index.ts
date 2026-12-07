@@ -70,6 +70,7 @@ export function createMultSelect(
   name: string,
   placeholder = '',
   options: MultSelectOption[],
+  signal?: AbortSignal,
 ): HTMLDivElement {
   const multSelectWrapper = document.createElement('div')
   multSelectWrapper.setAttribute('data-type', 'mult-select')
@@ -113,9 +114,13 @@ export function createMultSelect(
   multSelectOptions.classList.add('ytr-mult-select__options')
   multSelect.appendChild(multSelectOptions)
 
-  window.addEventListener('resize', () => {
-    multSelectOptions.style.maxWidth = `${multSelect.offsetWidth}px`
-  })
+  window.addEventListener(
+    'resize',
+    () => {
+      multSelectOptions.style.maxWidth = `${multSelect.offsetWidth}px`
+    },
+    { signal },
+  )
 
   const multSelectSelectedOptions = document.createElement('div')
   multSelectSelectedOptions.classList.add('ytr-mult-select__selected-options')
@@ -227,24 +232,41 @@ export function createMultSelect(
   multSelect.addEventListener('click', (event) =>
     clicksInsideMultSelect.add(event),
   )
-  window.addEventListener('click', (event) => {
-    if (
-      multSelect.getAttribute('active') === 'true' &&
-      !clicksInsideMultSelect.has(event)
-    ) {
-      setOptionsOpen(false)
-    }
-  })
+  window.addEventListener(
+    'click',
+    (event) => {
+      if (
+        multSelect.getAttribute('active') === 'true' &&
+        !clicksInsideMultSelect.has(event)
+      ) {
+        setOptionsOpen(false)
+      }
+    },
+    { signal },
+  )
 
-  window.addEventListener('keydown', (event) => {
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (
+        event.key === 'Escape' &&
+        multSelect.getAttribute('active') === 'true'
+      ) {
+        setOptionsOpen(false)
+        multSelectInput.blur()
+        event.preventDefault()
+      }
+    },
+    { signal },
+  )
+
+  multSelectOptions.addEventListener('keydown', (event) => {
+    if (event.isComposing || event.key !== 'Enter') return
     if (
-      event.key === 'Escape' &&
-      multSelect.getAttribute('active') === 'true'
-    ) {
-      setOptionsOpen(false)
-      multSelectInput.blur()
+      event.target instanceof HTMLInputElement &&
+      event.target.type === 'checkbox'
+    )
       event.preventDefault()
-    }
   })
 
   const openOptions = () => {

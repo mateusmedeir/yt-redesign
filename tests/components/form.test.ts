@@ -1,5 +1,5 @@
 import * as v from 'valibot'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createForm } from '../../src/components/form'
 import {
@@ -303,6 +303,20 @@ describe('field readers', () => {
     expect(readFieldValue(wrapper)).toBe(expected)
   })
 
+  it.each([
+    ['checkbox', '<input type="checkbox">'],
+    ['radio', '<input type="radio">'],
+    [
+      'multiple select',
+      '<select multiple><option value="a" selected>A</option><option value="b" selected>B</option></select>',
+    ],
+  ])('falls back to an empty string for an unregistered %s', (_name, html) => {
+    const wrapper = document.createElement('div')
+    wrapper.innerHTML = html
+
+    expect(readFieldValue(wrapper)).toBe('')
+  })
+
   it('falls back to an empty string when the field has no control', () => {
     expect(readFieldValue(document.createElement('div'))).toBe('')
   })
@@ -374,6 +388,40 @@ describe('createForm onSubmit', () => {
       name.querySelector('input')!.dispatchEvent(new Event('input', { bubbles: true })),
     ).not.toThrow()
     expect(calls).toBe(0)
+  })
+
+  it('warns once, naming the schema fields missing from the DOM', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const form = createForm({
+      fields: [createInput({ label: 'Name', name: 'name', defaultValue: 'ok' })],
+      schema: v.object({ name: v.string(), missing: v.string() }),
+      onSubmit: () => {},
+    })
+    document.body.appendChild(form)
+
+    form.requestSubmit()
+    form.requestSubmit()
+
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0]).toContainEqual(['missing'])
+  })
+
+  it('focuses the first invalid field in DOM order, even for integer-like names', () => {
+    const first = createInput({ label: 'First', name: 'name' })
+    const second = createInput({ label: 'Second', name: '2' })
+    const form = createForm({
+      fields: [first, second],
+      schema: v.object({
+        name: v.pipe(v.string(), required('Required')),
+        '2': v.pipe(v.string(), required('Required')),
+      }),
+      onSubmit: () => {},
+    })
+    document.body.appendChild(form)
+
+    form.requestSubmit()
+
+    expect(document.activeElement).toBe(first.querySelector('input'))
   })
 
   it('is not called while a field is invalid', () => {

@@ -65,7 +65,10 @@ function deleteCollection(name: string): string | undefined {
   return neighbour
 }
 
-function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
+function createUpdateDialog(
+  collection: CollectionEntry,
+  signal: AbortSignal,
+): HTMLDialogElement {
   const form = createCollectionForm({
     intent: 'update',
     collection,
@@ -85,14 +88,19 @@ function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
       dialog.close()
       focusCollectionControl(key)
     },
+    signal,
   })
 
-  const deleteButton = createDeleteButton(collection[0], () => {
-    const neighbour = deleteCollection(collection[0])
-    dialog.close()
-    upsertCollectionCallback()
-    focusCollectionControl(neighbour)
-  })
+  const deleteButton = createDeleteButton(
+    collection[0],
+    () => {
+      const neighbour = deleteCollection(collection[0])
+      dialog.close()
+      upsertCollectionCallback()
+      focusCollectionControl(neighbour)
+    },
+    signal,
+  )
 
   const dialog = createDialog({
     title: 'Manage Collection',
@@ -112,11 +120,15 @@ function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
       }),
     ],
     onClose: () => form.reset(),
+    signal,
   })
   return dialog
 }
 
-function createListItem(collection: CollectionEntry): HTMLDivElement {
+function createListItem(
+  collection: CollectionEntry,
+  signal: AbortSignal,
+): HTMLDivElement {
   const collectionWrapper = document.createElement('div')
   collectionWrapper.classList.add('yt-collections__collection')
   collectionWrapper.setAttribute('collection-name', collection[0])
@@ -146,7 +158,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
   collectionHeaderManage.classList.add('yt-collection__header-manage')
   collectionHeaderActions.appendChild(collectionHeaderManage)
 
-  const collectionHeaderManageDialog = createUpdateDialog(collection)
+  const collectionHeaderManageDialog = createUpdateDialog(collection, signal)
 
   const collectionHeaderManageButton = createButton({
     text: 'Manage Collection',
@@ -235,10 +247,17 @@ export function openCollectionEditor(page: Element, name: string): void {
   manageButtonOf(page, name)?.click()
 }
 
+let activeListController: AbortController | null = null
+let activeFeatureSignal: AbortSignal | undefined
+
 export function collectionsPageList(
   wrapper: Element,
   isUpdate = false,
+  signal?: AbortSignal,
 ): boolean {
+  const featureSignal = signal ?? (isUpdate ? activeFeatureSignal : undefined)
+  if (featureSignal?.aborted) return false
+
   const { collections } = collectionsState
   if (!collections) return true
 
@@ -250,15 +269,37 @@ export function collectionsPageList(
   const container = wrapper.querySelector('#primary')?.firstElementChild
   if (!container) return false
 
+  activeListController?.abort()
   if (existingCollections && isUpdate) {
     existingCollections.remove()
   }
 
+  const renderController = new AbortController()
+  activeListController = renderController
+  activeFeatureSignal = featureSignal
+  featureSignal?.addEventListener(
+    'abort',
+    () => {
+      renderController.abort()
+      if (activeListController === renderController) {
+        activeListController = null
+      }
+    },
+    { signal: renderController.signal },
+  )
+
   const collectionsWrapper = document.createElement('div')
   collectionsWrapper.classList.add('yt-collections__collections')
+  renderController.signal.addEventListener(
+    'abort',
+    () => collectionsWrapper.remove(),
+    { once: true },
+  )
 
   Object.entries(collections).forEach((collection) => {
-    collectionsWrapper.appendChild(createListItem(collection))
+    collectionsWrapper.appendChild(
+      createListItem(collection, renderController.signal),
+    )
   })
 
   container.insertBefore(collectionsWrapper, container.firstChild)

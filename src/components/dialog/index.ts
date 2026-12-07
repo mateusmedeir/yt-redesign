@@ -10,6 +10,7 @@ export interface DialogOptions {
   footerActions?: HTMLElement[]
   size?: 'regular' | 'compact'
   onClose?: () => void
+  signal?: AbortSignal
 }
 
 function createDialogHeader(
@@ -82,13 +83,23 @@ export function createDialog({
   footerActions = [],
   size = 'regular',
   onClose,
+  signal,
 }: DialogOptions): HTMLDialogElement {
   const dialog = document.createElement('dialog')
   dialog.classList.add('ytr-dialog')
   dialog.classList.toggle('ytr-dialog--compact', size === 'compact')
 
+  let pointerDownOnBackdrop = false
+  dialog.addEventListener('pointerdown', (event) => {
+    pointerDownOnBackdrop = event.target === dialog
+  })
+  dialog.addEventListener('close', () => {
+    pointerDownOnBackdrop = false
+  })
   dialog.addEventListener('click', (event) => {
-    if (event.target !== dialog) return
+    const startedOnBackdrop = pointerDownOnBackdrop
+    pointerDownOnBackdrop = false
+    if (!startedOnBackdrop || event.target !== dialog) return
     const popupOpen = dialog.querySelector(
       '[aria-haspopup][aria-expanded="true"]',
     )
@@ -120,6 +131,17 @@ export function createDialog({
       .setAttribute('autofocus', '')
 
   if (onClose) dialog.addEventListener('close', onClose)
+
+  if (signal?.aborted) return dialog
+
+  signal?.addEventListener(
+    'abort',
+    () => {
+      if (dialog.open) dialog.close()
+      dialog.remove()
+    },
+    { once: true },
+  )
 
   document.body.appendChild(dialog)
   if (isOpen) dialog.showModal()

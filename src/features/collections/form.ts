@@ -26,10 +26,12 @@ export function createCollectionForm({
   intent,
   collection,
   onSubmit,
+  signal,
 }: {
   intent: CollectionIntent
   collection?: [string, Record<string, ChannelData>]
   onSubmit: (submission: CollectionSubmission) => void
+  signal?: AbortSignal
 }): HTMLFormElement {
   const oldName = collection?.[0] ?? ''
   const offeredChannels = Object.keys(collectionsState.subscribedChannels)
@@ -101,6 +103,7 @@ export function createCollectionForm({
           value: channel,
           checked: !!collection?.[1][channel],
         })),
+        signal,
       ),
     ],
     schema,

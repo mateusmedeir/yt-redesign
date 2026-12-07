@@ -26,6 +26,11 @@ export const rejectedByTheTypeChecker = () => [
   createButton({ text: 'Close', size: 'icon' }),
 ]
 
+function clickBackdrop(dialog: HTMLDialogElement) {
+  dialog.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+  dialog.click()
+}
+
 function createFormDialog(headerActions: HTMLElement[] = []) {
   const form = createForm({
     fields: [
@@ -231,7 +236,7 @@ describe('buttons and dialogs', () => {
     it('closes the dialog', () => {
       const dialog = dialogWith(document.createElement('p'))
 
-      dialog.click()
+      clickBackdrop(dialog)
 
       expect(dialog.open).toBe(false)
     })
@@ -257,11 +262,11 @@ describe('buttons and dialogs', () => {
       )!
 
       toggle.click()
-      dialog.click()
+      clickBackdrop(dialog)
       expect(dialog.open).toBe(true)
       expect(toggle.getAttribute('aria-expanded')).toBe('false')
 
-      dialog.click()
+      clickBackdrop(dialog)
       expect(dialog.open).toBe(false)
     })
 
@@ -275,11 +280,70 @@ describe('buttons and dialogs', () => {
       const dialog = dialogWith(content)
 
       popup.setAttribute('aria-expanded', 'true')
-      dialog.click()
+      clickBackdrop(dialog)
       expect(dialog.open).toBe(true)
 
       popup.setAttribute('aria-expanded', 'false')
+      clickBackdrop(dialog)
+      expect(dialog.open).toBe(false)
+    })
+  })
+
+  describe('drag from inside the dialog to the backdrop', () => {
+    it('keeps the dialog open and the typed value', () => {
+      const form = createForm({
+        fields: [createInput({ label: 'Name', name: 'name' })],
+        onSubmit: () => {},
+      })
+      const dialog = createDialog({ content: form, onClose: () => form.reset() })
+      dialog.showModal()
+      const input = form.querySelector('input')!
+      input.value = 'typed'
+
+      input.dispatchEvent(new Event('pointerdown', { bubbles: true }))
       dialog.click()
+
+      expect(dialog.open).toBe(true)
+      expect(input.value).toBe('typed')
+    })
+
+    it('does not carry a press over a close into the next backdrop click', () => {
+      const dialog = createDialog({ content: document.createElement('p') })
+      dialog.showModal()
+      dialog.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      dialog.close()
+      dialog.showModal()
+
+      dialog.click()
+
+      expect(dialog.open).toBe(true)
+    })
+  })
+
+  describe('abort signal', () => {
+    it('closes an open dialog and removes it from the page', () => {
+      const controller = new AbortController()
+      const dialog = createDialog({
+        content: document.createElement('p'),
+        isOpen: true,
+        signal: controller.signal,
+      })
+      expect(dialog.open).toBe(true)
+
+      controller.abort()
+
+      expect(dialog.open).toBe(false)
+      expect(dialog.isConnected).toBe(false)
+    })
+
+    it('neither attaches nor opens a dialog for an aborted signal', () => {
+      const dialog = createDialog({
+        content: document.createElement('p'),
+        isOpen: true,
+        signal: AbortSignal.abort(),
+      })
+
+      expect(dialog.isConnected).toBe(false)
       expect(dialog.open).toBe(false)
     })
   })

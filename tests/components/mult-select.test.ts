@@ -126,6 +126,7 @@ describe('mult-select', () => {
     content.querySelector<HTMLInputElement>('.ytr-mult-select__input')!.focus()
     expect(multSelect.getAttribute('active')).toBe('true')
 
+    dialog.dispatchEvent(new Event('pointerdown', { bubbles: true }))
     dialog.click()
 
     expect(dialog.open).toBe(true)
@@ -134,6 +135,66 @@ describe('mult-select', () => {
       content.querySelector('.ytr-mult-select__input')!.getAttribute('aria-expanded'),
     ).toBe('false')
   })
+
+  it('stops reacting to window events once its signal aborts', () => {
+    const controller = new AbortController()
+    const wrapper = createMultSelect(
+      'Channels',
+      'channels',
+      'Search',
+      [option('Alpha')],
+      controller.signal,
+    )
+    document.body.appendChild(wrapper)
+    const multSelect = wrapper.querySelector<HTMLElement>('.ytr-mult-select')!
+    const options = wrapper.querySelector<HTMLElement>(
+      '.ytr-mult-select__options',
+    )!
+    const input = wrapper.querySelector<HTMLInputElement>(
+      '.ytr-mult-select__input',
+    )!
+    input.focus()
+    expect(multSelect.getAttribute('active')).toBe('true')
+    options.style.maxWidth = '1px'
+    Object.defineProperty(multSelect, 'offsetWidth', { value: 321 })
+
+    controller.abort()
+    document.body.click()
+    const escape = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    })
+    window.dispatchEvent(escape)
+    window.dispatchEvent(new Event('resize'))
+
+    expect(multSelect.getAttribute('active')).toBe('true')
+    expect(escape.defaultPrevented).toBe(false)
+    expect(options.style.maxWidth).toBe('1px')
+  })
+
+  it.each([
+    { isComposing: false, prevented: true },
+    { isComposing: true, prevented: false },
+  ])(
+    'Enter on an option checkbox is prevented only when not composing ($isComposing)',
+    ({ isComposing, prevented }) => {
+      const wrapper = mountMultSelect([option('Alpha')])
+      const checkbox = wrapper.querySelector<HTMLInputElement>(
+        '.ytr-mult-select__option input[type="checkbox"]',
+      )!
+      const enter = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        isComposing,
+        bubbles: true,
+        cancelable: true,
+      })
+
+      checkbox.dispatchEvent(enter)
+
+      expect(enter.defaultPrevented).toBe(prevented)
+    },
+  )
 
   it('names each chip remove button after its channel', () => {
     const wrapper = mountMultSelect([

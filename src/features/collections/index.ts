@@ -1,5 +1,5 @@
 import { logger } from '../../utils/logger'
-import { defineFeature } from '../types'
+import { defineFeature, type FeatureContext } from '../types'
 import { collectionsPageHeader } from './header'
 import { collectionsPageList } from './list'
 import {
@@ -50,7 +50,7 @@ function updateSubscribedChannels(): boolean {
   return true
 }
 
-function mountCollectionsPage(): boolean {
+function mountCollectionsPage({ signal }: FeatureContext): boolean {
   if (!collectionsState.collections) {
     collectionsState.collections = readStoredCollections()
   }
@@ -62,7 +62,10 @@ function mountCollectionsPage(): boolean {
 
   if (!updateSubscribedChannels()) return false
 
-  return collectionsPageHeader(wrapper) && collectionsPageList(wrapper)
+  return (
+    collectionsPageHeader(wrapper, signal) &&
+    collectionsPageList(wrapper, false, signal)
+  )
 }
 
 export default defineFeature({
