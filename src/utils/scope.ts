@@ -1,36 +1,36 @@
 export interface Scope {
   signal: AbortSignal
-  undo: (() => void)[]
+  cleanups: (() => void)[]
   dispose(): void
 }
 
 export function createScope(parent: AbortSignal): Scope {
   const controller = new AbortController()
   const { signal } = controller
-  const undo: Scope['undo'] = []
+  const cleanups: Scope['cleanups'] = []
   parent.addEventListener('abort', () => controller.abort(), { signal })
   signal.addEventListener(
     'abort',
-    () => undo.splice(0).reverse().forEach((revert) => revert()),
+    () => cleanups.splice(0).reverse().forEach((revert) => revert()),
     { once: true },
   )
-  return { signal, undo, dispose: () => controller.abort() }
+  return { signal, cleanups, dispose: () => controller.abort() }
 }
 
-export function setAttribute(
+export function setScopedAttribute(
   scope: Scope,
   element: Element,
   name: string,
   value = '',
 ): void {
   element.setAttribute(name, value)
-  scope.undo.push(() => element.removeAttribute(name))
+  scope.cleanups.push(() => element.removeAttribute(name))
 }
 
-export function adopt(scope: Scope, node: Element): DocumentFragment {
+export function detachScoped(scope: Scope, node: Element): DocumentFragment {
   const parent = node.parentNode!
   const next = node.nextSibling
-  scope.undo.push(() => {
+  scope.cleanups.push(() => {
     parent.insertBefore(node, next?.parentNode === parent ? next : null)
   })
   const fragment = document.createDocumentFragment()

@@ -12,7 +12,12 @@ import {
 import { icons } from '../../utils/assets'
 import { logger } from '../../utils/logger'
 import { observeUntil } from '../../utils/observe'
-import { adopt, createScope, type Scope, setAttribute } from '../../utils/scope'
+import {
+  createScope,
+  detachScoped,
+  type Scope,
+  setScopedAttribute,
+} from '../../utils/scope'
 import { PROBE, q, qAll, type QueryOptions } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
 import { insertAsideCollectionsContent } from './collections-list'
@@ -84,7 +89,7 @@ function insert(
   })
   collapsible.dataset.ytrCollapsible = name
   parent.insertBefore(collapsible, before)
-  scope.undo.push(() => collapsible.remove())
+  scope.cleanups.push(() => collapsible.remove())
   return collapsible
 }
 
@@ -127,7 +132,7 @@ function findExplore(sections: Element[]) {
 
 function hideNativeSection(session: Session, section: Element): Part {
   const scope = createScope(session.signal)
-  setAttribute(scope, section, 'data-ytr-hidden')
+  setScopedAttribute(scope, section, 'data-ytr-hidden')
   return { scope, mustStayInGuide: [section], built: false }
 }
 
@@ -151,13 +156,13 @@ function syncExplore(
   if (stateIsStillBeingRead) return
 
   const { scope } = hiddenAtOnce
-  setAttribute(scope, explore.section, 'data-ytr-section', 'explore')
+  setScopedAttribute(scope, explore.section, 'data-ytr-section', 'explore')
   const collapsible = insert(
     session,
     scope,
     'explore',
     createCollapsibleToggle({ title: explore.title, icon: icons.explore() }),
-    adopt(scope, explore.items),
+    detachScoped(scope, explore.items),
     primary.exploreAfter.parentElement!,
     primary.exploreAfter.nextSibling,
   )
@@ -168,7 +173,7 @@ function syncExplore(
 function hideSubscriptionsHeader(scope: Scope, items: Element): void {
   qAll('aside.collapsibleSection', items, PROBE)
     .filter((header) => !header.hasAttribute('data-ytr-hidden'))
-    .forEach((header) => setAttribute(scope, header, 'data-ytr-hidden'))
+    .forEach((header) => setScopedAttribute(scope, header, 'data-ytr-hidden'))
 }
 
 function buildSubscriptions(
@@ -190,7 +195,7 @@ function buildSubscriptions(
   collectionsContent.classList.add('yt-collections__content')
   insertAsideCollectionsContent(collectionsContent, signal)
 
-  setAttribute(scope, section, 'data-ytr-section', 'subscriptions')
+  setScopedAttribute(scope, section, 'data-ytr-section', 'subscriptions')
   const collections = insert(
     session,
     scope,
@@ -221,7 +226,7 @@ function buildSubscriptions(
       iconActive: icons.subscriptionsActive(),
       signal,
     }),
-    adopt(scope, items),
+    detachScoped(scope, items),
     section,
   )
 
@@ -256,7 +261,7 @@ function markSections(session: Session, sections: Element[]): void {
     .forEach((section) => {
       const name = classify(section)
       if (!name || name === 'explore' || name === 'subscriptions') return
-      setAttribute(session, section, 'data-ytr-section', name)
+      setScopedAttribute(session, section, 'data-ytr-section', name)
     })
 }
 
@@ -289,7 +294,7 @@ function build(session: Session, options: QueryOptions): boolean {
     return false
   }
 
-  setAttribute(session, container, 'data-ytr-sidebar')
+  setScopedAttribute(session, container, 'data-ytr-sidebar')
   session.container = container
   reconcile(session, container)
   keepInSync(session, container)
