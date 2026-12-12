@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 export const PLACEHOLDER_AVATAR =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
 
-export function fixtureHtml(path: string): string {
+export function readFixture(path: string): string {
   return readFileSync(resolve(__dirname, 'fixtures', path), 'utf8')
 }
 
@@ -14,11 +14,14 @@ export function parseHtml(html: string): DocumentFragment {
   return template.content
 }
 
-export const parseFixture = (path: string) => parseHtml(fixtureHtml(path))
+export function parseFixture(path: string): DocumentFragment {
+  return parseHtml(readFixture(path))
+}
 
-export const loadPage = (page: DocumentFragment) =>
+export function loadPage(page: DocumentFragment): void {
   document.body.replaceChildren(document.importNode(page, true))
+}
 
-export function sourceFile(path: string): string {
+export function readSource(path: string): string {
   return readFileSync(resolve(__dirname, '../src', path), 'utf8')
 }

@@ -11,7 +11,9 @@ import { WAIT } from '../wait'
 
 const SUBSCRIPTIONS_PAGE = parseFixture('subscriptions/2026-11-28.html')
 
-const loadFixture = () => loadPage(SUBSCRIPTIONS_PAGE)
+function loadFixture(): void {
+  loadPage(SUBSCRIPTIONS_PAGE)
+}
 
 function createLockupCard(channelName: string): HTMLElement {
   const item = document.createElement('ytd-rich-item-renderer')

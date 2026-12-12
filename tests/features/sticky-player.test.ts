@@ -6,10 +6,10 @@ import stickyPlayer, {
   isStickyPlayerOn,
 } from '../../src/features/sticky-player'
 import { icons } from '../../src/utils/assets'
-import { fixtureHtml } from '../page'
+import { readFixture } from '../page'
 import { WAIT } from '../wait'
 
-const FIXTURE = fixtureHtml('watch/2026-11-29-player.html')
+const FIXTURE = readFixture('watch/2026-11-29-player.html')
 
 const $ = <E extends Element = HTMLElement>(selector: string) =>
   document.querySelector<E & HTMLElement>(selector)!

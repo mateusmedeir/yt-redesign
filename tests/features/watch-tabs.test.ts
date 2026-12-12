@@ -7,8 +7,9 @@ const WATCH_SECONDARY = parseFixture('watch/2026-11-28.html').querySelector(
   '#secondary',
 )!
 
-const loadWatchPage = () =>
+function loadWatchPage(): void {
   document.body.replaceChildren(document.importNode(WATCH_SECONDARY, true))
+}
 
 const mountContext = () => ({
   route: 'watch' as const,

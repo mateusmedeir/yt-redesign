@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import header from '../../src/features/header'
 import { SELECTORS } from '../../src/youtube/selectors'
-import { fixtureHtml, parseHtml } from '../page'
+import { readFixture, parseHtml } from '../page'
 import { WAIT } from '../wait'
 
 const FIXTURES = {
@@ -13,7 +13,7 @@ const FIXTURES = {
 type Auth = keyof typeof FIXTURES
 
 function mastheadMarkup(auth: Auth): string {
-  const page = fixtureHtml(`home/${FIXTURES[auth]}.html`)
+  const page = readFixture(`home/${FIXTURES[auth]}.html`)
   const end = '</ytd-masthead>'
   return page.slice(
     page.indexOf('<ytd-masthead'),

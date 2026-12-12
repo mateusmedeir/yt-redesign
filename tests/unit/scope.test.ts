@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import { removeHooks } from '../../src/utils/hooks'
-import { adopt, createScope, setAttribute } from '../../src/utils/scope'
+import {
+  createScope,
+  detachScoped,
+  setScopedAttribute,
+} from '../../src/utils/scope'
 
 function appendDiv(parent: Element): HTMLElement {
   const child = document.createElement('div')
@@ -14,7 +18,7 @@ describe('createScope', () => {
     const parent = new AbortController()
     const scope = createScope(parent.signal)
     const order: number[] = []
-    scope.undo.push(() => order.push(1), () => order.push(2))
+    scope.cleanups.push(() => order.push(1), () => order.push(2))
 
     parent.abort()
 
@@ -33,12 +37,12 @@ describe('createScope', () => {
   })
 })
 
-describe('setAttribute', () => {
+describe('setScopedAttribute', () => {
   it('sets the attribute and removes it when the scope ends', () => {
     const element = appendDiv(document.body)
     const scope = createScope(new AbortController().signal)
 
-    setAttribute(scope, element, 'data-ytr-x', 'a')
+    setScopedAttribute(scope, element, 'data-ytr-x', 'a')
     expect(element.getAttribute('data-ytr-x')).toBe('a')
 
     scope.dispose()
@@ -46,7 +50,7 @@ describe('setAttribute', () => {
   })
 })
 
-describe('adopt', () => {
+describe('detachScoped', () => {
   it('moves the node out and puts it back before its next sibling when the scope ends', () => {
     const host = appendDiv(document.body)
     const first = appendDiv(host)
@@ -54,7 +58,7 @@ describe('adopt', () => {
     const third = appendDiv(host)
     const scope = createScope(new AbortController().signal)
 
-    const fragment = adopt(scope, second)
+    const fragment = detachScoped(scope, second)
     expect(fragment.firstChild).toBe(second)
     expect([...host.children]).toEqual([first, third])
 
@@ -68,7 +72,7 @@ describe('adopt', () => {
     const second = appendDiv(host)
     const scope = createScope(new AbortController().signal)
 
-    adopt(scope, first)
+    detachScoped(scope, first)
     second.remove()
     scope.dispose()
 

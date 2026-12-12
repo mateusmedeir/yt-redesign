@@ -15,5 +15,10 @@ function keepFirstChannels(
   return copy
 }
 
-export const loadFullChannelsPage = () => loadPage(FULL_PAGE)
-export const loadFourChannelsPage = () => loadPage(FOUR_PAGE)
+export function loadFullChannelsPage(): void {
+  loadPage(FULL_PAGE)
+}
+
+export function loadFourChannelsPage(): void {
+  loadPage(FOUR_PAGE)
+}

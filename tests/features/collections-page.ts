@@ -24,7 +24,9 @@ export const STORED: Collections = {
 
 let mounted: AbortController
 
-export const mountedSignal = () => mounted.signal
+export function mountedSignal(): AbortSignal {
+  return mounted.signal
+}
 
 export const deleteButtonOf = (dialog: Element) =>
   dialog.querySelector<HTMLButtonElement>(

@@ -1,11 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setDebug } from '../../src/utils/logger'
-import { fixtureHtml } from '../page'
-import { PROBE, q, qAll, SELECTORS, type SelectorKey } from '../../src/youtube/selectors'
+import {
+  PROBE,
+  q,
+  qAll,
+  SELECTORS,
+  type SelectorKey,
+} from '../../src/youtube/selectors'
+import { readFixture } from '../page'
 
 const load = (name: string) => {
-  document.body.innerHTML = fixtureHtml(`home/${name}.html`)
+  document.body.innerHTML = readFixture(`home/${name}.html`)
 }
 
 const unresolved = (area: string) =>
@@ -118,13 +124,13 @@ describe('selector map', () => {
     ['2026-11-28', ['watch.sponsorButton'] as SelectorKey[]],
     ['2026-11-29-logged-in', ['watch.infoTooltip'] as SelectorKey[]],
   ])('every watch.* key resolves on the %s watch fixture, except the expected', (name, absent) => {
-    document.body.innerHTML = fixtureHtml(`watch/${name}.html`)
+    document.body.innerHTML = readFixture(`watch/${name}.html`)
 
     expect(unresolved('watch.')).toEqual(absent)
   })
 
   it('every player.* key resolves on the player fixture with Settings open', () => {
-    document.body.innerHTML = fixtureHtml('watch/2026-11-29-player.html')
+    document.body.innerHTML = readFixture('watch/2026-11-29-player.html')
 
     expect(unresolved('player.')).toEqual([])
   })

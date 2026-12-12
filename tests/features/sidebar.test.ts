@@ -10,7 +10,7 @@ import {
   writeSidebarCollapsible,
 } from '../../src/storage/sidebar'
 import { pageState } from '../../src/utils/page-state'
-import { loadPage, parseFixture, sourceFile } from '../page'
+import { loadPage, parseFixture, readSource } from '../page'
 import { WAIT } from '../wait'
 
 type Auth = 'logged-in' | 'logged-out'
@@ -20,7 +20,9 @@ const FIXTURES: Record<Auth, DocumentFragment> = {
   'logged-out': parseFixture('home/2026-11-28-logged-out.html'),
 }
 
-const loadFixture = (auth: Auth) => loadPage(FIXTURES[auth])
+function loadFixture(auth: Auth): void {
+  loadPage(FIXTURES[auth])
+}
 
 const $ = <E extends Element = HTMLElement>(selector: string) =>
   document.querySelector<E & HTMLElement>(selector)!
@@ -160,7 +162,7 @@ describe('sidebar, signed in', () => {
   it('shows You, More from YouTube and Report history under our stylesheets', async () => {
     const style = document.createElement('style')
     style.textContent = ['global.css', 'features/sidebar/style.css']
-      .map(sourceFile)
+      .map(readSource)
       .join('\n')
     document.head.appendChild(style)
     await mounted()
@@ -176,7 +178,7 @@ describe('sidebar, signed in', () => {
   })
 
   it('orders the sections primary < subscriptions < you < more < report in CSS', () => {
-    const css = sourceFile('features/sidebar/style.css')
+    const css = readSource('features/sidebar/style.css')
     const style = document.createElement('style')
     style.textContent = css
     document.head.appendChild(style)

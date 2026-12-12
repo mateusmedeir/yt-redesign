@@ -21,7 +21,7 @@ function nestedDivs() {
   return { outside, stopAt, middle, node }
 }
 
-async function mutationsFlushed() {
+async function flushMutations() {
   await new Promise<void>((resolve) => {
     const sentinel = new MutationObserver(() => {
       sentinel.disconnect()
@@ -70,7 +70,7 @@ describe('observeAncestors', () => {
     appendDiv(stopAt)
     appendDiv(outside)
     await vi.waitFor(() => expect(seen).toContain(stopAt), WAIT)
-    await mutationsFlushed()
+    await flushMutations()
     observer.disconnect()
 
     expect(seen).toEqual([middle, stopAt])
@@ -103,7 +103,7 @@ describe('observeUntil', () => {
     appendDiv(host)
     await vi.waitFor(() => expect(check).toHaveBeenCalledTimes(2), WAIT)
     appendDiv(host)
-    await mutationsFlushed()
+    await flushMutations()
 
     expect(check).toHaveBeenCalledTimes(2)
   })
@@ -132,7 +132,7 @@ describe('observeUntil', () => {
 
     controller.abort()
     appendDiv(host)
-    await mutationsFlushed()
+    await flushMutations()
 
     expect(check).not.toHaveBeenCalled()
   })
@@ -143,7 +143,7 @@ describe('observeUntil', () => {
     observeUntil(watchChildren(host), check, AbortSignal.abort())
 
     appendDiv(host)
-    await mutationsFlushed()
+    await flushMutations()
 
     expect(check).not.toHaveBeenCalled()
   })
@@ -159,7 +159,7 @@ describe('observeUntil', () => {
 
     stop()
     appendDiv(host)
-    await mutationsFlushed()
+    await flushMutations()
 
     expect(check).not.toHaveBeenCalled()
   })

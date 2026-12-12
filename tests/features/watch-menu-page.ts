@@ -1,11 +1,11 @@
 import { expect, vi } from 'vitest'
 
 import watchMenu from '../../src/features/watch-menu'
-import { fixtureHtml, loadPage, parseHtml } from '../page'
+import { readFixture, loadPage, parseHtml } from '../page'
 import { WAIT } from '../wait'
 
 function metadataOf(name: string): string {
-  const page = fixtureHtml(`watch/${name}.html`)
+  const page = readFixture(`watch/${name}.html`)
   const end = '</ytd-watch-metadata>'
   return page.slice(
     page.indexOf('<ytd-watch-metadata'),
@@ -20,7 +20,9 @@ const FIXTURES = {
 
 export type FixtureName = keyof typeof FIXTURES
 
-export const loadFixture = (name: FixtureName) => loadPage(FIXTURES[name])
+export function loadFixture(name: FixtureName): void {
+  loadPage(FIXTURES[name])
+}
 
 export const $ = (selector: string, root: ParentNode = document) =>
   root.querySelector<HTMLElement>(selector)!
