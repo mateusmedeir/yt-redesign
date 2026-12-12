@@ -6,9 +6,7 @@ import {
   afterEarlierObserversRan,
   blocks,
   compact,
-  controller,
   expandDescription,
-  fixtures,
   infoText,
   loadFixture,
   metadata,
@@ -28,7 +26,7 @@ afterEach(stopWatchPage)
 
 describe('watch-menu views and date', () => {
   beforeEach(() => {
-    loadFixture(fixtures.public)
+    loadFixture('public')
   })
 
   it('writes page text as text, never as markup', () => {
@@ -176,7 +174,7 @@ describe('watch-menu views and date', () => {
 
 describe('watch-menu when the description expands', () => {
   beforeEach(() => {
-    loadFixture(fixtures.public)
+    loadFixture('public')
   })
 
   it('renders the same compact count collapsed and expanded', async () => {
@@ -200,7 +198,7 @@ describe('watch-menu when the description expands', () => {
   })
 
   it('keeps the count read from the line when there is no tooltip', async () => {
-    loadFixture(fixtures.signedIn)
+    loadFixture('signedIn')
     mount()
 
     await expandDescription('7,034 views', 'Nov 23, 2026')
@@ -268,7 +266,7 @@ describe('watch-menu on a live video', () => {
   const started = 'Started streaming on Nov 27, 2026'
 
   beforeEach(() => {
-    loadFixture(fixtures.public)
+    loadFixture('public')
   })
 
   const countLabel = () => $('#view-count', infoText())
@@ -340,7 +338,7 @@ describe('watch-menu on a live video', () => {
   it('stops following the label on abort', async () => {
     renderCollapsedLive('696 watching now')
     mount()
-    controller.abort()
+    stopWatchPage()
 
     await afterEarlierObserversRan(() => {
       countLabel().setAttribute('aria-label', '702 watching now')
@@ -427,7 +425,7 @@ describe('watch-menu on a live video', () => {
 
 describe('watch-menu with the animated view counter', () => {
   beforeEach(() => {
-    loadFixture(fixtures.public)
+    loadFixture('public')
   })
 
   interface LineState {

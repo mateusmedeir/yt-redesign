@@ -11,7 +11,14 @@ import {
 } from '../../storage/sidebar'
 import { icons } from '../../utils/assets'
 import { logger } from '../../utils/logger'
-import { q, qAll, type QueryOptions } from '../../youtube/selectors'
+import { observeUntil } from '../../utils/observe'
+import {
+  createScope,
+  detachScoped,
+  type Scope,
+  setScopedAttribute,
+} from '../../utils/scope'
+import { PROBE, q, qAll, type QueryOptions } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
 import { insertAsideCollectionsContent } from './collections-list'
 import { createEndpoint, updateEndpointsState } from './endpoint'
@@ -24,14 +31,6 @@ type SectionName =
   | 'explore'
   | 'more'
   | 'report'
-
-const PROBE: QueryOptions = { silent: true }
-
-interface Scope {
-  signal: AbortSignal
-  undo: (() => void)[]
-  dispose(): void
-}
 
 interface Part {
   scope: Scope
@@ -71,40 +70,6 @@ function sectionTitle(section: Element): string {
   return q('aside.sectionTitle', section, PROBE)?.textContent?.trim() ?? ''
 }
 
-function createScope(parent: AbortSignal): Scope {
-  const controller = new AbortController()
-  const { signal } = controller
-  const undo: Scope['undo'] = []
-  parent.addEventListener('abort', () => controller.abort(), { signal })
-  signal.addEventListener(
-    'abort',
-    () => undo.splice(0).reverse().forEach((revert) => revert()),
-    { once: true },
-  )
-  return { signal, undo, dispose: () => controller.abort() }
-}
-
-function setAttribute(
-  scope: Scope,
-  element: Element,
-  name: string,
-  value = '',
-): void {
-  element.setAttribute(name, value)
-  scope.undo.push(() => element.removeAttribute(name))
-}
-
-function adopt(scope: Scope, node: Element): DocumentFragment {
-  const parent = node.parentNode!
-  const next = node.nextSibling
-  scope.undo.push(() => {
-    parent.insertBefore(node, next?.parentNode === parent ? next : null)
-  })
-  const fragment = document.createDocumentFragment()
-  fragment.appendChild(node)
-  return fragment
-}
-
 function insert(
   session: Session,
   scope: Scope,
@@ -124,7 +89,7 @@ function insert(
   })
   collapsible.dataset.ytrCollapsible = name
   parent.insertBefore(collapsible, before)
-  scope.undo.push(() => collapsible.remove())
+  scope.cleanups.push(() => collapsible.remove())
   return collapsible
 }
 
@@ -167,7 +132,7 @@ function findExplore(sections: Element[]) {
 
 function hideNativeSection(session: Session, section: Element): Part {
   const scope = createScope(session.signal)
-  setAttribute(scope, section, 'data-ytr-hidden')
+  setScopedAttribute(scope, section, 'data-ytr-hidden')
   return { scope, mustStayInGuide: [section], built: false }
 }
 
@@ -191,13 +156,13 @@ function syncExplore(
   if (stateIsStillBeingRead) return
 
   const { scope } = hiddenAtOnce
-  setAttribute(scope, explore.section, 'data-ytr-section', 'explore')
+  setScopedAttribute(scope, explore.section, 'data-ytr-section', 'explore')
   const collapsible = insert(
     session,
     scope,
     'explore',
     createCollapsibleToggle({ title: explore.title, icon: icons.explore() }),
-    adopt(scope, explore.items),
+    detachScoped(scope, explore.items),
     primary.exploreAfter.parentElement!,
     primary.exploreAfter.nextSibling,
   )
@@ -208,7 +173,7 @@ function syncExplore(
 function hideSubscriptionsHeader(scope: Scope, items: Element): void {
   qAll('aside.collapsibleSection', items, PROBE)
     .filter((header) => !header.hasAttribute('data-ytr-hidden'))
-    .forEach((header) => setAttribute(scope, header, 'data-ytr-hidden'))
+    .forEach((header) => setScopedAttribute(scope, header, 'data-ytr-hidden'))
 }
 
 function buildSubscriptions(
@@ -230,7 +195,7 @@ function buildSubscriptions(
   collectionsContent.classList.add('yt-collections__content')
   insertAsideCollectionsContent(collectionsContent, signal)
 
-  setAttribute(scope, section, 'data-ytr-section', 'subscriptions')
+  setScopedAttribute(scope, section, 'data-ytr-section', 'subscriptions')
   const collections = insert(
     session,
     scope,
@@ -261,7 +226,7 @@ function buildSubscriptions(
       iconActive: icons.subscriptionsActive(),
       signal,
     }),
-    adopt(scope, items),
+    detachScoped(scope, items),
     section,
   )
 
@@ -296,7 +261,7 @@ function markSections(session: Session, sections: Element[]): void {
     .forEach((section) => {
       const name = classify(section)
       if (!name || name === 'explore' || name === 'subscriptions') return
-      setAttribute(session, section, 'data-ytr-section', name)
+      setScopedAttribute(session, section, 'data-ytr-section', name)
     })
 }
 
@@ -329,7 +294,7 @@ function build(session: Session, options: QueryOptions): boolean {
     return false
   }
 
-  setAttribute(session, container, 'data-ytr-sidebar')
+  setScopedAttribute(session, container, 'data-ytr-sidebar')
   session.container = container
   reconcile(session, container)
   keepInSync(session, container)
@@ -339,18 +304,17 @@ function build(session: Session, options: QueryOptions): boolean {
 
 async function start(session: Session): Promise<void> {
   const stored = readSidebarCollapsibles()
-  const waiting = new MutationObserver(() => {
-    if (build(session, PROBE)) waiting.disconnect()
-  })
-  waiting.observe(session.drawer, { childList: true, subtree: true })
-  session.signal.addEventListener('abort', () => waiting.disconnect(), {
-    once: true,
-  })
+  const stopWaiting = observeUntil(
+    (observer) =>
+      observer.observe(session.drawer, { childList: true, subtree: true }),
+    () => build(session, PROBE),
+    session.signal,
+  )
   build(session, PROBE)
 
   session.open = await stored
   if (session.signal.aborted) return
-  if (build(session, {})) waiting.disconnect()
+  if (build(session, {})) stopWaiting()
 }
 
 function createSession(drawer: Element, mountSignal: AbortSignal): Session {

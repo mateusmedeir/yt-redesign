@@ -1,5 +1,7 @@
 import { icons } from '../../utils/assets'
-import { q, qAll, type QueryOptions } from '../../youtube/selectors'
+import { removeHooks } from '../../utils/hooks'
+import { hasAddedNodes, observeAncestors, observeUntil } from '../../utils/observe'
+import { PROBE, q, qAll } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
 import { createStatsReader, type Stats } from './stats'
 
@@ -9,8 +11,6 @@ const HOOKS = {
   buttonIcon: 'data-ytr-watch-button-icon',
   buttonLabel: 'data-ytr-watch-button-label',
 } as const
-
-const PROBE: QueryOptions = { silent: true }
 
 interface Anchors {
   metadata: Element
@@ -124,13 +124,9 @@ function syncButtons({ actions }: Anchors): void {
     .forEach(collapseToIcon)
 }
 
-function removeHooks({ actions, infoText }: Anchors): void {
+function removeAnchorHooks({ actions, infoText }: Anchors): void {
   infoText.removeAttribute(HOOKS.infoText)
-  Object.values(HOOKS).forEach((hook) => {
-    actions
-      .querySelectorAll(`[${hook}]`)
-      .forEach((element) => element.removeAttribute(hook))
-  })
+  removeHooks(actions, HOOKS)
 }
 
 function observeReplacements(
@@ -138,11 +134,7 @@ function observeReplacements(
   { metadata, actions, infoText }: Anchors,
 ): void {
   for (const anchor of [actions, infoText]) {
-    let ancestor = anchor.parentElement
-    while (ancestor) {
-      observer.observe(ancestor, { childList: true })
-      ancestor = ancestor === metadata ? null : ancestor.parentElement
-    }
+    observeAncestors(observer, anchor, metadata)
   }
 }
 
@@ -160,13 +152,17 @@ function recoverWhenStamped(
   const controller = new AbortController()
   const { signal } = controller
   recovery = controller
-  const observer = new MutationObserver((records) => {
-    if (records.every((record) => record.addedNodes.length === 0)) return
-    const anchors = anchorsIn(metadata)
-    if (anchors) startSession(anchors, mountSignal)
-  })
-  observer.observe(metadata, { childList: true, subtree: true })
-  signal.addEventListener('abort', () => observer.disconnect())
+  observeUntil(
+    (observer) =>
+      observer.observe(metadata, { childList: true, subtree: true }),
+    (records) => {
+      if (!hasAddedNodes(records)) return false
+      const anchors = anchorsIn(metadata)
+      if (anchors) startSession(anchors, mountSignal)
+      return false
+    },
+    signal,
+  )
   mountSignal.addEventListener('abort', () => controller.abort(), { signal })
 }
 
@@ -231,7 +227,7 @@ function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
     replacementObserver.disconnect()
     countLabelObserver.disconnect()
     block.root.remove()
-    removeHooks(anchors)
+    removeAnchorHooks(anchors)
     if (current === session) current = null
   })
 

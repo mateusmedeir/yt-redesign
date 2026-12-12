@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import header from '../../src/features/header'
 import { SELECTORS } from '../../src/youtube/selectors'
+import { readFixture, parseHtml } from '../page'
 import { WAIT } from '../wait'
 
 const FIXTURES = {
@@ -13,7 +13,7 @@ const FIXTURES = {
 type Auth = keyof typeof FIXTURES
 
 function mastheadMarkup(auth: Auth): string {
-  const page = readFileSync(`tests/fixtures/home/${FIXTURES[auth]}.html`, 'utf8')
+  const page = readFixture(`home/${FIXTURES[auth]}.html`)
   const end = '</ytd-masthead>'
   return page.slice(
     page.indexOf('<ytd-masthead'),
@@ -22,9 +22,7 @@ function mastheadMarkup(auth: Auth): string {
 }
 
 function parseMasthead(auth: Auth): DocumentFragment {
-  const template = document.createElement('template')
-  template.innerHTML = mastheadMarkup(auth)
-  return template.content
+  return parseHtml(mastheadMarkup(auth))
 }
 
 const MASTHEADS = {

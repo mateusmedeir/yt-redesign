@@ -5,10 +5,8 @@ import {
   type Collections,
   collectionsState,
 } from '../../src/features/collections/state'
-import { FOUR_CHANNELS_PAGE, loadPage } from '../channels-page'
-
-const PLACEHOLDER_AVATAR =
-  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
+import { loadFourChannelsPage } from '../channels-page'
+import { PLACEHOLDER_AVATAR } from '../page'
 
 export const channel = (name: string) => ({
   [name]: {
@@ -24,7 +22,11 @@ export const STORED: Collections = {
   Third: channel('Channel C'),
 }
 
-export let mounted: AbortController
+let mounted: AbortController
+
+export function mountedSignal(): AbortSignal {
+  return mounted.signal
+}
 
 export const deleteButtonOf = (dialog: Element) =>
   dialog.querySelector<HTMLButtonElement>(
@@ -61,7 +63,7 @@ export const unmountCollectionsPage = () => mounted.abort()
 export function mountChannelsPage(stored: Collections = STORED): void {
   localStorage.setItem('ytr-collections-names-migrated', '1')
   localStorage.setItem('yt-collections', JSON.stringify(stored))
-  loadPage(FOUR_CHANNELS_PAGE)
+  loadFourChannelsPage()
   document
     .querySelectorAll<HTMLImageElement>('ytd-channel-renderer #avatar img')
     .forEach((img) => {

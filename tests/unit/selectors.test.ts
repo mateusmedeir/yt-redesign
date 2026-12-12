@@ -1,20 +1,23 @@
-import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setDebug } from '../../src/utils/logger'
-import { q, qAll, SELECTORS, type SelectorKey } from '../../src/youtube/selectors'
+import {
+  PROBE,
+  q,
+  qAll,
+  SELECTORS,
+  type SelectorKey,
+} from '../../src/youtube/selectors'
+import { readFixture } from '../page'
 
 const load = (name: string) => {
-  document.body.innerHTML = readFileSync(
-    `tests/fixtures/home/${name}.html`,
-    'utf8',
-  )
+  document.body.innerHTML = readFixture(`home/${name}.html`)
 }
 
 const unresolved = (area: string) =>
   (Object.keys(SELECTORS) as SelectorKey[])
     .filter((key) => key.startsWith(area))
-    .filter((key) => !q(key, document, { silent: true }))
+    .filter((key) => !q(key, document, PROBE))
 
 describe('selector map', () => {
   let warn: ReturnType<typeof vi.spyOn>
@@ -66,9 +69,9 @@ describe('selector map', () => {
     ])
   })
 
-  it('logs nothing on a silent miss', () => {
-    expect(q('aside.drawer', document, { silent: true })).toBeNull()
-    expect(qAll('aside.section', document, { silent: true })).toEqual([])
+  it('logs nothing on a miss probed with PROBE', () => {
+    expect(q('aside.drawer', document, PROBE)).toBeNull()
+    expect(qAll('aside.section', document, PROBE)).toEqual([])
     expect(debug).not.toHaveBeenCalled()
   })
 
@@ -89,7 +92,7 @@ describe('selector map', () => {
       'aside.sectionItems',
     ]
 
-    expect(keys.filter((key) => q(key, document, { silent: true }))).toEqual([])
+    expect(keys.filter((key) => q(key, document, PROBE))).toEqual([])
   })
 
   const signedInOnly: SelectorKey[] = ['aside.collapsibleSection']
@@ -121,19 +124,13 @@ describe('selector map', () => {
     ['2026-11-28', ['watch.sponsorButton'] as SelectorKey[]],
     ['2026-11-29-logged-in', ['watch.infoTooltip'] as SelectorKey[]],
   ])('every watch.* key resolves on the %s watch fixture, except the expected', (name, absent) => {
-    document.body.innerHTML = readFileSync(
-      `tests/fixtures/watch/${name}.html`,
-      'utf8',
-    )
+    document.body.innerHTML = readFixture(`watch/${name}.html`)
 
     expect(unresolved('watch.')).toEqual(absent)
   })
 
   it('every player.* key resolves on the player fixture with Settings open', () => {
-    document.body.innerHTML = readFileSync(
-      'tests/fixtures/watch/2026-11-29-player.html',
-      'utf8',
-    )
+    document.body.innerHTML = readFixture('watch/2026-11-29-player.html')
 
     expect(unresolved('player.')).toEqual([])
   })

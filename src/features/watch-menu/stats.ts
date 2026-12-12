@@ -1,11 +1,9 @@
-import { q, type QueryOptions } from '../../youtube/selectors'
+import { PROBE, q } from '../../youtube/selectors'
 
 export interface Stats {
   views: string
   date: string
 }
-
-const PROBE: QueryOptions = { silent: true }
 
 const OPENING_EXACT_COUNT =
   /^\d+(?:[.,'\u00a0\u202f ]\d{2,3}(?!\d))*(?!\d|[.,]\d|[KMB](?!\p{L})|[천만억万萬億亿])/u

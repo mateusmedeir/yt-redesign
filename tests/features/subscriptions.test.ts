@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { collectionsState } from '../../src/features/collections/state'
@@ -9,18 +6,14 @@ import { loadChannelToCollectionsMap } from '../../src/features/subscriptions/ch
 import { subscriptionsPageHeader } from '../../src/features/subscriptions/header'
 import { subscriptionsVideos } from '../../src/features/subscriptions/videos'
 import { pageState } from '../../src/utils/page-state'
+import { loadPage, parseFixture } from '../page'
 import { WAIT } from '../wait'
 
-const SUBSCRIPTIONS_FIXTURE = readFileSync(
-  resolve(__dirname, '../fixtures/subscriptions/2026-11-28.html'),
-  'utf8',
-)
-const SUBSCRIPTIONS_PAGE = Object.assign(document.createElement('template'), {
-  innerHTML: SUBSCRIPTIONS_FIXTURE,
-}).content
+const SUBSCRIPTIONS_PAGE = parseFixture('subscriptions/2026-11-28.html')
 
-const loadFixture = () =>
-  document.body.replaceChildren(document.importNode(SUBSCRIPTIONS_PAGE, true))
+function loadFixture(): void {
+  loadPage(SUBSCRIPTIONS_PAGE)
+}
 
 function createLockupCard(channelName: string): HTMLElement {
   const item = document.createElement('ytd-rich-item-renderer')

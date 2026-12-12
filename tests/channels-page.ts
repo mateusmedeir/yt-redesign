@@ -1,14 +1,7 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { loadPage, parseFixture } from './page'
 
-const template = document.createElement('template')
-template.innerHTML = readFileSync(
-  resolve(__dirname, 'fixtures/channels/2026-11-28.html'),
-  'utf8',
-)
-
-export const FULL_CHANNELS_PAGE = template.content
-export const FOUR_CHANNELS_PAGE = keepFirstChannels(FULL_CHANNELS_PAGE, 4)
+const FULL_PAGE = parseFixture('channels/2026-11-28.html')
+const FOUR_PAGE = keepFirstChannels(FULL_PAGE, 4)
 
 function keepFirstChannels(
   page: DocumentFragment,
@@ -22,5 +15,10 @@ function keepFirstChannels(
   return copy
 }
 
-export const loadPage = (page: DocumentFragment) =>
-  document.body.replaceChildren(document.importNode(page, true))
+export function loadFullChannelsPage(): void {
+  loadPage(FULL_PAGE)
+}
+
+export function loadFourChannelsPage(): void {
+  loadPage(FOUR_PAGE)
+}

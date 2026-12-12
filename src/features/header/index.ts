@@ -1,4 +1,11 @@
-import { q, type QueryOptions, type SelectorKey } from '../../youtube/selectors'
+import { removeHooks } from '../../utils/hooks'
+import { observeUntil } from '../../utils/observe'
+import {
+  PROBE,
+  q,
+  type QueryOptions,
+  type SelectorKey,
+} from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
 
 const HOOKS = {
@@ -10,8 +17,6 @@ const HOOKS = {
   create: 'data-ytr-header-create',
   createLabel: 'data-ytr-header-create-label',
 } as const
-
-const PROBE: QueryOptions = { silent: true }
 
 interface Part {
   slot: SelectorKey
@@ -32,14 +37,6 @@ let current: Session | null = null
 
 function mark(element: Element | null, hook: string): void {
   if (element && !element.hasAttribute(hook)) element.setAttribute(hook, '')
-}
-
-function removeHooks(masthead: Element): void {
-  Object.values(HOOKS).forEach((hook) => {
-    masthead
-      .querySelectorAll(`[${hook}]`)
-      .forEach((element) => element.removeAttribute(hook))
-  })
 }
 
 function watch(
@@ -96,11 +93,11 @@ const PARTS: readonly Part[] = [
 
 function waitUntilReady(session: Session, slot: Element, part: Part): void {
   if (part.sync(session)) return
-  const waiting = new MutationObserver(() => {
-    if (part.sync(session)) waiting.disconnect()
-  })
-  waiting.observe(slot, { childList: true, subtree: true })
-  session.signal.addEventListener('abort', () => waiting.disconnect())
+  observeUntil(
+    (observer) => observer.observe(slot, { childList: true, subtree: true }),
+    () => part.sync(session),
+    session.signal,
+  )
 }
 
 function attachParts(session: Session): void {
@@ -131,7 +128,7 @@ function createSession(masthead: Element, mountSignal: AbortSignal): Session {
   mountSignal.addEventListener('abort', session.dispose, { signal })
   signal.addEventListener('abort', () => {
     session.keepInSync.disconnect()
-    removeHooks(masthead)
+    removeHooks(masthead, HOOKS)
     if (current === session) current = null
   })
 
