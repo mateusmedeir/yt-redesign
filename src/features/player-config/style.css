@@ -1,3 +1,8 @@
+#movie_player .ytp-settings-menu {
+    border-radius: 20px;
+    background: var(--ytr-surface-menu);
+}
+
 .ytp-menuitem-toggle-checkbox {
     box-sizing: content-box !important;
     height: 20px !important;

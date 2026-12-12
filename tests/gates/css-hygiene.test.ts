@@ -124,17 +124,12 @@ function undeclaredOwnTokenReads(): string[] {
 }
 
 const NATIVE_CLASS =
-  /^(?:ytd-|tp-yt-|yt-spec-|yt-tab-|yt-page-header-view-model__|yt-chip-cloud-chip-renderer$|ytp-(?:autonav-|menuitem|small-mode$)|yt[A-Z]|tabGroupShape|page-header-view-model-wiz|guide-icon$|count-text$|underline$|input-wrapper$)/
+  /^(?:ytd-|tp-yt-|yt-spec-|yt-tab-|yt-page-header-view-model__|yt-chip-cloud-chip-renderer$|ytp-(?:autonav-|menuitem|small-mode$|settings-menu$|fullscreen$)|yt[A-Z]|tabGroupShape|page-header-view-model-wiz|guide-icon$|count-text$|underline$|input-wrapper$)/
 const LEGACY_OWN_CLASS =
-  /^(?:yt-collections?__|yt-watch-comment__|yt-watch-tabs__|yt-results-filters$|ytp-sticky-player(?:__|$))/
+  /^(?:yt-collections?__|yt-watch-comment__|yt-watch-tabs__|yt-results-filters$)/
 const LEGACY_PAGE_CLASSES = new Set([
   'secondary-inner',
   'secondary__tabs',
-  'primary-inner--sticky',
-  'player--sticky',
-  'player__video--sticky',
-  'player__container--sticky',
-  'player__container-inner--sticky',
 ])
 
 function classNamesIn(selector: string): string[] {
@@ -227,7 +222,14 @@ describe('CSS hygiene gate', () => {
   })
 
   it('rejects a new own yt-/ytp- class while accepting native and listed legacy ones', () => {
-    const rejected = ['yt-foo', 'yt-foo__bar', 'ytp-foo', 'ytp-sticky-playerx']
+    const rejected = [
+      'yt-foo',
+      'yt-foo__bar',
+      'ytp-foo',
+      'ytp-sticky-player',
+      'ytp-sticky-player__icon',
+      'ytp-sticky-playerx',
+    ]
     const accepted = [
       'ytd-browse',
       'yt-spec-icon-shape',
@@ -235,7 +237,8 @@ describe('CSS hygiene gate', () => {
       'yt-collection__title',
       'yt-collections__button',
       'yt-watch-comment__button',
-      'ytp-sticky-player__icon',
+      'ytp-settings-menu',
+      'ytp-fullscreen',
       'input-wrapper',
     ]
 

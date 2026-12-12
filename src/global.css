@@ -21,6 +21,7 @@
     --ytr-input-border: rgba(var(--ytr-foreground), 0.15);
     --ytr-dialog-border: rgba(var(--ytr-foreground), 0.11);
     --ytr-default-foreground-color: rgba(var(--ytr-foreground), 0.14);
+    --ytr-surface-menu: rgba(31, 31, 31, 0.6);
 
     --ytr-background-color: #F1F1F1;
     --ytr-background-color-inverse: #0f0f0f;

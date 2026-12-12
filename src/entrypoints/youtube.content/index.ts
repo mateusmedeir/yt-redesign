@@ -23,14 +23,11 @@ import '../../features/watch-menu/style.css'
 import '../../features/comments/style.css'
 
 import { features } from '../../features/registry'
-import { registerStickyPlayerShortcut } from '../../features/sticky-player'
 import { startRouter } from './router'
 
 export default defineContentScript({
   matches: ['https://www.youtube.com/*'],
   main(ctx) {
-    registerStickyPlayerShortcut(ctx.signal)
-
     const stopRouter = startRouter(features, ctx.signal)
     ctx.onInvalidated(stopRouter)
   },

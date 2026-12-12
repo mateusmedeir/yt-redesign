@@ -144,6 +144,26 @@ export const SELECTORS = {
     '.ytSpecButtonShapeNextButtonTextContent',
     '.yt-spec-button-shape-next__button-text-content',
   ],
+  'player.watchPage': ['ytd-watch-flexy'],
+  'player.primaryInner': ['ytd-watch-flexy #primary-inner', '#primary-inner'],
+  'player.host': ['ytd-watch-flexy #player', '#player'],
+  // Query inside player.host: Theater and fullscreen move the container out.
+  'player.container': ['#player-container'],
+  'player.containerInner': ['#player-container-inner'],
+  'player.moviePlayer': ['#movie_player', '.html5-video-player'],
+  'player.video': ['video.html5-main-video', 'video'],
+  'player.rightControls': [
+    '#movie_player .ytp-right-controls',
+    '.ytp-right-controls',
+  ],
+  'player.theaterButton': [
+    '#movie_player .ytp-size-button',
+    '.ytp-size-button',
+  ],
+  'player.fullscreenButton': [
+    '#movie_player .ytp-fullscreen-button',
+    '.ytp-fullscreen-button',
+  ],
 } as const satisfies Record<string, readonly string[]>
 
 export type SelectorKey = keyof typeof SELECTORS
