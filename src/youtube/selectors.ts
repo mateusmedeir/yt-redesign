@@ -156,10 +156,6 @@ export const SELECTORS = {
     '#movie_player .ytp-right-controls',
     '.ytp-right-controls',
   ],
-  'player.rightControlsRight': [
-    '#movie_player .ytp-right-controls-right',
-    '.ytp-right-controls-right',
-  ],
   'player.theaterButton': [
     '#movie_player .ytp-size-button',
     '.ytp-size-button',
@@ -167,15 +163,6 @@ export const SELECTORS = {
   'player.fullscreenButton': [
     '#movie_player .ytp-fullscreen-button',
     '.ytp-fullscreen-button',
-  ],
-  'player.settingsButton': [
-    '#movie_player .ytp-settings-button',
-    '[data-tooltip-target-id="ytp-settings-button"]',
-  ],
-  // The rows are only created when Settings is first opened.
-  'player.settingsToggle': [
-    '.ytp-settings-menu .ytp-menuitem-toggle-checkbox',
-    '.ytp-menuitem-toggle-checkbox',
   ],
 } as const satisfies Record<string, readonly string[]>
 

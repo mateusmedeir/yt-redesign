@@ -6,12 +6,12 @@ const STICKY = 'data-ytr-sticky'
 const BUTTON = 'data-ytr-sticky-player'
 const PROBE = { silent: true } as const
 const LAYOUTS_WITHOUT_STICKY = ['theater', 'fullscreen']
+const PENDING_SESSION_TIMEOUT_MS = 2000
 
 interface StickySession {
   controller: AbortController
   watchPage: Element
   host: Element
-  /** `null` while Theater mode is still closing. */
   applied: Element[] | null
 }
 
@@ -36,8 +36,12 @@ function stickyButtons(): NodeListOf<HTMLButtonElement> {
   return document.querySelectorAll(`[${BUTTON}]`)
 }
 
+function isPending(current: StickySession): boolean {
+  return current.applied === null
+}
+
 function isPressed(): boolean {
-  return Boolean(session?.applied)
+  return session !== null && !isPending(session)
 }
 
 function showPressed(pressed: boolean): void {
@@ -104,18 +108,30 @@ function applySticky(current: StickySession): boolean {
   return true
 }
 
-function applyOnceTheaterIsGone(current: StickySession): void {
-  const waiting = new MutationObserver(() => {
-    if (applySticky(current)) waiting.disconnect()
-  })
-  // YouTube drops the attribute and moves the player back asynchronously.
-  waiting.observe(current.watchPage, {
-    attributeFilter: LAYOUTS_WITHOUT_STICKY,
-  })
-  waiting.observe(current.host, { childList: true, subtree: true })
-  current.controller.signal.addEventListener('abort', () =>
-    waiting.disconnect(),
+function abandonIfStillPending(current: StickySession): void {
+  if (session === current && isPending(current)) exitStickyPlayer()
+}
+
+function applyWhenPlayerIsReady(current: StickySession): void {
+  const { watchPage, host, controller } = current
+  const giveUp = setTimeout(
+    () => abandonIfStillPending(current),
+    PENDING_SESSION_TIMEOUT_MS,
   )
+  const waiting = new MutationObserver(() => {
+    if (watchPage.hasAttribute('fullscreen')) {
+      waiting.disconnect()
+      abandonIfStillPending(current)
+    } else if (applySticky(current)) {
+      waiting.disconnect()
+    }
+  })
+  waiting.observe(watchPage, { attributeFilter: LAYOUTS_WITHOUT_STICKY })
+  waiting.observe(host, { childList: true, subtree: true })
+  controller.signal.addEventListener('abort', () => {
+    clearTimeout(giveUp)
+    waiting.disconnect()
+  })
 }
 
 export function isStickyPlayerOn(): boolean {
@@ -134,7 +150,7 @@ export function enterStickyPlayer(): void {
     const theaterButton = q<HTMLButtonElement>('player.theaterButton')
     if (!theaterButton) return
     session = next
-    applyOnceTheaterIsGone(next)
+    applyWhenPlayerIsReady(next)
     theaterButton.click()
   } else if (applySticky(next)) {
     session = next
@@ -157,7 +173,7 @@ function isBoundToPlayer(
   ) {
     return false
   }
-  if (!current.applied) return true
+  if (isPending(current)) return true
 
   const parts = findStickyParts(current.host)
   return (
@@ -175,9 +191,12 @@ function moveStickyToCurrentPlayer(): void {
   if (isBoundToPlayer(current, player)) return
 
   exitStickyPlayer()
-  if (!current.applied || !player) return
+  if (isPending(current) || !player || hasLayoutWithoutSticky(player.watchPage)) {
+    return
+  }
   const next = createSession(player.watchPage, player.host)
-  if (applySticky(next)) session = next
+  session = next
+  if (!applySticky(next)) applyWhenPlayerIsReady(next)
 }
 
 export function toggleStickyPlayer(): void {
@@ -221,13 +240,12 @@ function placeButton(mount: Mount, moviePlayer: Element): Placement {
   return theaterButton ? 'before-theater' : 'before-fullscreen'
 }
 
-function observeControls(
+function watchControlsReplacement(
   observer: MutationObserver,
   moviePlayer: Element,
   controls: Element,
 ): void {
   observer.observe(controls, { childList: true, subtree: true })
-  // Shallow watches up to the player see the group, or a parent, replaced.
   let node = controls
   while (node !== moviePlayer && node.parentElement) {
     node = node.parentElement
@@ -249,7 +267,7 @@ function waitForTheaterAnchor(mount: Mount, moviePlayer: Element): void {
     }
   })
 
-  if (controls) observeControls(waiting, moviePlayer, controls)
+  if (controls) watchControlsReplacement(waiting, moviePlayer, controls)
   else waiting.observe(moviePlayer, { childList: true, subtree: true })
   mount.stopWaiting = () => {
     waiting.disconnect()
