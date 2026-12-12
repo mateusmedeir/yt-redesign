@@ -1,13 +1,15 @@
 import { createSelect } from '../../components/select'
 import { logger } from '../../utils/logger'
-import { defineFeature } from '../types'
+import { defineFeature, type FeatureContext } from '../types'
 import {
   applyFilter,
   resultsFilters,
   setSelectedFiltersFromUrl,
 } from './filters'
 
-function createFilters(): boolean {
+function createFilters(signal: AbortSignal): boolean {
+  if (signal.aborted) return false
+
   const existingFiltersContainer = document.querySelector('.yt-results-filters')
   if (existingFiltersContainer) return true
 
@@ -33,11 +35,15 @@ function createFilters(): boolean {
         filter.options,
         filter.selected,
         applyFilter,
+        signal,
       )
       filtersContainer.appendChild(select)
     }
 
     searchContainer.insertBefore(filtersContainer, searchContainer.firstChild)
+    signal.addEventListener('abort', () => filtersContainer.remove(), {
+      once: true,
+    })
 
     return true
   }
@@ -45,9 +51,9 @@ function createFilters(): boolean {
   return false
 }
 
-function mountSearchFilters(): boolean {
+function mountSearchFilters({ signal }: FeatureContext): boolean {
   try {
-    return createFilters()
+    return createFilters(signal)
   } catch (error) {
     logger.debug('search filters', error)
     return false

@@ -25,13 +25,13 @@ describe('component null safety', () => {
       ],
       'nonexistent',
     )
-    expect(withOptions.querySelector('.select__selected-label')?.textContent).toBe(
+    expect(withOptions.querySelector('.ytr-select__selected-label')?.textContent).toBe(
       'Newest',
     )
 
     const withoutOptions = createSelect('Sort', 'sort', [], 'nonexistent')
     expect(
-      withoutOptions.querySelector('.select__selected-label')?.textContent,
+      withoutOptions.querySelector('.ytr-select__selected-label')?.textContent,
     ).toBe('')
   })
 

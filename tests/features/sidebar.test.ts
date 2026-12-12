@@ -11,11 +11,26 @@ import {
   writeSidebarCollapsible,
 } from '../../src/storage/sidebar'
 import { pageState } from '../../src/utils/page-state'
+import { WAIT } from '../wait'
 
 type Auth = 'logged-in' | 'logged-out'
 
-const fixture = (auth: Auth) =>
-  readFileSync(`tests/fixtures/home/2026-11-28-${auth}.html`, 'utf8')
+function parseFixture(auth: Auth): DocumentFragment {
+  const template = document.createElement('template')
+  template.innerHTML = readFileSync(
+    `tests/fixtures/home/2026-11-28-${auth}.html`,
+    'utf8',
+  )
+  return template.content
+}
+
+const FIXTURES: Record<Auth, DocumentFragment> = {
+  'logged-in': parseFixture('logged-in'),
+  'logged-out': parseFixture('logged-out'),
+}
+
+const loadFixture = (auth: Auth) =>
+  document.body.replaceChildren(document.importNode(FIXTURES[auth], true))
 
 const $ = <E extends Element = HTMLElement>(selector: string) =>
   document.querySelector<E & HTMLElement>(selector)!
@@ -45,7 +60,7 @@ const mount = () =>
 
 async function mounted() {
   mount()
-  await vi.waitFor(() => expect(mount()).toBe(true))
+  await vi.waitFor(() => expect(mount()).toBe(true), WAIT)
 }
 
 const untilEarlierStorageReadsResolve = () => readSidebarCollapsibles()
@@ -57,7 +72,7 @@ async function afterEarlierObserversRan(target: Element, change: () => void) {
   })
   sentinel.observe(target, { childList: true, subtree: true })
   change()
-  await vi.waitFor(() => expect(notified).toBe(true))
+  await vi.waitFor(() => expect(notified).toBe(true), WAIT)
   sentinel.disconnect()
 }
 
@@ -89,7 +104,7 @@ afterEach(() => {
 
 describe('sidebar, signed in', () => {
   beforeEach(() => {
-    document.body.innerHTML = fixture('logged-in')
+    loadFixture('logged-in')
   })
 
   it('builds Explore after Shorts, then Collections and Subscriptions', async () => {
@@ -266,8 +281,9 @@ describe('sidebar, signed in', () => {
 
     headerOf('collections').click()
     expect(assign).not.toHaveBeenCalled()
-    await vi.waitFor(() =>
-      expect(assign).toHaveBeenCalledWith('/feed/channels'),
+    await vi.waitFor(
+      () => expect(assign).toHaveBeenCalledWith('/feed/channels'),
+      WAIT,
     )
 
     expect(await storedAtNavigation).toHaveProperty('collectionsPageHandoff')
@@ -286,7 +302,7 @@ describe('sidebar, signed in', () => {
     pageState.url = location.href
 
     headerOf('collections').click()
-    await vi.waitFor(() => expect(clicked).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(clicked).toHaveBeenCalledOnce(), WAIT)
 
     expect(pageState.url).toBeNull()
     expect(await fakeBrowser.storage.local.get(null)).toHaveProperty(
@@ -303,7 +319,7 @@ describe('sidebar, signed in', () => {
     )
 
     upsertCollectionCallback()
-    const list = $('.collapsible-content .yt-collections__content')
+    const list = $('.ytr-collapsible__content .yt-collections__content')
 
     expect(list.closest('[data-ytr-collapsible]')).toBe(
       collapsible('collections'),
@@ -578,12 +594,14 @@ describe('sidebar, signed in', () => {
     })
     items.replaceChildren(...fresh)
 
-    await vi.waitFor(() =>
-      expect(
-        items
-          .querySelector('ytd-guide-collapsible-section-entry-renderer')!
-          .hasAttribute('data-ytr-hidden'),
-      ).toBe(true),
+    await vi.waitFor(
+      () =>
+        expect(
+          items
+            .querySelector('ytd-guide-collapsible-section-entry-renderer')!
+            .hasAttribute('data-ytr-hidden'),
+        ).toBe(true),
+      WAIT,
     )
     mount()
     expect($$('[data-ytr-collapsible]')).toHaveLength(3)
@@ -642,8 +660,9 @@ describe('sidebar, signed in', () => {
 
     const stale = detached.map(({ items }) => restamp(items))
     const live = restamp(subscriptionsItems())
-    await vi.waitFor(() =>
-      expect(live.hasAttribute('data-ytr-hidden')).toBe(true),
+    await vi.waitFor(
+      () => expect(live.hasAttribute('data-ytr-hidden')).toBe(true),
+      WAIT,
     )
     expect(
       stale.map((header) => header.hasAttribute('data-ytr-hidden')),
@@ -675,7 +694,10 @@ describe('sidebar, signed in', () => {
     expect(disconnect).not.toHaveBeenCalled()
 
     sections.innerHTML = markup
-    await vi.waitFor(() => expect($$('[data-ytr-collapsible]')).toHaveLength(3))
+    await vi.waitFor(
+      () => expect($$('[data-ytr-collapsible]')).toHaveLength(3),
+      WAIT,
+    )
     expect(disconnect).toHaveBeenCalled()
   })
 
@@ -698,7 +720,7 @@ describe('sidebar, signed in', () => {
 
 describe('sidebar, stored state', () => {
   beforeEach(() => {
-    document.body.innerHTML = fixture('logged-in')
+    loadFixture('logged-in')
   })
 
   it('starts everything closed when nothing is stored', async () => {
@@ -725,16 +747,18 @@ describe('sidebar, stored state', () => {
     chevron('collections').click()
     headerOf('explore').click()
 
-    await vi.waitFor(async () =>
-      expect(await fakeBrowser.storage.local.get('sidebarCollapsibles')).toEqual(
-        {
+    await vi.waitFor(
+      async () =>
+        expect(
+          await fakeBrowser.storage.local.get('sidebarCollapsibles'),
+        ).toEqual({
           sidebarCollapsibles: {
             explore: true,
             collections: true,
             subscriptions: false,
           },
-        },
-      ),
+        }),
+      WAIT,
     )
     expect(youtubeLocalStorageKeysBesidesCollectionsData()).toEqual([])
   })
@@ -751,12 +775,14 @@ describe('sidebar, stored state', () => {
 
     headerOf('explore').click()
 
-    await vi.waitFor(async () =>
-      expect(await readSidebarCollapsibles()).toEqual({
-        explore: true,
-        collections: true,
-        subscriptions: false,
-      }),
+    await vi.waitFor(
+      async () =>
+        expect(await readSidebarCollapsibles()).toEqual({
+          explore: true,
+          collections: true,
+          subscriptions: false,
+        }),
+      WAIT,
     )
   })
 
@@ -781,7 +807,7 @@ describe('sidebar, stored state', () => {
 
 describe('sidebar, signed out', () => {
   beforeEach(() => {
-    document.body.innerHTML = fixture('logged-out')
+    loadFixture('logged-out')
   })
 
   it('builds only Explore after Shorts and keeps the native entries visible', async () => {
@@ -806,7 +832,7 @@ describe('sidebar, signed out', () => {
 
 describe('sidebar, degraded', () => {
   beforeEach(() => {
-    document.body.innerHTML = fixture('logged-in')
+    loadFixture('logged-in')
   })
 
   it.each([

@@ -6,13 +6,13 @@ interface ButtonBaseOptions {
   iconColor?: 'white' | 'black'
   variant?: ButtonVariant
   type?: 'button' | 'submit'
+  form?: string
+  autofocus?: boolean
   className?: string | null
   ariaLabel?: string | null
   title?: string | null
   href?: string | null
   onclick?: ((event: MouseEvent) => void) | null
-  form?: HTMLElement | null
-  validateForm?: ((form: HTMLElement) => boolean) | null
 }
 
 export interface TextButtonOptions extends ButtonBaseOptions {
@@ -38,19 +38,20 @@ export function createButton(options: ButtonOptions): HTMLButtonElement {
     iconColor = 'white',
     variant = '',
     type = 'button',
+    form = null,
+    autofocus = false,
     className = null,
     ariaLabel = null,
     title = null,
     href = null,
     onclick = null,
-    form = null,
-    validateForm = null,
   } = options
-  let initialDisabled = false
 
   const button = document.createElement('button')
   button.type = type
-  button.classList.add('button')
+  if (form) button.setAttribute('form', form)
+  button.toggleAttribute('autofocus', autofocus)
+  button.classList.add('ytr-button-base')
   button.classList.add('ytr-button')
   button.setAttribute('variant', variant)
   button.setAttribute('size', options.size ?? 'medium')
@@ -59,11 +60,6 @@ export function createButton(options: ButtonOptions): HTMLButtonElement {
 
   if (className) {
     button.classList.add(className)
-  }
-
-  if (type === 'submit' && form && validateForm) {
-    initialDisabled = !validateForm(form)
-    button.disabled = initialDisabled
   }
 
   if (icon) {
@@ -81,16 +77,6 @@ export function createButton(options: ButtonOptions): HTMLButtonElement {
     buttonText.classList.add('ytr-button__text')
     buttonText.textContent = options.text
     button.appendChild(buttonText)
-  }
-
-  if (type === 'submit' && form && validateForm) {
-    form.addEventListener('input', () => {
-      button.disabled = !validateForm(form)
-    })
-
-    form.addEventListener('reset', () => {
-      button.disabled = initialDisabled
-    })
   }
 
   button.onclick = (event) => {

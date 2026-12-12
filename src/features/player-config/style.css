@@ -1,39 +1,60 @@
-/* The #movie_player id outranks YouTube's own player rules. */
 #movie_player .ytp-settings-menu {
     border-radius: 20px;
     background: var(--ytr-surface-menu);
 }
 
-#movie_player .ytp-settings-menu .ytp-menuitem-toggle-checkbox {
-    box-sizing: border-box;
-    width: 40px;
-    height: 24px;
-    border: 2px solid var(--ytr-player-toggle-border);
-    border-radius: 12px;
-    background: transparent;
+.ytp-menuitem-toggle-checkbox {
+    box-sizing: content-box !important;
+    height: 20px !important;
+    width: 36px !important;
+    border: 2px solid var(--yt-player-config-option-border-color) !important;
+    background: transparent !important;
 }
 
-#movie_player .ytp-settings-menu .ytp-menuitem-toggle-checkbox::after {
-    top: 50%;
-    left: 5px;
-    width: 10px;
-    height: 10px;
-    margin: 0;
-    border-radius: 50%;
-    box-shadow: none;
-    background-color: var(--ytr-player-toggle-border);
-    transform: translateY(-50%);
+.ytp-menuitem-toggle-checkbox::after {
+    margin: 0 !important;
+    top: 5px !important;
+    left: 5px !important;
+    height: 10px !important;
+    width: 10px !important;
 }
 
-#movie_player .ytp-settings-menu .ytp-menuitem[aria-checked="true"] .ytp-menuitem-toggle-checkbox {
-    border-color: var(--yt-accent-color);
-    background: var(--yt-accent-color);
+.ytp-menuitem[aria-checked=true] .ytp-menuitem-toggle-checkbox {
+    background: var(--yt-accent-color) !important;
+    border-color: var(--yt-accent-color) !important;
 }
 
-#movie_player .ytp-settings-menu .ytp-menuitem[aria-checked="true"] .ytp-menuitem-toggle-checkbox::after {
-    left: 2px;
-    width: 16px;
-    height: 16px;
-    background-color: var(--yt-white-color);
-    transform: translate(16px, -50%);
+.ytp-menuitem[aria-checked=true] .ytp-menuitem-toggle-checkbox::after {
+    height: 16px !important;
+    width: 16px !important;
+    top: 2px !important;
+    left: 2px !important;
+    transform: translateX(16px) !important;
+}
+
+/* AUTO NAV BUTTON */
+
+.ytp-small-mode .ytp-autonav-toggle-button, .ytp-autonav-toggle-button {
+    box-sizing: content-box !important;
+    height: 16px !important;
+    width: 32px !important;
+    border: 2px solid var(--yt-player-config-option-border-color) !important;
+    background-image: none !important;
+}
+
+.ytp-autonav-toggle-button[aria-checked=true] {
+    background-image: none !important;
+}
+
+.ytp-autonav-toggle-button::after {
+    margin: 0 !important;
+    top: 2px !important;
+    left: 2px !important;
+    height: 12px !important;
+    width: 12px !important;
+}
+
+.ytp-autonav-toggle-button[aria-checked=true]::after {
+    left: 2px !important;
+    transform: translateX(16px) !important;
 }

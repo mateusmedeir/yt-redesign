@@ -4,6 +4,8 @@ import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import commentsFeature from '../../src/features/comments'
+import { icons } from '../../src/utils/assets'
+import { WAIT } from '../wait'
 
 const WATCH_FIXTURE = readFileSync(
   resolve(__dirname, '../fixtures/watch/2026-11-28.html'),
@@ -15,7 +17,6 @@ const COMMENTS_STYLESHEET = readFileSync(
 )
 const FIXTURE_COMMENTS = parseFixtureComments()
 const TWO_THREAD_COMMENTS = keepFirstThreads(FIXTURE_COMMENTS, 2)
-const WAIT = { interval: 5 }
 const THREAD = 'ytd-comment-thread-renderer'
 const HIDDEN = 'yt-watch-comment__expander--hidden'
 
@@ -31,7 +32,11 @@ afterEach(() => {
 
 function parseFixtureComments(): Element {
   const template = document.createElement('template')
-  template.innerHTML = WATCH_FIXTURE
+  const end = '</ytd-comments>'
+  template.innerHTML = WATCH_FIXTURE.slice(
+    WATCH_FIXTURE.indexOf('<ytd-comments'),
+    WATCH_FIXTURE.indexOf(end) + end.length,
+  )
   return template.content.querySelector('ytd-comments#comments')!
 }
 
@@ -200,6 +205,19 @@ describe('comments feature on the watch fixture', () => {
     expect(find(thread!, '.yt-watch-comment__expander p').textContent).toBe(
       '1,5 mil',
     )
+  })
+
+  it('draws the reply-count icon as a decorative mask of the packaged art', () => {
+    const [thread] = loadFixture()
+
+    mount()
+
+    const icon = find(thread!, '.ytr-watch-comment__expander-icon')
+    expect(icon.getAttribute('aria-hidden')).toBe('true')
+    expect(icon.style.getPropertyValue('--ytr-comments-icon')).toBe(
+      `url("${icons.comments()}")`,
+    )
+    expect(thread!.querySelector('.yt-watch-comment__expander img')).toBeNull()
   })
 
   it('does not duplicate the buttons when mounted twice', () => {

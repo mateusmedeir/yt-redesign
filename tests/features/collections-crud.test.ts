@@ -1,330 +1,36 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createCollapsible } from '../../src/components/collapsible-button'
-import collectionsFeature from '../../src/features/collections'
-import {
-  type Collections,
-  collectionsState,
-} from '../../src/features/collections/state'
+import { upsertCollectionCallback } from '../../src/features/collections/list'
+import { collectionsState } from '../../src/features/collections/state'
 import { icons } from '../../src/utils/assets'
 import { pressEnter } from '../implicit-submission'
-
-const CHANNELS_FIXTURE = readFileSync(
-  resolve(__dirname, '../fixtures/channels/2026-11-28.html'),
-  'utf8',
-)
-const CHANNELS_PAGE = Object.assign(document.createElement('template'), {
-  innerHTML: CHANNELS_FIXTURE,
-})
-const PLACEHOLDER_AVATAR =
-  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
-
-const channel = (name: string) => ({
-  [name]: {
-    subscribers: '1K',
-    img: PLACEHOLDER_AVATAR,
-    url: 'https://www.youtube.com/@channel',
-  },
-})
-
-const STORED: Collections = {
-  First: channel('Channel A'),
-  Second: channel('Channel B'),
-  Third: channel('Channel C'),
-}
-
-let mounted: AbortController
-
-const deleteButtonOf = (dialog: Element) =>
-  dialog.querySelector<HTMLButtonElement>(
-    '.ytr-dialog__header-actions .ytr-collections__delete',
-  )!
-
-const confirmationDialogs = () =>
-  Array.from(
-    document.querySelectorAll<HTMLDialogElement>('dialog.ytr-dialog'),
-  ).filter(
-    (dialog) =>
-      dialog.querySelector('.ytr-dialog__title')!.textContent ===
-      'Delete collection',
-  )
-
-function openConfirmationIn(dialog: Element): HTMLDialogElement {
-  deleteButtonOf(dialog).click()
-  return confirmationDialogs().at(-1)!
-}
-
-function confirmDeleteIn(dialog: Element): void {
-  buttonByText(openConfirmationIn(dialog), 'Delete').click()
-}
-
-beforeEach(() => {
-  mounted = new AbortController()
-  collectionsState.collections = null
-  collectionsState.subscribedChannels = {}
-  collectionsState.subscribedChannelsElements = []
-})
-
-afterEach(() => mounted.abort())
-
-function mountChannelsPage(stored: Collections = STORED): void {
-  localStorage.setItem('ytr-collections-names-migrated', '1')
-  localStorage.setItem('yt-collections', JSON.stringify(stored))
-  document.body.replaceChildren(document.importNode(CHANNELS_PAGE.content, true))
-  document
-    .querySelectorAll<HTMLImageElement>('ytd-channel-renderer #avatar img')
-    .forEach((img) => {
-      img.src = PLACEHOLDER_AVATAR
-    })
-  expect(
-    collectionsFeature.mount({ route: 'collections', signal: mounted.signal }),
-  ).toBe(true)
-}
-
-const storedCollections = (): Collections =>
-  JSON.parse(localStorage.getItem('yt-collections')!)
-
-const storedNames = () => Object.keys(storedCollections())
-
-const listedNames = () =>
-  Array.from(
-    document.querySelectorAll('.yt-collection__title'),
-    (title) => title.textContent,
-  )
-
-function buttonByText(scope: Element, text: string): HTMLButtonElement {
-  return Array.from(scope.querySelectorAll('button')).find(
-    (button) => button.textContent === text,
-  )!
-}
-
-function openDialog(trigger: HTMLElement): HTMLDialogElement {
-  trigger.click()
-  return document.querySelector<HTMLDialogElement>('dialog[open]')!
-}
-
-const manageButton = (name: string) =>
-  buttonByText(
-    Array.from(document.querySelectorAll('.yt-collections__collection')).find(
-      (collection) => collection.getAttribute('collection-name') === name,
-    )!,
-    'Manage Collection',
-  )
-
-const openManageDialog = (name: string) => openDialog(manageButton(name))
-
-function typeName(dialog: Element, name: string): void {
-  const input = dialog.querySelector<HTMLInputElement>(
-    "[data-name='collection-name'] input",
-  )!
-  input.value = name
-  input.dispatchEvent(new Event('input', { bubbles: true }))
-}
-
-function toggleChannel(dialog: Element, channelName: string): void {
-  dialog
-    .querySelector<HTMLInputElement>(
-      `.ytr-mult-select__option input[value="${CSS.escape(channelName)}"]`,
-    )!
-    .click()
-}
-
-const submitForm = (dialog: Element) =>
-  dialog.querySelector('form')!.requestSubmit()
-
-describe('collection names', () => {
-  const dialogFor = {
-    creating: () =>
-      openDialog(
-        buttonByText(
-          document.querySelector('.ytr-channel-collections__header')!,
-          'Create Collection',
-        ),
-      ),
-    renaming: () => openManageDialog('First'),
-  }
-  const submitButtonOf = (dialog: Element) =>
-    dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!
-
-  describe.each(['creating', 'renaming'] as const)('when %s', (action) => {
-    it.each(['Second ', '  Second', '   ', 'second', ' SECOND '])(
-      'rejects "%s" and saves nothing',
-      (typed) => {
-        mountChannelsPage()
-        const dialog = dialogFor[action]()
-        if (action === 'creating') toggleChannel(dialog, 'Channel D')
-
-        typeName(dialog, typed)
-
-        expect(submitButtonOf(dialog).disabled).toBe(true)
-        submitForm(dialog)
-        expect(storedCollections()).toEqual(STORED)
-      },
-    )
-
-    it('saves the name without surrounding spaces', () => {
-      mountChannelsPage()
-      const dialog = dialogFor[action]()
-      if (action === 'creating') toggleChannel(dialog, 'Channel D')
-
-      typeName(dialog, '  Padded  ')
-      submitButtonOf(dialog).click()
-
-      expect(storedNames()).toContain('Padded')
-      expect(storedNames()).not.toContain('  Padded  ')
-    })
-  })
-
-  it.each(['creating', 'renaming'] as const)(
-    'treats an accent as a different name when %s',
-    (action) => {
-      mountChannelsPage({ ...STORED, Musica: channel('Channel D') })
-      const dialog = dialogFor[action]()
-      if (action === 'creating') toggleChannel(dialog, 'Channel D')
-
-      typeName(dialog, 'Música')
-      submitButtonOf(dialog).click()
-
-      expect(storedNames()).toEqual(
-        expect.arrayContaining(['Musica', 'Música']),
-      )
-    },
-  )
-
-  it('lets a collection change the case of its own name', () => {
-    mountChannelsPage()
-    const dialog = openManageDialog('Second')
-
-    typeName(dialog, 'second')
-    submitButtonOf(dialog).click()
-
-    expect(storedNames()).toEqual(['First', 'second', 'Third'])
-  })
-
-  it('still saves collections already stored as case variants', () => {
-    mountChannelsPage({
-      Games: channel('Channel A'),
-      games: channel('Channel B'),
-    })
-    const dialog = openManageDialog('games')
-
-    toggleChannel(dialog, 'Channel D')
-    submitButtonOf(dialog).click()
-
-    expect(storedNames()).toEqual(['Games', 'games'])
-    expect(storedCollections().games).toHaveProperty(['Channel D'])
-  })
-
-  it('edits a collection stored with surrounding spaces, found by its stored name', () => {
-    mountChannelsPage({ ' Legacy ': channel('Channel A') })
-    const dialog = openManageDialog(' Legacy ')
-
-    submitButtonOf(dialog).click()
-
-    expect(storedNames()).toEqual(['Legacy'])
-  })
-})
-
-describe('saving a collection with channels the page does not offer', () => {
-  const unlisted = channel('Not Loaded Yet')
-
-  it('keeps them through a rename', () => {
-    mountChannelsPage({ Mixed: { ...channel('Channel A'), ...unlisted } })
-    const dialog = openManageDialog('Mixed')
-
-    typeName(dialog, 'Renamed')
-    buttonByText(dialog, 'Save').click()
-
-    expect(Object.keys(storedCollections().Renamed!)).toEqual([
-      'Channel A',
-      'Not Loaded Yet',
-    ])
-    expect(storedCollections().Renamed!['Not Loaded Yet']).toEqual(
-      unlisted['Not Loaded Yet'],
-    )
-  })
-
-  it('keeps them while an offered channel is unchecked and another added', () => {
-    mountChannelsPage({ Mixed: { ...channel('Channel A'), ...unlisted } })
-    const dialog = openManageDialog('Mixed')
-
-    toggleChannel(dialog, 'Channel A')
-    toggleChannel(dialog, 'Channel D')
-    buttonByText(dialog, 'Save').click()
-
-    expect(Object.keys(storedCollections().Mixed!)).toEqual([
-      'Channel D',
-      'Not Loaded Yet',
-    ])
-  })
-
-  it('renames a collection whose channels are all unlisted', () => {
-    mountChannelsPage({ Hidden: unlisted })
-    const dialog = openManageDialog('Hidden')
-
-    typeName(dialog, 'Renamed')
-    buttonByText(dialog, 'Save').click()
-
-    expect(storedCollections()).toEqual({ Renamed: unlisted })
-  })
-
-  it('keeps one that became a subscription after the dialog was built', () => {
-    mountChannelsPage({ Mixed: { ...channel('Channel A'), ...unlisted } })
-    collectionsState.subscribedChannels['Not Loaded Yet'] =
-      unlisted['Not Loaded Yet']!
-    const dialog = openManageDialog('Mixed')
-
-    buttonByText(dialog, 'Save').click()
-
-    expect(storedCollections().Mixed).toHaveProperty(['Not Loaded Yet'])
-  })
-
-  it('keeps a checked one that left the page after the dialog was built', () => {
-    mountChannelsPage()
-    const dialog = openManageDialog('First')
-    collectionsState.subscribedChannelsElements = []
-
-    buttonByText(dialog, 'Save').click()
-
-    expect(storedCollections().First).toEqual(STORED.First)
-  })
-})
-
-describe('focus after the list is rendered again', () => {
-  it('returns to the saved collection', () => {
-    mountChannelsPage()
-    const dialog = openManageDialog('Second')
-
-    typeName(dialog, 'Renamed')
-    buttonByText(dialog, 'Save').click()
-
-    expect(document.activeElement).toBe(manageButton('Renamed'))
-  })
-
-  it.each([
-    ['Second', 'Third'],
-    ['Third', 'Second'],
-  ])('moves from the deleted %s to %s', (deleted, neighbour) => {
-    mountChannelsPage()
-
-    confirmDeleteIn(openManageDialog(deleted))
-
-    expect(document.activeElement).toBe(manageButton(neighbour))
-  })
-
-  it('moves to Create Collection when no collection is left', () => {
-    mountChannelsPage({ Only: channel('Channel A') })
-
-    confirmDeleteIn(openManageDialog('Only'))
-
-    expect(document.activeElement).toBe(
-      document.querySelector('.yt-collections__add-wrapper button'),
-    )
-  })
-})
+import { WAIT } from '../wait'
+import {
+  buttonByText,
+  channel,
+  confirmationDialogs,
+  confirmDeleteIn,
+  deleteButtonOf,
+  listedNames,
+  mountChannelsPage,
+  mounted,
+  openConfirmationIn,
+  openDialog,
+  openManageDialog,
+  resetCollectionsPage,
+  STORED,
+  storedCollections,
+  storedNames,
+  submitForm,
+  toggleChannel,
+  typeName,
+  unmountCollectionsPage,
+} from './collections-page'
+
+beforeEach(resetCollectionsPage)
+
+afterEach(unmountCollectionsPage)
 
 describe('creating a collection', () => {
   it.each(['Fresh', 'constructor'])(
@@ -366,6 +72,20 @@ describe('pressing Enter in a collection dialog', () => {
     expect(storedCollections()).toEqual(STORED)
   })
 
+  it('does nothing on a channel checkbox', () => {
+    mountChannelsPage()
+    const dialog = openManageDialog('Second')
+    typeName(dialog, 'Renamed')
+    const checkbox = dialog.querySelector<HTMLInputElement>(
+      '.ytr-mult-select__option input[type="checkbox"]',
+    )!
+
+    pressEnter(checkbox)
+
+    expect(dialog.open).toBe(true)
+    expect(storedCollections()).toEqual(STORED)
+  })
+
   it('submits a valid form from the Name input', () => {
     mountChannelsPage()
     const dialog = openManageDialog('Second')
@@ -378,6 +98,50 @@ describe('pressing Enter in a collection dialog', () => {
   })
 })
 
+describe('unmounting the page', () => {
+  const dialogCount = () => document.querySelectorAll('dialog.ytr-dialog').length
+
+  it('keeps one dialog per collection however often a collection is saved', () => {
+    mountChannelsPage()
+    const initialCount = dialogCount()
+
+    for (const name of ['First', 'Second']) {
+      const dialog = openManageDialog(name)
+      toggleChannel(dialog, 'Channel D')
+      buttonByText(dialog, 'Save').click()
+    }
+
+    expect(initialCount).toBe(1 + Object.keys(STORED).length)
+    expect(dialogCount()).toBe(initialCount)
+  })
+
+  it('removes the header, the list, every dialog and an open confirmation', () => {
+    mountChannelsPage()
+    const confirmation = openConfirmationIn(openManageDialog('Second'))
+    expect(confirmation.open).toBe(true)
+
+    unmountCollectionsPage()
+
+    expect(dialogCount()).toBe(0)
+    expect(confirmation.open).toBe(false)
+    expect(
+      document.querySelector('.ytr-channel-collections__header'),
+    ).toBeNull()
+    expect(document.querySelector('.yt-collections__collections')).toBeNull()
+  })
+
+  it('does not rebuild the list after a save that follows the unmount', () => {
+    mountChannelsPage()
+    const dialog = openManageDialog('Second')
+    unmountCollectionsPage()
+
+    upsertCollectionCallback()
+
+    expect(dialog.isConnected).toBe(false)
+    expect(document.querySelector('.yt-collections__collections')).toBeNull()
+  })
+})
+
 describe('updating a collection', () => {
   it('rejects renaming onto another collection, leaving both untouched', () => {
     mountChannelsPage()
@@ -385,8 +149,10 @@ describe('updating a collection', () => {
 
     typeName(dialog, 'Second')
 
-    expect(buttonByText(dialog, 'Save').disabled).toBe(true)
     submitForm(dialog)
+
+    expect(buttonByText(dialog, 'Save').disabled).toBe(false)
+    expect(dialog.open).toBe(true)
     expect(storedCollections()).toEqual(STORED)
   })
 
@@ -524,7 +290,7 @@ describe('deleting a collection', () => {
     confirmDeleteIn(dialog)
 
     expect(dialog.open).toBe(false)
-    await vi.waitFor(() => expect(confirmationDialogs()).toEqual([]))
+    await vi.waitFor(() => expect(confirmationDialogs()).toEqual([]), WAIT)
     expect(document.querySelector('dialog[open]')).toBeNull()
     expect(storedNames()).toEqual(['First', 'Third'])
     expect(Object.keys(collectionsState.collections!)).toEqual([
@@ -553,7 +319,13 @@ describe('deleting a collection', () => {
   describe.each<[string, (confirmation: HTMLDialogElement) => void]>([
     ['Cancel', (dialog) => buttonByText(dialog, 'Cancel').click()],
     ['a native close, as on Escape', (dialog) => dialog.close()],
-    ['a backdrop click', (dialog) => dialog.click()],
+    [
+      'a backdrop click',
+      (dialog) => {
+        dialog.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+        dialog.click()
+      },
+    ],
     [
       'the close button',
       (dialog) =>
@@ -569,7 +341,10 @@ describe('deleting a collection', () => {
 
       dismiss(confirmation)
 
-      await vi.waitFor(() => expect(confirmation.isConnected).toBe(false))
+      await vi.waitFor(
+        () => expect(confirmation.isConnected).toBe(false),
+        WAIT,
+      )
       expect(dialog.open).toBe(true)
       expect(storedCollections()).toEqual(STORED)
       expect(listedNames()).toEqual(['First', 'Second', 'Third'])
@@ -583,8 +358,9 @@ describe('deleting a collection', () => {
 
       dismiss(confirmation)
 
-      await vi.waitFor(() =>
-        expect(document.activeElement).toBe(deleteButtonOf(dialog)),
+      await vi.waitFor(
+        () => expect(document.activeElement).toBe(deleteButtonOf(dialog)),
+        WAIT,
       )
     })
   })

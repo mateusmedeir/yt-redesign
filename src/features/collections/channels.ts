@@ -11,19 +11,17 @@ export function buildCollectionChannels(
   const collectionChannels: Record<string, ChannelData> = {}
 
   channels.forEach((channel) => {
-    const collectionChannel = collectionsState.subscribedChannels[channel.value]
-    if (!collectionChannel) return
+    const subscribedChannel = collectionsState.subscribedChannels[channel.value]
+    if (!subscribedChannel) return
 
     const channelElement = findSubscribedChannelElement(channel.value)
     if (!channelElement) return
 
     const imgSrc =
       channelElement.querySelector<HTMLImageElement>('#avatar img')?.src
-    if (imgSrc) {
-      collectionChannel.img = imgSrc
-    }
-
-    collectionChannels[channel.value] = collectionChannel
+    collectionChannels[channel.value] = imgSrc
+      ? { ...subscribedChannel, img: imgSrc }
+      : subscribedChannel
   })
 
   return collectionChannels

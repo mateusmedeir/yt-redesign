@@ -1,12 +1,16 @@
 import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
 import { icons } from '../../utils/assets'
+import { uniqueDomId } from '../../utils/dom-id'
 
 function openDeleteConfirmation(
   collectionName: string,
   trigger: HTMLButtonElement,
   onConfirmed: () => void,
+  signal?: AbortSignal,
 ): void {
+  if (signal?.aborted) return
+
   const message = document.createElement('p')
   message.classList.add('ytr-collections__delete-message')
   const name = document.createElement('strong')
@@ -17,28 +21,43 @@ function openDeleteConfirmation(
     "? This can't be undone.",
   )
 
-  let confirmed = false
+  message.id = uniqueDomId('delete-message')
+
   const confirmation = createDialog({
     title: 'Delete collection',
     content: message,
-    submitText: 'Delete',
-    initialFocus: 'cancel',
     size: 'compact',
-    onSubmit: () => {
-      confirmed = true
-      return onConfirmed
+    footerActions: [
+      createButton({
+        text: 'Cancel',
+        variant: 'default',
+        autofocus: true,
+        onclick: () => confirmation.close(),
+      }),
+      createButton({
+        text: 'Delete',
+        variant: 'accent',
+        onclick: () => {
+          confirmation.close('confirm')
+          onConfirmed()
+        },
+      }),
+    ],
+    onClose: () => {
+      confirmation.remove()
+      if (confirmation.returnValue !== 'confirm' && !signal?.aborted)
+        trigger.focus()
     },
+    signal,
   })
-  confirmation.addEventListener('close', () => {
-    confirmation.remove()
-    if (!confirmed) trigger.focus()
-  })
+  confirmation.setAttribute('aria-describedby', message.id)
   confirmation.showModal()
 }
 
 export function createDeleteButton(
   collectionName: string,
   onConfirmed: () => void,
+  signal?: AbortSignal,
 ): HTMLButtonElement {
   const button = createButton({
     icon: icons.delete(),
@@ -48,7 +67,7 @@ export function createDeleteButton(
     size: 'icon',
     className: 'ytr-collections__delete',
     onclick: () =>
-      openDeleteConfirmation(collectionName, button, onConfirmed),
+      openDeleteConfirmation(collectionName, button, onConfirmed, signal),
   })
 
   return button

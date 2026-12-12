@@ -1,15 +1,11 @@
 import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
-import { createFormContent } from '../../components/form'
-import { createInput } from '../../components/input'
-import { createMultSelect } from '../../components/mult-select'
 import { createTabs } from '../../components/tabs'
 import { takeCollectionsPageHandoff } from '../../storage/handoff'
 import { icons } from '../../utils/assets'
-import { buildCollectionChannels } from './channels'
-import { readCollectionForm } from './form'
+import { createCollectionForm } from './form'
 import { openCollectionEditor, upsertCollectionCallback } from './list'
-import { collectionsState, isNameTaken, saveCollections } from './state'
+import { collectionsState, saveCollections } from './state'
 
 function createAddButton(dialog: HTMLDialogElement): HTMLButtonElement {
   return createButton({
@@ -22,60 +18,44 @@ function createAddButton(dialog: HTMLDialogElement): HTMLButtonElement {
   })
 }
 
-function validateAddForm(form: Element): boolean {
-  const { name, channels } = readCollectionForm(form)
-  return !!name && !isNameTaken(name) && channels.length > 0
-}
-
-function submitAddForm(event: SubmitEvent): void {
-  const form = event.target as HTMLFormElement
-  if (!validateAddForm(form)) return
-
-  const { name, channels } = readCollectionForm(form)
-  saveCollections({
-    ...collectionsState.collections,
-    [name]: buildCollectionChannels(channels),
+function createAddDialog(signal?: AbortSignal): HTMLDialogElement {
+  const form = createCollectionForm({
+    intent: 'create',
+    onSubmit: ({ name, channels }) => {
+      saveCollections({ ...collectionsState.collections, [name]: channels })
+      upsertCollectionCallback()
+      dialog.close()
+    },
+    signal,
   })
 
-  upsertCollectionCallback()
-}
-
-function createAddDialog(): HTMLDialogElement {
-  const nameInput = createInput({
-    label: 'Name',
-    name: 'collection-name',
-    placeholder: 'Ex: Gaming',
-  })
-
-  const channelsMultSelect = createMultSelect(
-    'Channels',
-    'collection-channels',
-    'Search channels',
-    Object.keys(collectionsState.subscribedChannels).map((channel) => {
-      return {
-        label: channel,
-        value: channel,
-      }
-    }),
-  )
-
-  const formContent = createFormContent([nameInput, channelsMultSelect])
-  formContent.classList.add('yt-collections__form')
-
-  return createDialog({
+  const dialog = createDialog({
     title: 'Create Collection',
-    content: formContent,
-    onSubmit: submitAddForm,
-    submitText: 'Create Collection',
-    validateForm: validateAddForm,
+    content: form,
+    footerActions: [
+      createButton({
+        text: 'Cancel',
+        variant: 'default',
+        onclick: () => dialog.close(),
+      }),
+      createButton({
+        text: 'Create Collection',
+        variant: 'accent',
+        type: 'submit',
+        form: form.id,
+      }),
+    ],
+    onClose: () => form.reset(),
+    signal,
   })
+  return dialog
 }
 
-function createAddSection(): HTMLDivElement {
+function createAddSection(signal?: AbortSignal): HTMLDivElement {
   const addWrapper = document.createElement('div')
   addWrapper.classList.add('yt-collections__add-wrapper')
 
-  const dialog = createAddDialog()
+  const dialog = createAddDialog(signal)
 
   const button = createAddButton(dialog)
   addWrapper.appendChild(button)
@@ -100,7 +80,12 @@ function applyHandoff(page: Element, header: Element): void {
   })
 }
 
-export function collectionsPageHeader(wrapper: Element): boolean {
+export function collectionsPageHeader(
+  wrapper: Element,
+  signal?: AbortSignal,
+): boolean {
+  if (signal?.aborted) return false
+
   const header = wrapper.querySelector(
     '.ytd-page-manager #header #page-header-container',
   )
@@ -119,6 +104,9 @@ export function collectionsPageHeader(wrapper: Element): boolean {
   const headerWrapper = document.createElement('div')
   headerWrapper.classList.add('ytr-channel-collections__header')
   header.appendChild(headerWrapper)
+  signal?.addEventListener('abort', () => headerWrapper.remove(), {
+    once: true,
+  })
 
   const headerTabs = createTabs({
     name: 'channel-collection-tabs',
@@ -136,7 +124,7 @@ export function collectionsPageHeader(wrapper: Element): boolean {
   })
   headerWrapper.appendChild(headerTabs)
 
-  headerWrapper.appendChild(createAddSection())
+  headerWrapper.appendChild(createAddSection(signal))
   applyHandoff(wrapper, headerWrapper)
 
   return true

@@ -1,59 +1,25 @@
 import { icons } from '../../utils/assets'
+import { uniqueDomId } from '../../utils/dom-id'
 import { createButton } from '../button'
 
 export interface DialogOptions {
   title?: string
   content: HTMLElement
   isOpen?: boolean
-  onSubmit?: ((event: SubmitEvent) => void | (() => void)) | null
-  submitText?: string
-  headerAction?: HTMLButtonElement | null
-  initialFocus?: 'close' | 'cancel'
+  headerActions?: HTMLElement[]
+  footerActions?: HTMLElement[]
   size?: 'regular' | 'compact'
-  validateForm?: ((form: HTMLElement) => boolean) | null
+  onClose?: () => void
+  signal?: AbortSignal
 }
 
-export function createDialog({
-  title = '',
-  content,
-  isOpen = false,
-  onSubmit = null,
-  submitText = 'Submit',
-  headerAction = null,
-  initialFocus = 'close',
-  size = 'regular',
-  validateForm = null,
-}: DialogOptions): HTMLDialogElement {
-  const dialog = document.createElement('dialog')
-  dialog.classList.add('ytr-dialog')
-  dialog.classList.toggle('ytr-dialog--compact', size === 'compact')
-
-  dialog.onclick = (event) => {
-    if (event.target === dialog) {
-      if (
-        dialog.querySelectorAll(
-          '.ytr-mult-select[active="true"], .ytr-select[active="true"]',
-        ).length == 0
-      )
-        dialog.close()
-    }
-  }
-
-  const dialogWrapper = document.createElement(onSubmit ? 'form' : 'div')
-  if (onSubmit) {
-    dialogWrapper.onsubmit = (event: Event) => {
-      event.preventDefault()
-      const afterClose = onSubmit(event as SubmitEvent)
-      dialog.close()
-      afterClose?.()
-    }
-  }
-  dialogWrapper.classList.add('ytr-dialog-wrapper')
-  dialog.appendChild(dialogWrapper)
-
+function createDialogHeader(
+  dialog: HTMLDialogElement,
+  title: string,
+  headerActions: HTMLElement[],
+): HTMLElement {
   const dialogHeader = document.createElement('div')
   dialogHeader.classList.add('ytr-dialog__header')
-  dialogWrapper.appendChild(dialogHeader)
 
   const dialogHeaderWrapper = document.createElement('div')
   dialogHeaderWrapper.classList.add('ytr-dialog__wrapper')
@@ -61,14 +27,14 @@ export function createDialog({
 
   const dialogTitle = document.createElement('h3')
   dialogTitle.classList.add('ytr-dialog__title')
+  dialogTitle.id = uniqueDomId('dialog-title')
   dialogTitle.textContent = title
   dialogHeaderWrapper.appendChild(dialogTitle)
+  if (title) dialog.setAttribute('aria-labelledby', dialogTitle.id)
 
   const dialogHeaderActions = document.createElement('div')
   dialogHeaderActions.classList.add('ytr-dialog__header-actions')
   dialogHeaderWrapper.appendChild(dialogHeaderActions)
-
-  if (headerAction) dialogHeaderActions.appendChild(headerAction)
 
   const dialogCloseButton = createButton({
     icon: icons.x(),
@@ -79,12 +45,75 @@ export function createDialog({
     className: 'ytr-dialog__close-button',
     onclick: () => dialog.close(),
   })
-  dialogCloseButton.toggleAttribute('autofocus', initialFocus === 'close')
-  dialogHeaderActions.appendChild(dialogCloseButton)
+  dialogHeaderActions.append(...headerActions, dialogCloseButton)
 
   const dialogHeaderDivider = document.createElement('hr')
   dialogHeaderDivider.classList.add('ytr-dialog__divider')
   dialogHeader.appendChild(dialogHeaderDivider)
+
+  return dialogHeader
+}
+
+function createDialogFooter(footerActions: HTMLElement[]): HTMLElement {
+  const dialogFooter = document.createElement('div')
+  dialogFooter.classList.add('ytr-dialog__footer')
+
+  const dialogFooterDivider = document.createElement('hr')
+  dialogFooterDivider.classList.add('ytr-dialog__divider')
+  dialogFooter.appendChild(dialogFooterDivider)
+
+  const dialogFooterWrapper = document.createElement('div')
+  dialogFooterWrapper.classList.add('ytr-dialog__wrapper')
+  dialogFooter.appendChild(dialogFooterWrapper)
+
+  const dialogFooterButtons = document.createElement('div')
+  dialogFooterButtons.classList.add('ytr-dialog__buttons')
+  dialogFooterWrapper.appendChild(dialogFooterButtons)
+
+  dialogFooterButtons.append(...footerActions)
+
+  return dialogFooter
+}
+
+export function createDialog({
+  title = '',
+  content,
+  isOpen = false,
+  headerActions = [],
+  footerActions = [],
+  size = 'regular',
+  onClose,
+  signal,
+}: DialogOptions): HTMLDialogElement {
+  const dialog = document.createElement('dialog')
+  dialog.classList.add('ytr-dialog')
+  dialog.classList.toggle('ytr-dialog--compact', size === 'compact')
+
+  let pressedOnBackdrop = false
+  dialog.addEventListener('pointerdown', (event) => {
+    pressedOnBackdrop = event.target === dialog
+  })
+  dialog.addEventListener('pointerup', (event) => {
+    if (event.target !== dialog) pressedOnBackdrop = false
+  })
+  dialog.addEventListener('close', () => {
+    pressedOnBackdrop = false
+  })
+  dialog.addEventListener('click', (event) => {
+    const wholePressOnBackdrop = pressedOnBackdrop
+    pressedOnBackdrop = false
+    if (!wholePressOnBackdrop || event.target !== dialog) return
+    const popupOpen = dialog.querySelector(
+      '[aria-haspopup][aria-expanded="true"]',
+    )
+    if (!popupOpen) dialog.close()
+  })
+
+  const dialogWrapper = document.createElement('div')
+  dialogWrapper.classList.add('ytr-dialog-wrapper')
+  dialog.appendChild(dialogWrapper)
+
+  dialogWrapper.appendChild(createDialogHeader(dialog, title, headerActions))
 
   const dialogContent = document.createElement('div')
   dialogContent.classList.add('ytr-dialog__content')
@@ -96,53 +125,28 @@ export function createDialog({
 
   dialogContentWrapper.appendChild(content)
 
-  if (onSubmit) {
-    const dialogFooter = document.createElement('div')
-    dialogFooter.classList.add('ytr-dialog__footer')
-    dialogWrapper.appendChild(dialogFooter)
+  if (footerActions.length > 0)
+    dialogWrapper.appendChild(createDialogFooter(footerActions))
 
-    const dialogFooterDivider = document.createElement('hr')
-    dialogFooterDivider.classList.add('ytr-dialog__divider')
-    dialogFooter.appendChild(dialogFooterDivider)
+  if (!dialog.querySelector('[autofocus]'))
+    dialog
+      .querySelector('.ytr-dialog__close-button')!
+      .setAttribute('autofocus', '')
 
-    const dialogFooterWrapper = document.createElement('div')
-    dialogFooterWrapper.classList.add('ytr-dialog__wrapper')
-    dialogFooter.appendChild(dialogFooterWrapper)
+  if (onClose) dialog.addEventListener('close', onClose)
 
-    const dialogFooterButtons = document.createElement('div')
-    dialogFooterButtons.classList.add('ytr-dialog__buttons')
-    dialogFooterWrapper.appendChild(dialogFooterButtons)
+  if (signal?.aborted) return dialog
 
-    const dialogFooterButtonCancel = createButton({
-      text: 'Cancel',
-      variant: 'default',
-      type: 'button',
-      onclick: () => {
-        dialog.close()
-      },
-    })
-    dialogFooterButtonCancel.toggleAttribute(
-      'autofocus',
-      initialFocus === 'cancel',
-    )
-    dialogFooterButtons.appendChild(dialogFooterButtonCancel)
-
-    const dialogFooterButtonSubmit = createButton({
-      text: submitText,
-      variant: 'accent',
-      type: 'submit',
-      form: dialogWrapper,
-      validateForm,
-    })
-    dialogFooterButtons.appendChild(dialogFooterButtonSubmit)
-  }
-
-  if (onSubmit)
+  if (signal) {
+    const teardown = () => {
+      if (dialog.open) dialog.close()
+      dialog.remove()
+    }
+    signal.addEventListener('abort', teardown, { once: true })
     dialog.addEventListener('close', () => {
-      // A form whenever `onSubmit` is set.
-      ;(dialogWrapper as HTMLFormElement).reset()
-      content.dispatchEvent(new Event('reset'))
+      if (!dialog.isConnected) signal.removeEventListener('abort', teardown)
     })
+  }
 
   document.body.appendChild(dialog)
   if (isOpen) dialog.showModal()

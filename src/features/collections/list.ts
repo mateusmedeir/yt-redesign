@@ -1,15 +1,11 @@
 import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
-import { createFormContent } from '../../components/form'
-import { createInput } from '../../components/input'
-import { createMultSelect } from '../../components/mult-select'
 import { icons } from '../../utils/assets'
 import { replaceEntry } from '../../utils/object'
 import { insertAsideCollectionsContent } from '../sidebar/collections-list'
 import { loadChannelToCollectionsMap } from '../subscriptions/channel-map'
-import { channelsNotOffered, updateCollectionChannels } from './channels'
 import { createDeleteButton } from './delete-button'
-import { readCollectionForm } from './form'
+import { createCollectionForm } from './form'
 import {
   type ChannelData,
   collectionsState,
@@ -30,7 +26,7 @@ export function upsertCollectionCallback(): void {
   }
 
   const asideCollectionContent = document.querySelector(
-    '.collapsible-content .yt-collections__content',
+    '.ytr-collapsible__content .yt-collections__content',
   )
   if (asideCollectionContent) {
     asideCollectionContent.replaceChildren()
@@ -57,38 +53,6 @@ function focusCollectionControl(name: string | undefined): void {
   control?.focus()
 }
 
-function validateUpdateForm(form: Element): boolean {
-  const { name, oldName, channels, offeredChannels } = readCollectionForm(form)
-  if (!name || !hasCollection(oldName)) return false
-
-  const stored = collectionsState.collections![oldName]!
-  const keepsAChannel =
-    channels.length > 0 ||
-    channelsNotOffered(stored, offeredChannels).length > 0
-  if (!keepsAChannel) return false
-
-  return name === oldName || !isNameTaken(name, oldName)
-}
-
-function submitUpdateForm(event: SubmitEvent): void | (() => void) {
-  const form = event.target as HTMLFormElement
-  if (!validateUpdateForm(form)) return
-
-  const { name, oldName, channels, offeredChannels } = readCollectionForm(form)
-  const collections = collectionsState.collections!
-  saveCollections(
-    replaceEntry(
-      collections,
-      oldName,
-      name,
-      updateCollectionChannels(collections[oldName]!, offeredChannels, channels),
-    ),
-  )
-
-  upsertCollectionCallback()
-  return () => focusCollectionControl(name)
-}
-
 function deleteCollection(name: string): string | undefined {
   const names = Object.keys(collectionsState.collections ?? {})
   const position = names.indexOf(name)
@@ -101,56 +65,76 @@ function deleteCollection(name: string): string | undefined {
   return neighbour
 }
 
-function createUpdateDialog(collection: CollectionEntry): HTMLDialogElement {
-  const nameInput = createInput({
-    label: 'Name',
-    name: 'collection-name',
-    placeholder: 'Ex: Gaming',
-    defaultValue: collection[0],
-  })
-
-  const channelsMultSelect = createMultSelect(
-    'Channels',
-    'collection-channels',
-    'Search channels',
-    Object.keys(collectionsState.subscribedChannels).map((channel) => {
-      return {
-        label: channel,
-        value: channel,
-        checked: !!collection[1][channel],
+function createUpdateDialog(
+  collection: CollectionEntry,
+  signal: AbortSignal,
+): HTMLDialogElement {
+  const form = createCollectionForm({
+    intent: 'update',
+    collection,
+    onSubmit: ({ name, oldName, rawName, channels }) => {
+      if (!hasCollection(oldName)) {
+        dialog.close()
+        return
       }
-    }),
-  )
 
-  const formContent = createFormContent([nameInput, channelsMultSelect])
-  formContent.classList.add('yt-collections__form')
+      const keepsStoredName = rawName === oldName && isNameTaken(name, oldName)
+      const key = keepsStoredName ? oldName : name
+      saveCollections(
+        replaceEntry(collectionsState.collections!, oldName, key, channels),
+      )
 
-  const deleteButton = createDeleteButton(collection[0], () => {
-    const neighbour = deleteCollection(collection[0])
-    dialog.close()
-    upsertCollectionCallback()
-    focusCollectionControl(neighbour)
+      upsertCollectionCallback()
+      dialog.close()
+      focusCollectionControl(key)
+    },
+    signal,
   })
+
+  const deleteButton = createDeleteButton(
+    collection[0],
+    () => {
+      const neighbour = deleteCollection(collection[0])
+      dialog.close()
+      upsertCollectionCallback()
+      focusCollectionControl(neighbour)
+    },
+    signal,
+  )
 
   const dialog = createDialog({
     title: 'Manage Collection',
-    content: formContent,
-    onSubmit: submitUpdateForm,
-    submitText: 'Save',
-    validateForm: validateUpdateForm,
-    headerAction: deleteButton,
+    content: form,
+    headerActions: [deleteButton],
+    footerActions: [
+      createButton({
+        text: 'Cancel',
+        variant: 'default',
+        onclick: () => dialog.close(),
+      }),
+      createButton({
+        text: 'Save',
+        variant: 'accent',
+        type: 'submit',
+        form: form.id,
+      }),
+    ],
+    onClose: () => form.reset(),
+    signal,
   })
-
   return dialog
 }
 
-function createListItem(collection: CollectionEntry): HTMLDivElement {
+function createListItem(
+  collection: CollectionEntry,
+  signal: AbortSignal,
+): HTMLDivElement {
   const collectionWrapper = document.createElement('div')
   collectionWrapper.classList.add('yt-collections__collection')
   collectionWrapper.setAttribute('collection-name', collection[0])
 
   const collectionHeaderWrapper = document.createElement('button')
-  collectionHeaderWrapper.classList.add('button')
+  collectionHeaderWrapper.classList.add('ytr-button-base')
   collectionHeaderWrapper.classList.add('yt-collection__header-wrapper')
   collectionHeaderWrapper.onclick = () => {
     collectionWrapper.classList.toggle('yt-collections__collection--collapsed')
@@ -162,7 +146,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
 
   const collectionTitle = document.createElement('h3')
   collectionTitle.classList.add('yt-collection__title')
-  collectionTitle.classList.add('text-lg')
+  collectionTitle.classList.add('ytr-text-lg')
   collectionTitle.textContent = collection[0]
   collectionHeader.appendChild(collectionTitle)
 
@@ -174,7 +158,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
   collectionHeaderManage.classList.add('yt-collection__header-manage')
   collectionHeaderActions.appendChild(collectionHeaderManage)
 
-  const collectionHeaderManageDialog = createUpdateDialog(collection)
+  const collectionHeaderManageDialog = createUpdateDialog(collection, signal)
 
   const collectionHeaderManageButton = createButton({
     text: 'Manage Collection',
@@ -201,7 +185,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
     if (!channelElement) return
 
     const channelWrapper = document.createElement('button')
-    channelWrapper.classList.add('button')
+    channelWrapper.classList.add('ytr-button-base')
     channelWrapper.classList.add('yt-collection__channel')
     channelWrapper.onclick = () => {
       channelElement.querySelector<HTMLElement>('a#main-link')?.click()
@@ -220,7 +204,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
 
     const channelName = document.createElement('p')
     channelName.classList.add('yt-collection__channel-name')
-    channelName.classList.add('text-lg')
+    channelName.classList.add('ytr-text-lg')
     channelName.textContent = name
     channelTitle.appendChild(channelName)
 
@@ -236,7 +220,7 @@ function createListItem(collection: CollectionEntry): HTMLDivElement {
 
     const channelMetadata = document.createElement('div')
     channelMetadata.classList.add('yt-collection__channel-metadata')
-    channelMetadata.classList.add('text-sm')
+    channelMetadata.classList.add('ytr-text-sm')
 
     const channelSubscribers = document.createElement('p')
     channelSubscribers.classList.add('yt-collection__channel-subscribers')
@@ -263,10 +247,17 @@ export function openCollectionEditor(page: Element, name: string): void {
   manageButtonOf(page, name)?.click()
 }
 
+let activeListController: AbortController | null = null
+let activeFeatureSignal: AbortSignal | undefined
+
 export function collectionsPageList(
   wrapper: Element,
   isUpdate = false,
+  signal?: AbortSignal,
 ): boolean {
+  const featureSignal = signal ?? (isUpdate ? activeFeatureSignal : undefined)
+  if (featureSignal?.aborted) return false
+
   const { collections } = collectionsState
   if (!collections) return true
 
@@ -278,15 +269,37 @@ export function collectionsPageList(
   const container = wrapper.querySelector('#primary')?.firstElementChild
   if (!container) return false
 
+  activeListController?.abort()
   if (existingCollections && isUpdate) {
     existingCollections.remove()
   }
 
+  const renderController = new AbortController()
+  activeListController = renderController
+  activeFeatureSignal = featureSignal
+  featureSignal?.addEventListener(
+    'abort',
+    () => {
+      renderController.abort()
+      if (activeListController === renderController) {
+        activeListController = null
+      }
+    },
+    { signal: renderController.signal },
+  )
+
   const collectionsWrapper = document.createElement('div')
   collectionsWrapper.classList.add('yt-collections__collections')
+  renderController.signal.addEventListener(
+    'abort',
+    () => collectionsWrapper.remove(),
+    { once: true },
+  )
 
   Object.entries(collections).forEach((collection) => {
-    collectionsWrapper.appendChild(createListItem(collection))
+    collectionsWrapper.appendChild(
+      createListItem(collection, renderController.signal),
+    )
   })
 
   container.insertBefore(collectionsWrapper, container.firstChild)

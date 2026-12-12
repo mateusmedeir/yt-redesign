@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import collectionsFeature from '../../src/features/collections'
@@ -10,16 +7,17 @@ import {
   upsertCollectionCallback,
 } from '../../src/features/collections/list'
 import { collectionsState } from '../../src/features/collections/state'
+import {
+  FOUR_CHANNELS_PAGE,
+  FULL_CHANNELS_PAGE,
+  loadPage,
+} from '../channels-page'
 
-const CHANNELS_FIXTURE = readFileSync(
-  resolve(__dirname, '../fixtures/channels/2026-11-28.html'),
-  'utf8',
-)
 const PLACEHOLDER_AVATAR =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
 
-function mountChannelsFixture(): Element {
-  document.body.innerHTML = CHANNELS_FIXTURE
+function mountChannelsFixture(page = FOUR_CHANNELS_PAGE): Element {
+  loadPage(page)
   document
     .querySelectorAll<HTMLImageElement>('ytd-channel-renderer #avatar img')
     .forEach((img) => {
@@ -51,7 +49,7 @@ beforeEach(() => {
 
 describe('collections feature null safety and state hygiene', () => {
   it('mounts on the channels fixture and resets stale unsubscribed channels on remount', () => {
-    const browse = mountChannelsFixture()
+    const browse = mountChannelsFixture(FULL_CHANNELS_PAGE)
     collectionsState.subscribedChannels = {
       'Unsubscribed Channel': {
         subscribers: '10K',

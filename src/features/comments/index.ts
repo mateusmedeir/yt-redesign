@@ -98,8 +98,13 @@ function createExpanderButton(): HTMLDivElement {
     HIDDEN,
   )
 
-  const expanderButtonIcon = document.createElement('img')
-  expanderButtonIcon.src = icons.comments()
+  const expanderButtonIcon = document.createElement('span')
+  expanderButtonIcon.classList.add('ytr-watch-comment__expander-icon')
+  expanderButtonIcon.setAttribute('aria-hidden', 'true')
+  expanderButtonIcon.style.setProperty(
+    '--ytr-comments-icon',
+    `url("${icons.comments()}")`,
+  )
   expanderButton.appendChild(expanderButtonIcon)
 
   expanderButton.appendChild(document.createElement('p'))

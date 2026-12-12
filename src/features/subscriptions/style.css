@@ -14,14 +14,21 @@ ytd-rich-section-renderer:first-of-type {
   gap: 16px;
   align-items: center;
   justify-content: space-between;
+  max-width: 100%;
+  max-width: -moz-available;
+  max-width: -webkit-fill-available;
+  width: calc(var(--ytd-rich-grid-content-max-width) + 48px);
 }
 
-#contents.ytd-rich-grid-renderer,
-.ytr-subscriptions__header {
+#contents.ytd-rich-grid-renderer {
   max-width: 100% !important;
   max-width: -moz-available !important;
   max-width: -webkit-fill-available !important;
   width: calc(var(--ytd-rich-grid-content-max-width) + 48px) !important;
+}
+
+#contents.ytd-rich-grid-renderer,
+.ytr-subscriptions__header {
   padding-left: calc(var(--ytd-rich-grid-item-margin) / 2 + var(--ytd-rich-grid-gutter-margin));
   padding-right: calc(var(--ytd-rich-grid-item-margin) / 2 + var(--ytd-rich-grid-gutter-margin));
 }
@@ -66,7 +73,7 @@ ytd-continuation-item-renderer.ytd-rich-grid-renderer {
 }
 
 .ytr-subscriptions__header[is-collection-selected="true"] .ytr-subscriptions__manage-subscriptions, .ytr-subscriptions__header:not([is-collection-selected="true"]) .ytr-subscriptions__manage-collection {
-  display: none !important;
+  display: none;
 }
 
 .ytr-subscriptions__title-span {

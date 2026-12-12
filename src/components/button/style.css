@@ -33,11 +33,6 @@ html[dark] .ytr-button:where(:not([variant="ghost"])):hover,
   filter: brightness(90%);
 }
 
-.ytr-button:disabled {
-  filter: brightness(50%) !important;
-  pointer-events: none;
-}
-
 .ytr-button[size="small"] {
   padding: 8px 24px;
   font-size: 14px;
@@ -97,4 +92,9 @@ html[dark] .ytr-button:where(:not([variant="ghost"])):hover,
 .ytr-button[variant="ghost"]:focus-visible {
   outline-color: currentColor;
   outline-offset: 2px;
+}
+
+.ytr-button[variant][size]:disabled {
+  filter: brightness(50%);
+  pointer-events: none;
 }

@@ -40,11 +40,7 @@ export function createCollapsible(
   headerRow.append(title, divider, chevron)
 
   const contentWrapper = document.createElement('div')
-  // The collections feature finds its sidebar list through `collapsible-content`.
-  contentWrapper.classList.add(
-    'ytr-collapsible__content',
-    'collapsible-content',
-  )
+  contentWrapper.classList.add('ytr-collapsible__content')
   if (content) contentWrapper.appendChild(content)
 
   wrapper.append(headerRow, contentWrapper)

@@ -40,7 +40,7 @@ export function createTabs({
 
     if (index < options.length - 1) {
       const divider = document.createElement('hr')
-      divider.classList.add('divider--vertical')
+      divider.classList.add('ytr-divider--vertical')
       divider.classList.add('ytr-divider--tabs')
       tabs.appendChild(divider)
     }

@@ -1,6 +1,8 @@
 import { describe, expect, it, onTestFinished } from 'vitest'
 
+import { createButton } from '../../src/components/button'
 import { createDialog } from '../../src/components/dialog'
+import { createForm } from '../../src/components/form'
 import {
   createMultSelect,
   getMultSelectValue,
@@ -54,33 +56,29 @@ describe('mult-select', () => {
     ).toBe(false)
   })
 
-  it('disables Submit when "×" removes the last selected option, without submitting', () => {
-    let submitted = false
+  it('keeps Submit enabled when "×" removes the last selected option, without submitting', () => {
     const wrapper = createMultSelect('Channels', 'channels', 'Search', [
       option('Alpha', true),
     ])
-    const dialog = createDialog({
-      content: wrapper,
+    let submitted = false
+    const form = createForm({
+      fields: [wrapper],
       onSubmit: () => {
         submitted = true
       },
-      submitText: 'Save',
-      validateForm: (form) => getMultSelectValue(form).value.length > 0,
     })
+    const submit = createButton({ text: 'Save', type: 'submit', form: form.id })
+    const dialog = createDialog({ content: form, footerActions: [submit] })
     dialog.showModal()
-    const submit = dialog.querySelector<HTMLButtonElement>(
-      'button[variant="accent"]',
-    )!
     const remove = wrapper.querySelector<HTMLButtonElement>(
       '.ytr-mult-select__selected-option-remove',
     )!
-    expect(submit.disabled).toBe(false)
 
     remove.click()
 
     expect(remove.type).toBe('button')
     expect(getMultSelectValue(wrapper).value).toEqual([])
-    expect(submit.disabled).toBe(true)
+    expect(submit.disabled).toBe(false)
     expect(submitted).toBe(false)
     expect(dialog.open).toBe(true)
   })
@@ -121,18 +119,82 @@ describe('mult-select', () => {
     const content = createMultSelect('Channels', 'channels', 'Search', [
       option('Alpha'),
     ])
-    const dialog = createDialog({ title: 'Manage', content, onSubmit: () => {} })
+    const dialog = createDialog({ title: 'Manage', content })
     onTestFinished(() => dialog.remove())
     dialog.showModal()
     const multSelect = content.querySelector('.ytr-mult-select')!
     content.querySelector<HTMLInputElement>('.ytr-mult-select__input')!.focus()
     expect(multSelect.getAttribute('active')).toBe('true')
 
+    dialog.dispatchEvent(new Event('pointerdown', { bubbles: true }))
     dialog.click()
 
     expect(dialog.open).toBe(true)
     expect(multSelect.getAttribute('active')).toBe('false')
+    expect(
+      content.querySelector('.ytr-mult-select__input')!.getAttribute('aria-expanded'),
+    ).toBe('false')
   })
+
+  it('stops reacting to window events once its signal aborts', () => {
+    const controller = new AbortController()
+    const wrapper = createMultSelect(
+      'Channels',
+      'channels',
+      'Search',
+      [option('Alpha')],
+      controller.signal,
+    )
+    document.body.appendChild(wrapper)
+    const multSelect = wrapper.querySelector<HTMLElement>('.ytr-mult-select')!
+    const options = wrapper.querySelector<HTMLElement>(
+      '.ytr-mult-select__options',
+    )!
+    const input = wrapper.querySelector<HTMLInputElement>(
+      '.ytr-mult-select__input',
+    )!
+    input.focus()
+    expect(multSelect.getAttribute('active')).toBe('true')
+    options.style.maxWidth = '1px'
+    Object.defineProperty(multSelect, 'offsetWidth', { value: 321 })
+
+    controller.abort()
+    document.body.click()
+    const escape = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    })
+    window.dispatchEvent(escape)
+    window.dispatchEvent(new Event('resize'))
+
+    expect(multSelect.getAttribute('active')).toBe('true')
+    expect(escape.defaultPrevented).toBe(false)
+    expect(options.style.maxWidth).toBe('1px')
+  })
+
+  it.each([
+    { isComposing: false, prevented: true },
+    { isComposing: true, prevented: false },
+  ])(
+    'Enter on an option checkbox is prevented only when not composing ($isComposing)',
+    ({ isComposing, prevented }) => {
+      const wrapper = mountMultSelect([option('Alpha')])
+      const checkbox = wrapper.querySelector<HTMLInputElement>(
+        '.ytr-mult-select__option input[type="checkbox"]',
+      )!
+      const enter = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        isComposing,
+        bubbles: true,
+        cancelable: true,
+      })
+
+      checkbox.dispatchEvent(enter)
+
+      expect(enter.defaultPrevented).toBe(prevented)
+    },
+  )
 
   it('names each chip remove button after its channel', () => {
     const wrapper = mountMultSelect([
@@ -198,5 +260,27 @@ describe('mult-select', () => {
       'Earth, Wind & Fire',
       'Plain',
     ])
+  })
+
+  it('restores its defaults on a reset event without a form around it', () => {
+    const wrapper = mountMultSelect([option('Alpha', true), option('Beta')])
+    const search = wrapper.querySelector<HTMLInputElement>(
+      '.ytr-mult-select__input',
+    )!
+    const inputs = wrapper.querySelectorAll<HTMLInputElement>(
+      '.ytr-mult-select__option input',
+    )
+    inputs[0]!.click()
+    inputs[1]!.click()
+    search.value = 'be'
+
+    wrapper.dispatchEvent(new Event('reset'))
+
+    expect(Array.from(inputs, (input) => input.checked)).toEqual([true, false])
+    expect(getMultSelectValue(wrapper).value).toEqual([{ value: 'Alpha' }])
+    expect(
+      wrapper.querySelectorAll('.ytr-mult-select__selected-option'),
+    ).toHaveLength(1)
+    expect(search.value).toBe('')
   })
 })
