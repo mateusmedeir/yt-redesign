@@ -6,6 +6,7 @@ import {
 } from '../../src/entrypoints/youtube.content/router'
 import { features } from '../../src/features/registry'
 import { triggerObserver } from '../../src/utils/page-state'
+import { WAIT } from '../wait'
 
 const PAGES = {
   results: ['/results?search_query=a', '<ytd-search></ytd-search>'],
@@ -43,9 +44,10 @@ async function mountedOn(route: keyof typeof PAGES) {
   const stop = startRouter(features, controller.signal)
   try {
     triggerObserver()
-    await vi.waitFor(() => expect(marks().length).toBeGreaterThan(1), {
-      interval: 5,
-    })
+    await vi.waitFor(
+      () => expect(marks().length).toBeGreaterThan(1),
+      WAIT,
+    )
     return marks()
   } finally {
     stop()

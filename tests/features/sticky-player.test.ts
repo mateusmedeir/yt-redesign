@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import stickyPlayer, {
@@ -7,12 +6,10 @@ import stickyPlayer, {
   isStickyPlayerOn,
 } from '../../src/features/sticky-player'
 import { icons } from '../../src/utils/assets'
+import { fixtureHtml } from '../page'
 import { WAIT } from '../wait'
 
-const FIXTURE = readFileSync(
-  'tests/fixtures/watch/2026-11-29-player.html',
-  'utf8',
-)
+const FIXTURE = fixtureHtml('watch/2026-11-29-player.html')
 
 const $ = <E extends Element = HTMLElement>(selector: string) =>
   document.querySelector<E & HTMLElement>(selector)!

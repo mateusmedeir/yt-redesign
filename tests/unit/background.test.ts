@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from 'wxt/testing/fake-browser'
 
 import background from '../../src/entrypoints/background'
+import { WAIT } from '../wait'
 
 const VERSION = '0.6.0'
 const CHANGELOG_URL = 'https://youtuberedesign.com/changelogs'
@@ -82,7 +83,7 @@ describe('background', () => {
           'background: could not open the changelog',
           error,
         ),
-      { interval: 5 },
+      WAIT,
     )
   })
 })

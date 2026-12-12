@@ -7,17 +7,11 @@ import {
   upsertCollectionCallback,
 } from '../../src/features/collections/list'
 import { collectionsState } from '../../src/features/collections/state'
-import {
-  FOUR_CHANNELS_PAGE,
-  FULL_CHANNELS_PAGE,
-  loadPage,
-} from '../channels-page'
+import { loadFourChannelsPage, loadFullChannelsPage } from '../channels-page'
+import { PLACEHOLDER_AVATAR } from '../page'
 
-const PLACEHOLDER_AVATAR =
-  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
-
-function mountChannelsFixture(page = FOUR_CHANNELS_PAGE): Element {
-  loadPage(page)
+function mountChannelsFixture(load = loadFourChannelsPage): Element {
+  load()
   document
     .querySelectorAll<HTMLImageElement>('ytd-channel-renderer #avatar img')
     .forEach((img) => {
@@ -49,7 +43,7 @@ beforeEach(() => {
 
 describe('collections feature null safety and state hygiene', () => {
   it('mounts on the channels fixture and resets stale unsubscribed channels on remount', () => {
-    const browse = mountChannelsFixture(FULL_CHANNELS_PAGE)
+    const browse = mountChannelsFixture(loadFullChannelsPage)
     collectionsState.subscribedChannels = {
       'Unsubscribed Channel': {
         subscribers: '10K',

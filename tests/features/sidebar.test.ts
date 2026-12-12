@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from 'wxt/testing/fake-browser'
 import { youtubeLocalStorageKeysBesidesCollectionsData } from './youtube-local-storage'
@@ -11,26 +10,17 @@ import {
   writeSidebarCollapsible,
 } from '../../src/storage/sidebar'
 import { pageState } from '../../src/utils/page-state'
+import { loadPage, parseFixture, sourceFile } from '../page'
 import { WAIT } from '../wait'
 
 type Auth = 'logged-in' | 'logged-out'
 
-function parseFixture(auth: Auth): DocumentFragment {
-  const template = document.createElement('template')
-  template.innerHTML = readFileSync(
-    `tests/fixtures/home/2026-11-28-${auth}.html`,
-    'utf8',
-  )
-  return template.content
-}
-
 const FIXTURES: Record<Auth, DocumentFragment> = {
-  'logged-in': parseFixture('logged-in'),
-  'logged-out': parseFixture('logged-out'),
+  'logged-in': parseFixture('home/2026-11-28-logged-in.html'),
+  'logged-out': parseFixture('home/2026-11-28-logged-out.html'),
 }
 
-const loadFixture = (auth: Auth) =>
-  document.body.replaceChildren(document.importNode(FIXTURES[auth], true))
+const loadFixture = (auth: Auth) => loadPage(FIXTURES[auth])
 
 const $ = <E extends Element = HTMLElement>(selector: string) =>
   document.querySelector<E & HTMLElement>(selector)!
@@ -169,8 +159,8 @@ describe('sidebar, signed in', () => {
 
   it('shows You, More from YouTube and Report history under our stylesheets', async () => {
     const style = document.createElement('style')
-    style.textContent = ['src/global.css', 'src/features/sidebar/style.css']
-      .map((file) => readFileSync(file, 'utf8'))
+    style.textContent = ['global.css', 'features/sidebar/style.css']
+      .map(sourceFile)
       .join('\n')
     document.head.appendChild(style)
     await mounted()
@@ -186,7 +176,7 @@ describe('sidebar, signed in', () => {
   })
 
   it('orders the sections primary < subscriptions < you < more < report in CSS', () => {
-    const css = readFileSync('src/features/sidebar/style.css', 'utf8')
+    const css = sourceFile('features/sidebar/style.css')
     const style = document.createElement('style')
     style.textContent = css
     document.head.appendChild(style)

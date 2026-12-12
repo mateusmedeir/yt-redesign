@@ -1,23 +1,13 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-
 import { describe, expect, it } from 'vitest'
 
 import watchTabsFeature from '../../src/features/watch-tabs'
+import { parseFixture } from '../page'
 
-const WATCH_SECONDARY = parseSecondary()
+const WATCH_SECONDARY = parseFixture('watch/2026-11-28.html').querySelector(
+  '#secondary',
+)!
 
-function parseSecondary(): Element {
-  const template = document.createElement('template')
-  template.innerHTML = readFileSync(
-    resolve(__dirname, '../fixtures/watch/2026-11-28.html'),
-    'utf8',
-  )
-  return template.content.querySelector('#secondary')!
-}
-
-const loadWatchPage = () =>
-  document.body.replaceChildren(document.importNode(WATCH_SECONDARY, true))
+const loadWatchPage = () => document.body.replaceChildren(document.importNode(WATCH_SECONDARY, true))
 
 const mountContext = () => ({
   route: 'watch' as const,

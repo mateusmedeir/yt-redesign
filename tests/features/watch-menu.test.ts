@@ -8,9 +8,7 @@ import {
   blocks,
   collapsedButtons,
   compact,
-  controller,
   createLabelledButton,
-  fixtures,
   hookedElements,
   infoText,
   likeDislikeButtons,
@@ -32,13 +30,13 @@ afterEach(stopWatchPage)
 describe.each([
   {
     name: 'public',
-    fixture: fixtures.public,
+    fixture: 'public' as const,
     stats: ['449M', 'Apr 23, 2005'],
     buttons: ['Share', null, 'Save to playlist', 'More actions'],
   },
   {
     name: 'signed-in',
-    fixture: fixtures.signedIn,
+    fixture: 'signedIn' as const,
     stats: ['7K', '6d ago'],
     buttons: ['Share', 'Save to playlist', 'More actions'],
   },
@@ -99,7 +97,7 @@ describe.each([
     const hookedBefore = hookedElements()
     mount()
 
-    controller.abort()
+    stopWatchPage()
     await afterEarlierObserversRan(() => {
       $('#info', infoText()).append(document.createElement('span'))
       $('#flexible-item-buttons').append(createLabelledButton('Clip'))
@@ -112,7 +110,7 @@ describe.each([
 
 describe('watch-menu while YouTube updates the page', () => {
   beforeEach(() => {
-    loadFixture(fixtures.public)
+    loadFixture('public')
   })
 
   it('keeps updating without throwing once the tooltip is removed', async () => {
@@ -127,7 +125,7 @@ describe('watch-menu while YouTube updates the page', () => {
   })
 
   it('takes the date from the tooltip once YouTube stamps it', async () => {
-    loadFixture(fixtures.signedIn)
+    loadFixture('signedIn')
     mount()
 
     const tooltip = document.createElement('tp-yt-paper-tooltip')
@@ -196,7 +194,7 @@ describe('watch-menu while YouTube updates the page', () => {
     mount()
     const detached = $('ytd-watch-metadata')
 
-    loadFixture(fixtures.signedIn)
+    loadFixture('signedIn')
     mount()
 
     expect(blocks()).toHaveLength(1)
@@ -233,7 +231,7 @@ describe('watch-menu while YouTube updates the page', () => {
       expect(collapsedButtons()).toHaveLength(4)
       expect(old.querySelector('[data-ytr-watch-icon-button]')).toBeNull()
 
-      controller.abort()
+      stopWatchPage()
       expect(blocks()).toEqual([])
       expect(hookedElements()).toEqual([])
     },
@@ -272,7 +270,7 @@ describe('watch-menu while YouTube updates the page', () => {
     const nextNavigation = new AbortController()
 
     mount(nextNavigation.signal)
-    controller.abort()
+    stopWatchPage()
 
     expect(blocks()).toHaveLength(1)
     nextNavigation.abort()
@@ -282,7 +280,7 @@ describe('watch-menu while YouTube updates the page', () => {
 
 describe('watch-menu when YouTube re-creates the metadata in two steps', () => {
   beforeEach(() => {
-    loadFixture(fixtures.public)
+    loadFixture('public')
   })
 
   async function removeInfoLine(): Promise<() => void> {
@@ -320,7 +318,7 @@ describe('watch-menu when YouTube re-creates the metadata in two steps', () => {
     mount()
     const fillWrapper = await removeInfoLine()
 
-    controller.abort()
+    stopWatchPage()
     await afterEarlierObserversRan(fillWrapper)
 
     expect(blocks()).toEqual([])
@@ -346,7 +344,7 @@ describe('watch-menu when YouTube re-creates the metadata in two steps', () => {
 
 describe('watch-menu without its anchors', () => {
   beforeEach(() => {
-    loadFixture(fixtures.public)
+    loadFixture('public')
   })
 
   it.each([
@@ -363,7 +361,7 @@ describe('watch-menu without its anchors', () => {
   })
 
   it('changes nothing for an already aborted signal', () => {
-    controller.abort()
+    stopWatchPage()
     const untouched = document.body.innerHTML
 
     expect(mount()).toBe(false)

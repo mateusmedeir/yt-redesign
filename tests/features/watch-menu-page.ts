@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs'
 import { expect, vi } from 'vitest'
 
 import watchMenu from '../../src/features/watch-menu'
+import { fixtureHtml, loadPage, parseHtml } from '../page'
 import { WAIT } from '../wait'
 
 function metadataOf(name: string): string {
-  const page = readFileSync(`tests/fixtures/watch/${name}.html`, 'utf8')
+  const page = fixtureHtml(`watch/${name}.html`)
   const end = '</ytd-watch-metadata>'
   return page.slice(
     page.indexOf('<ytd-watch-metadata'),
@@ -13,19 +13,14 @@ function metadataOf(name: string): string {
   )
 }
 
-function parseMetadata(name: string): DocumentFragment {
-  const template = document.createElement('template')
-  template.innerHTML = metadataOf(name)
-  return template.content
+const FIXTURES = {
+  public: parseHtml(metadataOf('2026-11-28')),
+  signedIn: parseHtml(metadataOf('2026-11-29-logged-in')),
 }
 
-export const fixtures = {
-  public: parseMetadata('2026-11-28'),
-  signedIn: parseMetadata('2026-11-29-logged-in'),
-}
+export type FixtureName = keyof typeof FIXTURES
 
-export const loadFixture = (fixture: DocumentFragment) =>
-  document.body.replaceChildren(document.importNode(fixture, true))
+export const loadFixture = (name: FixtureName) => loadPage(FIXTURES[name])
 
 export const $ = (selector: string, root: ParentNode = document) =>
   root.querySelector<HTMLElement>(selector)!
@@ -55,7 +50,7 @@ export const compact = (count: number) =>
     maximumFractionDigits: 1,
   }).format(count)
 
-export let controller: AbortController
+let controller: AbortController
 
 export function startWatchPage(): void {
   controller = new AbortController()

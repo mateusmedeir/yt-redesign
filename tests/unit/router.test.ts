@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { startRouter } from '../../src/entrypoints/youtube.content/router'
+import { WAIT } from '../wait'
 import type { Feature, PageRoute } from '../../src/features/types'
 import { pageState, triggerObserver } from '../../src/utils/page-state'
 
@@ -8,9 +9,6 @@ const RESULTS = '<ytd-search></ytd-search>'
 const WATCH = '<ytd-watch-flexy></ytd-watch-flexy>'
 const SUBSCRIPTIONS = '<ytd-browse page-subtype="subscriptions"></ytd-browse>'
 const BROWSE = '<ytd-browse page-subtype="channels"></ytd-browse>'
-
-// The observer answers within a tick; the default 50 ms would be idle polling.
-const WAIT = { interval: 5 }
 
 describe('parity router', () => {
   let controller: AbortController

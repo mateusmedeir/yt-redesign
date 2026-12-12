@@ -14,7 +14,7 @@ import {
   deleteButtonOf,
   listedNames,
   mountChannelsPage,
-  mounted,
+  mountedSignal,
   openConfirmationIn,
   openDialog,
   openManageDialog,
@@ -282,7 +282,7 @@ describe('deleting a collection', () => {
     sidebarList.classList.add('yt-collections__content')
     document.body.appendChild(
       createCollapsible(document.createElement('a'), sidebarList, {
-        signal: mounted.signal,
+        signal: mountedSignal(),
       }),
     )
     const dialog = openManageDialog('Second')

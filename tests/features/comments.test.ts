@@ -1,20 +1,12 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import commentsFeature from '../../src/features/comments'
 import { icons } from '../../src/utils/assets'
+import { fixtureHtml, sourceFile } from '../page'
 import { WAIT } from '../wait'
 
-const WATCH_FIXTURE = readFileSync(
-  resolve(__dirname, '../fixtures/watch/2026-11-28.html'),
-  'utf8',
-)
-const COMMENTS_STYLESHEET = readFileSync(
-  resolve(__dirname, '../../src/features/comments/style.css'),
-  'utf8',
-)
+const WATCH_FIXTURE = fixtureHtml('watch/2026-11-28.html')
+const COMMENTS_STYLESHEET = sourceFile('features/comments/style.css')
 const FIXTURE_COMMENTS = parseFixtureComments()
 const TWO_THREAD_COMMENTS = keepFirstThreads(FIXTURE_COMMENTS, 2)
 const THREAD = 'ytd-comment-thread-renderer'
