@@ -172,7 +172,7 @@ export interface QueryOptions {
   silent?: boolean
 }
 
-export const PROBE: QueryOptions = { silent: true }
+export const PROBE: Readonly<QueryOptions> = { silent: true }
 
 function reportMiss(key: SelectorKey, options?: QueryOptions): void {
   if (!options?.silent) logger.debug('selector-miss', key)

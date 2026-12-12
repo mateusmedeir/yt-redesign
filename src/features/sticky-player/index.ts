@@ -266,7 +266,10 @@ function waitForTheaterAnchor(mount: Mount, moviePlayer: Element): void {
       }
       if (!hasAddedNodes(records)) return false
 
-      if (placeButton(mount, moviePlayer) === 'before-theater') return true
+      if (placeButton(mount, moviePlayer) === 'before-theater') {
+        mount.stopWaiting?.()
+        return false
+      }
       if (q('player.rightControls', moviePlayer, PROBE) !== controls) {
         reconcile(mount)
       }
