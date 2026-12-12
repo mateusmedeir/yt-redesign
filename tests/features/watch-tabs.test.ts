@@ -5,10 +5,19 @@ import { describe, expect, it } from 'vitest'
 
 import watchTabsFeature from '../../src/features/watch-tabs'
 
-const WATCH_FIXTURE = readFileSync(
-  resolve(__dirname, '../fixtures/watch/2026-11-28.html'),
-  'utf8',
-)
+const WATCH_SECONDARY = parseSecondary()
+
+function parseSecondary(): Element {
+  const template = document.createElement('template')
+  template.innerHTML = readFileSync(
+    resolve(__dirname, '../fixtures/watch/2026-11-28.html'),
+    'utf8',
+  )
+  return template.content.querySelector('#secondary')!
+}
+
+const loadWatchPage = () =>
+  document.body.replaceChildren(document.importNode(WATCH_SECONDARY, true))
 
 const mountContext = () => ({
   route: 'watch' as const,
@@ -17,7 +26,7 @@ const mountContext = () => ({
 
 describe('watch-tabs feature null safety and idempotency', () => {
   it('mounts on the watch fixture and updates active tab on remount without duplicating', () => {
-    document.body.innerHTML = WATCH_FIXTURE
+    loadWatchPage()
 
     expect(watchTabsFeature.mount(mountContext())).toBe(true)
     expect(document.querySelectorAll('.secondary__tabs')).toHaveLength(1)
@@ -41,7 +50,7 @@ describe('watch-tabs feature null safety and idempotency', () => {
   })
 
   it('rebuilds an incomplete .secondary__tabs once instead of retrying or duplicating it', () => {
-    document.body.innerHTML = WATCH_FIXTURE
+    loadWatchPage()
     expect(watchTabsFeature.mount(mountContext())).toBe(true)
 
     const options = document.querySelectorAll('.yt-watch-tabs__option')

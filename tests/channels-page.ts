@@ -18,6 +18,7 @@ function keepFirstChannels(
   Array.from(copy.querySelectorAll('ytd-channel-renderer'))
     .slice(count)
     .forEach((card) => card.remove())
+  copy.querySelectorAll('lottie-component').forEach((el) => el.remove())
   return copy
 }
 

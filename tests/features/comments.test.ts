@@ -32,7 +32,11 @@ afterEach(() => {
 
 function parseFixtureComments(): Element {
   const template = document.createElement('template')
-  template.innerHTML = WATCH_FIXTURE
+  const end = '</ytd-comments>'
+  template.innerHTML = WATCH_FIXTURE.slice(
+    WATCH_FIXTURE.indexOf('<ytd-comments'),
+    WATCH_FIXTURE.indexOf(end) + end.length,
+  )
   return template.content.querySelector('ytd-comments#comments')!
 }
 
