@@ -7,6 +7,7 @@ import stickyPlayer, {
   isStickyPlayerOn,
 } from '../../src/features/sticky-player'
 import { icons } from '../../src/utils/assets'
+import { WAIT } from '../wait'
 
 const FIXTURE = readFileSync(
   'tests/fixtures/watch/2026-11-29-player.html',
@@ -52,7 +53,6 @@ function press(
   )
 }
 
-/** Theater moves the player out of #player; YouTube answers a click later. */
 function fakeTheaterMode() {
   const watchPage = $('ytd-watch-flexy')
   const container = $('#player-container')
@@ -84,7 +84,7 @@ async function observersToRun() {
   })
   sentinel.observe(document.body, { attributes: true })
   document.body.toggleAttribute('data-sentinel')
-  await vi.waitFor(() => expect(notified).toBe(true))
+  await vi.waitFor(() => expect(notified).toBe(true), WAIT)
   sentinel.disconnect()
   document.body.removeAttribute('data-sentinel')
 }
@@ -96,6 +96,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   controller.abort()
   exitStickyPlayer()
 })
@@ -140,7 +141,7 @@ describe('sticky player button', () => {
 
     chrome.append(controls)
 
-    await vi.waitFor(() => expect(buttons()).toHaveLength(1))
+    await vi.waitFor(() => expect(buttons()).toHaveLength(1), WAIT)
   })
 
   it('stops waiting for the controls after an abort', async () => {
@@ -198,7 +199,7 @@ describe('sticky player state', () => {
 
     button().click()
 
-    await vi.waitFor(() => expect(marks()).toEqual(STICKY_MARKS))
+    await vi.waitFor(() => expect(marks()).toEqual(STICKY_MARKS), WAIT)
     expect($('ytd-watch-flexy').hasAttribute('theater')).toBe(false)
     expect(button().getAttribute('aria-pressed')).toBe('true')
   })
@@ -211,10 +212,39 @@ describe('sticky player state', () => {
     press()
     await vi.waitFor(() =>
       expect($('#player').contains($('#player-container'))).toBe(true),
+      WAIT,
     )
     await observersToRun()
 
     expect(marks()).toEqual([])
+  })
+
+  it('gives up when YouTube ignores the request to leave Theater mode', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    $('ytd-watch-flexy').setAttribute('theater', '')
+    mount()
+
+    press()
+    expect(isStickyPlayerOn()).toBe(true)
+    vi.advanceTimersByTime(2000)
+
+    expect(isStickyPlayerOn()).toBe(false)
+    expect(marks()).toEqual([])
+  })
+
+  it('does not turn on later when fullscreen interrupts the wait for Theater mode', async () => {
+    const theater = fakeTheaterMode()
+    theater.turnOn()
+    mount()
+
+    press()
+    $('ytd-watch-flexy').setAttribute('fullscreen', '')
+    await vi.waitFor(() => expect(isStickyPlayerOn()).toBe(false), WAIT)
+    $('ytd-watch-flexy').removeAttribute('fullscreen')
+    await observersToRun()
+
+    expect(marks()).toEqual([])
+    expect(isStickyPlayerOn()).toBe(false)
   })
 
   it.each(['theater', 'fullscreen'])(
@@ -227,7 +257,7 @@ describe('sticky player state', () => {
       document.body.append(container)
       $('ytd-watch-flexy').setAttribute(layout, '')
 
-      await vi.waitFor(() => expect(marks()).toEqual([]))
+      await vi.waitFor(() => expect(marks()).toEqual([]), WAIT)
       expect(button().getAttribute('aria-pressed')).toBe('false')
     },
   )
@@ -296,7 +326,7 @@ describe('sticky player on a restamped watch page', () => {
     expect(isStickyPlayerOn()).toBe(true)
 
     fresh.setAttribute('theater', '')
-    await vi.waitFor(() => expect(marks()).toEqual([]))
+    await vi.waitFor(() => expect(marks()).toEqual([]), WAIT)
   })
 
   it('shows one pressed button on the new player, which turns it off in one click', () => {
@@ -313,21 +343,59 @@ describe('sticky player on a restamped watch page', () => {
     expect(pressedStates()).toEqual(['false'])
   })
 
-  it.each([
-    ['has no video yet', (fresh: Element) => fresh.querySelector('video')!.remove()],
-    ['is in Theater mode', (fresh: Element) => fresh.setAttribute('theater', '')],
-  ])('ends cleanly when the new player %s', (_title, prepare) => {
+  it('ends cleanly when the new player is in Theater mode', () => {
     mount()
     button().click()
     history.pushState({}, '', '/watch?v=second')
 
-    const { stale } = restampPlayer(prepare)
+    const { stale } = restampPlayer((fresh) =>
+      fresh.setAttribute('theater', ''),
+    )
     mount()
 
     expect(markedIn(stale)).toBe(0)
     expect(marks()).toEqual([])
     expect(isStickyPlayerOn()).toBe(false)
     expect(pressedStates()).toEqual(['false'])
+  })
+
+  it('waits for the video of the new player instead of dropping sticky', async () => {
+    mount()
+    button().click()
+    history.pushState({}, '', '/watch?v=second')
+    let video: Element
+    let videoParent: Element
+
+    const { stale } = restampPlayer((fresh) => {
+      video = fresh.querySelector('video')!
+      videoParent = video.parentElement!
+      video.remove()
+    })
+    mount()
+
+    expect(markedIn(stale)).toBe(0)
+    expect(marks()).toEqual([])
+    expect(pressedStates()).toEqual(['false'])
+
+    videoParent!.append(video!)
+    await vi.waitFor(() => expect(marks()).toEqual(STICKY_MARKS), WAIT)
+    expect(pressedStates()).toEqual(['true'])
+  })
+
+  it('keeps sticky wanted while a part of the same player is briefly missing', async () => {
+    mount()
+    button().click()
+    const video = $('video')
+    const videoParent = video.parentElement!
+
+    video.remove()
+    navigate('/watch?v=second')
+    expect(marks()).toEqual([])
+    expect(isStickyPlayerOn()).toBe(true)
+
+    videoParent.append(video)
+    await vi.waitFor(() => expect(marks()).toEqual(STICKY_MARKS), WAIT)
+    expect(pressedStates()).toEqual(['true'])
   })
 
   it('follows a replaced video element', () => {
@@ -396,7 +464,7 @@ describe('sticky player when only the controls are replaced', () => {
 
     chrome.append(fresh)
 
-    await vi.waitFor(() => expect(buttons()).toHaveLength(1))
+    await vi.waitFor(() => expect(buttons()).toHaveLength(1), WAIT)
     expectOnePressedButtonAndCurrentMarks()
   })
 
@@ -416,11 +484,12 @@ describe('sticky player when only the controls are replaced', () => {
 
       stale.replaceWith(fresh)
 
-      await vi.waitFor(() => expect(buttons()).toHaveLength(1))
+      await vi.waitFor(() => expect(buttons()).toHaveLength(1), WAIT)
       $('.ytp-fullscreen-button').before(theater)
       await vi.waitFor(() =>
         expect(button().nextElementSibling).toBe(theater),
-      )
+      WAIT,
+    )
       expectOnePressedButtonAndCurrentMarks()
     },
   )
@@ -436,7 +505,7 @@ describe('sticky player when only the controls are replaced', () => {
     await observersToRun()
     replacement.append(theater)
 
-    await vi.waitFor(() => expect(buttons()).toHaveLength(1))
+    await vi.waitFor(() => expect(buttons()).toHaveLength(1), WAIT)
     expect(button().nextElementSibling).toBe(theater)
   })
 
@@ -449,10 +518,13 @@ describe('sticky player when only the controls are replaced', () => {
     mount()
 
     chrome.append(controls)
-    await vi.waitFor(() => expect(buttons()).toHaveLength(1))
+    await vi.waitFor(() => expect(buttons()).toHaveLength(1), WAIT)
     $('.ytp-fullscreen-button').before(theater)
 
-    await vi.waitFor(() => expect(button().nextElementSibling).toBe(theater))
+    await vi.waitFor(
+      () => expect(button().nextElementSibling).toBe(theater),
+      WAIT,
+    )
   })
 })
 
@@ -470,7 +542,10 @@ describe('sticky player button placement', () => {
 
     placed.before(theater)
 
-    await vi.waitFor(() => expect(placed.nextElementSibling).toBe(theater))
+    await vi.waitFor(
+      () => expect(placed.nextElementSibling).toBe(theater),
+      WAIT,
+    )
     expect(buttons()).toEqual([placed])
   })
 
@@ -503,7 +578,7 @@ describe('sticky player button placement', () => {
     expect(buttons()).toEqual([])
 
     chrome.append(controls)
-    await vi.waitFor(() => expect(buttons()).toHaveLength(1))
+    await vi.waitFor(() => expect(buttons()).toHaveLength(1), WAIT)
     expect($('#movie_player').contains(button())).toBe(true)
   })
 
