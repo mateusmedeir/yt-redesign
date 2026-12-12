@@ -9,7 +9,7 @@
   "changelog-sections": [
     { "type": "feat", "section": "New" },
     { "type": "perf", "section": "Improved" },
-    { "type": "refactor", "section": "Improved" },
+    { "type": "refactor", "section": "Refactors", "hidden": true },
     { "type": "fix", "section": "Fixed" },
     { "type": "test", "section": "Tests", "hidden": true },
     { "type": "ci", "section": "CI", "hidden": true },
