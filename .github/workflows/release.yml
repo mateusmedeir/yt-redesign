@@ -6,8 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag to publish, e.g. v0.6.0
-        required: true
+        description: Existing release tag to publish, e.g. v0.6.0. Leave empty only with dry_run, to check the stores against the current commit
+        required: false
+        default: ''
         type: string
       store:
         description: Store to submit to
@@ -46,7 +47,7 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ secrets.RELEASE_APP_ID }}
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
@@ -60,42 +61,77 @@ jobs:
           manifest-file: .release-please-manifest.json
 
   resolve:
-    name: Resolve tag
+    name: Resolve ref
     needs: [release-please]
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.release-please.outputs.release_created == 'true') }}
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read
     outputs:
-      tag: ${{ steps.tag.outputs.tag }}
+      tag: ${{ steps.ref.outputs.tag }}
+      ref: ${{ steps.ref.outputs.ref }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Validate the tag
-        id: tag
+        id: ref
         env:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_TAG: ${{ inputs.tag }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
           RELEASED_TAG: ${{ needs.release-please.outputs.tag_name }}
+          SHA: ${{ github.sha }}
         run: |
+          tag="$RELEASED_TAG"
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             tag="$INPUT_TAG"
-          else
-            tag="$RELEASED_TAG"
+          fi
+          if [[ -z "$tag" ]]; then
+            if [[ "$EVENT_NAME" != "workflow_dispatch" || "$INPUT_DRY_RUN" != "true" ]]; then
+              echo "::error::An empty tag is only allowed on a dry run."
+              exit 1
+            fi
+            echo "ref=$SHA" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::The tag must look like v1.2.3."
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "ref=refs/tags/$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+          persist-credentials: false
+
+      - name: Read the version
+        id: version
+        env:
+          TAG: ${{ steps.ref.outputs.tag }}
+        run: |
+          version=$(jq -r .version package.json)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::package.json has no valid version."
+            exit 1
+          fi
+          if [[ -n "$TAG" && "$TAG" != "v$version" ]]; then
+            echo "::error::The tag $TAG does not match package.json version $version."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   build:
-    name: Build ${{ needs.resolve.outputs.tag }}
+    name: Build ${{ needs.resolve.outputs.version }}
     needs: [resolve]
+    if: ${{ !cancelled() && needs.resolve.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ needs.resolve.outputs.tag }}
+          ref: ${{ needs.resolve.outputs.ref }}
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -115,7 +151,6 @@ jobs:
 
       - name: Check the archives
         run: |
-          version="${TAG#v}"
           for file in "yt-redesign-$version-chrome.zip" "yt-redesign-$version-firefox.zip" "yt-redesign-$version-sources.zip"; do
             test -s ".output/$file"
           done
@@ -125,7 +160,7 @@ jobs:
             exit 1
           fi
         env:
-          TAG: ${{ needs.resolve.outputs.tag }}
+          version: ${{ needs.resolve.outputs.version }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -137,7 +172,7 @@ jobs:
   attach-assets:
     name: Attach to the GitHub Release
     needs: [resolve, build]
-    if: github.event_name == 'push'
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.build.result == 'success' && github.event_name == 'push' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -157,7 +192,7 @@ jobs:
   publish-chrome:
     name: Publish to the Chrome Web Store
     needs: [resolve, build]
-    if: github.event_name == 'push' || inputs.store == 'both' || inputs.store == 'chrome'
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.build.result == 'success' && (github.event_name == 'push' || inputs.store == 'both' || inputs.store == 'chrome') }}
     runs-on: ubuntu-latest
     environment: stores
     permissions:
@@ -165,7 +200,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ needs.resolve.outputs.tag }}
+          ref: ${{ needs.resolve.outputs.ref }}
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -184,7 +219,7 @@ jobs:
 
       - name: Submit
         env:
-          TAG: ${{ needs.resolve.outputs.tag }}
+          VERSION: ${{ needs.resolve.outputs.version }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           CANCEL_PENDING: ${{ github.event_name == 'workflow_dispatch' && inputs.cancel_pending }}
           CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
@@ -192,7 +227,7 @@ jobs:
           CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
           CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
         run: |
-          args=(--chrome-api-version v2 --chrome-zip "zips/yt-redesign-${TAG#v}-chrome.zip")
+          args=(--chrome-api-version v2 --chrome-zip "zips/yt-redesign-$VERSION-chrome.zip")
           if [[ "$DRY_RUN" == "true" ]]; then args+=(--dry-run); fi
           if [[ "$CANCEL_PENDING" == "true" ]]; then args+=(--chrome-cancel-pending); fi
           pnpm exec wxt submit "${args[@]}"
@@ -200,7 +235,7 @@ jobs:
   publish-firefox:
     name: Publish to Firefox Add-ons
     needs: [resolve, build]
-    if: github.event_name == 'push' || inputs.store == 'both' || inputs.store == 'firefox'
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.build.result == 'success' && (github.event_name == 'push' || inputs.store == 'both' || inputs.store == 'firefox') }}
     runs-on: ubuntu-latest
     environment: stores
     permissions:
@@ -208,7 +243,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ needs.resolve.outputs.tag }}
+          ref: ${{ needs.resolve.outputs.ref }}
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -227,13 +262,12 @@ jobs:
 
       - name: Submit
         env:
-          TAG: ${{ needs.resolve.outputs.tag }}
+          VERSION: ${{ needs.resolve.outputs.version }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           FIREFOX_EXTENSION_ID: ${{ secrets.FIREFOX_EXTENSION_ID }}
           FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
           FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
         run: |
-          version="${TAG#v}"
-          args=(--firefox-zip "zips/yt-redesign-$version-firefox.zip" --firefox-sources-zip "zips/yt-redesign-$version-sources.zip")
+          args=(--firefox-zip "zips/yt-redesign-$VERSION-firefox.zip" --firefox-sources-zip "zips/yt-redesign-$VERSION-sources.zip")
           if [[ "$DRY_RUN" == "true" ]]; then args+=(--dry-run); fi
           pnpm exec wxt submit "${args[@]}"
