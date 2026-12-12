@@ -50,8 +50,8 @@ function showPressed(pressed: boolean): void {
   )
 }
 
-function findStickyParts(host: Element) {
-  const wrapper = q('player.primaryInner', document, PROBE)
+function findStickyParts(watchPage: Element, host: Element) {
+  const wrapper = q('player.primaryInner', watchPage, PROBE)
   const container = q('player.container', host, PROBE)
   const containerInner = q('player.containerInner', host, PROBE)
   const video = q('player.video', host, PROBE)
@@ -84,7 +84,7 @@ function createSession(watchPage: Element, host: Element): StickySession {
 function applySticky(current: StickySession): boolean {
   const { watchPage, host } = current
   if (hasLayoutWithoutSticky(watchPage)) return false
-  const parts = findStickyParts(host)
+  const parts = findStickyParts(watchPage, host)
   if (!parts) return false
 
   const marked = Object.entries(parts)
@@ -104,7 +104,7 @@ function applySticky(current: StickySession): boolean {
     // YouTube moves these elements around, so a new query could miss them.
     marked.forEach(([, element]) => element.removeAttribute(STICKY))
     showPressed(false)
-  })
+  }, { once: true })
   return true
 }
 
@@ -131,7 +131,7 @@ function applyWhenPlayerIsReady(current: StickySession): void {
   controller.signal.addEventListener('abort', () => {
     clearTimeout(giveUp)
     waiting.disconnect()
-  })
+  }, { once: true })
 }
 
 export function isStickyPlayerOn(): boolean {
@@ -175,7 +175,7 @@ function isBoundToPlayer(
   }
   if (isPending(current)) return true
 
-  const parts = findStickyParts(current.host)
+  const parts = findStickyParts(current.watchPage, current.host)
   return (
     parts !== null &&
     Object.values(parts).every(
