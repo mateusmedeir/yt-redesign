@@ -1,5 +1,5 @@
 import { pageState } from '../../utils/page-state'
-import { q, qAll } from '../../youtube/selectors'
+import { PROBE, q, qAll } from '../../youtube/selectors'
 
 function pageKey(url: string): string {
   const { pathname, searchParams } = new URL(url, location.origin)
@@ -28,9 +28,9 @@ export function updateEndpointsState(): void {
 }
 
 export function findNativeLink(href: string): HTMLElement | undefined {
-  const drawer = q('aside.drawer', document, { silent: true })
+  const drawer = q('aside.drawer', document, PROBE)
   if (!drawer) return undefined
-  return qAll<HTMLElement>('aside.entryLink', drawer, { silent: true }).find(
+  return qAll<HTMLElement>('aside.entryLink', drawer, PROBE).find(
     (link) => link.getAttribute('href') === href,
   )
 }

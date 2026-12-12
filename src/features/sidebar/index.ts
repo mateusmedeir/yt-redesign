@@ -11,7 +11,9 @@ import {
 } from '../../storage/sidebar'
 import { icons } from '../../utils/assets'
 import { logger } from '../../utils/logger'
-import { q, qAll, type QueryOptions } from '../../youtube/selectors'
+import { observeUntil } from '../../utils/observe'
+import { adopt, createScope, type Scope, setAttribute } from '../../utils/scope'
+import { PROBE, q, qAll, type QueryOptions } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
 import { insertAsideCollectionsContent } from './collections-list'
 import { createEndpoint, updateEndpointsState } from './endpoint'
@@ -24,14 +26,6 @@ type SectionName =
   | 'explore'
   | 'more'
   | 'report'
-
-const PROBE: QueryOptions = { silent: true }
-
-interface Scope {
-  signal: AbortSignal
-  undo: (() => void)[]
-  dispose(): void
-}
 
 interface Part {
   scope: Scope
@@ -69,40 +63,6 @@ function classify(section: Element): SectionName | null {
 
 function sectionTitle(section: Element): string {
   return q('aside.sectionTitle', section, PROBE)?.textContent?.trim() ?? ''
-}
-
-function createScope(parent: AbortSignal): Scope {
-  const controller = new AbortController()
-  const { signal } = controller
-  const undo: Scope['undo'] = []
-  parent.addEventListener('abort', () => controller.abort(), { signal })
-  signal.addEventListener(
-    'abort',
-    () => undo.splice(0).reverse().forEach((revert) => revert()),
-    { once: true },
-  )
-  return { signal, undo, dispose: () => controller.abort() }
-}
-
-function setAttribute(
-  scope: Scope,
-  element: Element,
-  name: string,
-  value = '',
-): void {
-  element.setAttribute(name, value)
-  scope.undo.push(() => element.removeAttribute(name))
-}
-
-function adopt(scope: Scope, node: Element): DocumentFragment {
-  const parent = node.parentNode!
-  const next = node.nextSibling
-  scope.undo.push(() => {
-    parent.insertBefore(node, next?.parentNode === parent ? next : null)
-  })
-  const fragment = document.createDocumentFragment()
-  fragment.appendChild(node)
-  return fragment
 }
 
 function insert(
@@ -339,18 +299,17 @@ function build(session: Session, options: QueryOptions): boolean {
 
 async function start(session: Session): Promise<void> {
   const stored = readSidebarCollapsibles()
-  const waiting = new MutationObserver(() => {
-    if (build(session, PROBE)) waiting.disconnect()
-  })
-  waiting.observe(session.drawer, { childList: true, subtree: true })
-  session.signal.addEventListener('abort', () => waiting.disconnect(), {
-    once: true,
-  })
+  const stopWaiting = observeUntil(
+    (observer) =>
+      observer.observe(session.drawer, { childList: true, subtree: true }),
+    () => build(session, PROBE),
+    session.signal,
+  )
   build(session, PROBE)
 
   session.open = await stored
   if (session.signal.aborted) return
-  if (build(session, {})) waiting.disconnect()
+  if (build(session, {})) stopWaiting()
 }
 
 function createSession(drawer: Element, mountSignal: AbortSignal): Session {
