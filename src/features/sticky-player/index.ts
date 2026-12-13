@@ -2,23 +2,32 @@ import { icons } from '../../utils/assets'
 import { hasAddedNodes, observeAncestors, observeUntil } from '../../utils/observe'
 import { PROBE, q } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
+import { createAutoSticky, type AutoSticky } from './auto'
+import { isFullBleed, LAYOUT_ATTRIBUTES } from './layout'
 
 const STICKY = 'data-ytr-sticky'
 const BUTTON = 'data-ytr-sticky-player'
-const LAYOUTS_WITHOUT_STICKY = ['theater', 'fullscreen']
+const THEATER_HEIGHT = '--ytr-theater-sticky-height'
+const GAP = '--ytr-sticky-gap'
 const PENDING_SESSION_TIMEOUT_MS = 2000
+
+type Variant = 'normal' | 'theater'
+type Origin = 'manual' | 'auto'
 
 interface StickySession {
   controller: AbortController
   watchPage: Element
   host: Element
-  applied: Element[] | null
+  variant: Variant
+  origin: Origin
+  applied: [string, HTMLElement][] | null
 }
 
 interface Mount {
   signal: AbortSignal
   button: HTMLButtonElement | null
   stopWaiting: (() => void) | null
+  auto: AutoSticky
 }
 
 let session: StickySession | null = null
@@ -28,8 +37,8 @@ function isWatchPage(): boolean {
   return location.pathname === '/watch'
 }
 
-function hasLayoutWithoutSticky(watchPage: Element): boolean {
-  return LAYOUTS_WITHOUT_STICKY.some((name) => watchPage.hasAttribute(name))
+function variantFor(watchPage: Element): Variant {
+  return isFullBleed(watchPage) ? 'theater' : 'normal'
 }
 
 function stickyButtons(): NodeListOf<HTMLButtonElement> {
@@ -50,53 +59,180 @@ function showPressed(pressed: boolean): void {
   )
 }
 
-function findStickyParts(watchPage: Element, host: Element) {
-  const wrapper = q('player.primaryInner', watchPage, PROBE)
-  const container = q('player.container', host, PROBE)
-  const containerInner = q('player.containerInner', host, PROBE)
-  const video = q('player.video', host, PROBE)
+function findNormalParts(watchPage: Element, host: Element) {
+  const wrapper = q<HTMLElement>('player.primaryInner', watchPage, PROBE)
+  const container = q<HTMLElement>('player.container', host, PROBE)
+  const containerInner = q<HTMLElement>('player.containerInner', host, PROBE)
+  const video = q<HTMLElement>('player.video', host, PROBE)
   if (!wrapper || !container || !containerInner || !video) return null
 
   return {
     wrapper,
-    player: host,
+    player: host as HTMLElement,
     container,
     'container-inner': containerInner,
     video,
   }
 }
 
+function findTheaterParts(watchPage: Element) {
+  const wrapper = q<HTMLElement>('player.theaterFullBleed', watchPage, PROBE)
+  const player = wrapper && q<HTMLElement>('player.moviePlayer', wrapper, PROBE)
+  const video = player && q<HTMLElement>('player.video', player, PROBE)
+  if (!wrapper || !player || !video) return null
+
+  return {
+    'theater-wrapper': wrapper,
+    'theater-player': player,
+    'theater-video': video,
+  }
+}
+
+function findStickyParts(current: StickySession) {
+  return current.variant === 'theater'
+    ? findTheaterParts(current.watchPage)
+    : findNormalParts(current.watchPage, current.host)
+}
 function findPlayer() {
   const watchPage = q('player.watchPage', document, PROBE)
   const host = q('player.host', document, PROBE)
   return watchPage && host ? { watchPage, host } : null
 }
 
-function createSession(watchPage: Element, host: Element): StickySession {
+function createSession(
+  watchPage: Element,
+  host: Element,
+  origin: Origin,
+): StickySession {
   return {
     controller: new AbortController(),
     watchPage,
     host,
+    variant: variantFor(watchPage),
+    origin,
     applied: null,
   }
 }
 
+function measureOriginal(element: HTMLElement): number {
+  const marks = session?.applied ?? []
+  const variables = [THEATER_HEIGHT, GAP].flatMap((name) =>
+    marks.flatMap(([, marked]) => {
+      const value = marked.style.getPropertyValue(name)
+      return value ? [{ marked, name, value }] : []
+    }),
+  )
+  marks.forEach(([, marked]) => marked.removeAttribute(STICKY))
+  variables.forEach(({ marked, name }) => marked.style.removeProperty(name))
+  const height = element.offsetHeight
+  marks.forEach(([role, marked]) => marked.setAttribute(STICKY, role))
+  variables.forEach(({ marked, name, value }) =>
+    marked.style.setProperty(name, value),
+  )
+  return height
+}
+
+function videoRatio(video: HTMLVideoElement, player: HTMLElement): number {
+  if (video.videoWidth && video.videoHeight) {
+    return video.videoWidth / video.videoHeight
+  }
+  return player.offsetWidth / player.offsetHeight
+}
+
+function sizeTheater(current: StickySession, wrapper: HTMLElement): void {
+  const column = q<HTMLElement>('player.primaryInner', current.watchPage, PROBE)
+  const player = q<HTMLElement>('player.moviePlayer', wrapper, PROBE)
+  const video = q<HTMLVideoElement>('player.video', wrapper, PROBE)
+  if (!column || !player || !video) return
+
+  const theaterHeight = measureOriginal(wrapper)
+  if (!current.watchPage.hasAttribute('theater')) {
+    wrapper.style.setProperty(THEATER_HEIGHT, `${theaterHeight}px`)
+    return
+  }
+  const height = Math.round(column.clientWidth / videoRatio(video, player))
+  if (!Number.isFinite(height) || height <= 0) return
+  wrapper.style.setProperty(
+    THEATER_HEIGHT,
+    `${Math.min(height, theaterHeight || height)}px`,
+  )
+}
+
+// An automatic pin happens mid-scroll: keeping the flow height avoids a content jump.
+function keepFlowHeight(element: HTMLElement): void {
+  const original = measureOriginal(element)
+  element.style.removeProperty(GAP)
+  const gap = Math.max(0, original - element.offsetHeight)
+  element.style.setProperty(GAP, `${gap}px`)
+}
+
+function fitSticky(current: StickySession): void {
+  if (!current.applied) return
+  const marked = Object.fromEntries(current.applied)
+  const sticky = marked['theater-wrapper'] ?? marked['player']!
+  if (current.variant === 'theater') sizeTheater(current, sticky)
+  if (current.origin === 'auto') keepFlowHeight(sticky)
+}
+
+function layoutOf(watchPage: Element): string {
+  return LAYOUT_ATTRIBUTES.filter((name) => watchPage.hasAttribute(name)).join()
+}
+
+function keepFitting(current: StickySession): void {
+  const { signal } = current.controller
+  const fit = () => fitSticky(current)
+  const column = q('player.primaryInner', current.watchPage, PROBE)
+  const video = current.applied?.find(([role]) => role.endsWith('video'))?.[1]
+  const layoutWhenPinned = layoutOf(current.watchPage)
+  let windowResized = false
+  const onWindowResize = () => {
+    windowResized = true
+    fit()
+  }
+  const resize = new ResizeObserver(fit)
+  if (column) resize.observe(column)
+  signal.addEventListener('abort', () => resize.disconnect(), { once: true })
+  window.addEventListener('resize', onWindowResize, { signal })
+  // YouTube may have sized the video for the pinned box; it remeasures on resize.
+  signal.addEventListener(
+    'abort',
+    () => {
+      if (windowResized || layoutOf(current.watchPage) !== layoutWhenPinned) {
+        window.dispatchEvent(new Event('resize'))
+      }
+    },
+    { once: true },
+  )
+  video?.addEventListener('loadedmetadata', fit, { signal })
+  fit()
+}
+
+function onLayoutChange(current: StickySession): void {
+  if (session !== current) return
+  if (current.watchPage.hasAttribute('fullscreen')) return exitStickyPlayer()
+  if (variantFor(current.watchPage) === current.variant) return
+
+  exitStickyPlayer()
+  if (current.origin === 'manual') enterStickyPlayer()
+}
+
 function applySticky(current: StickySession): boolean {
-  const { watchPage, host } = current
-  if (hasLayoutWithoutSticky(watchPage)) return false
-  const parts = findStickyParts(watchPage, host)
+  const { watchPage } = current
+  if (watchPage.hasAttribute('fullscreen')) return false
+  if (variantFor(watchPage) !== current.variant) return false
+  const parts = findStickyParts(current)
   if (!parts) return false
 
-  const marked = Object.entries(parts)
+  const marked: [string, HTMLElement][] = Object.entries(parts)
   marked.forEach(([role, element]) => element.setAttribute(STICKY, role))
-  current.applied = marked.map(([, element]) => element)
+  current.applied = marked
   showPressed(true)
 
   observeUntil(
     (observer) =>
-      observer.observe(watchPage, { attributeFilter: LAYOUTS_WITHOUT_STICKY }),
+      observer.observe(watchPage, { attributeFilter: LAYOUT_ATTRIBUTES }),
     () => {
-      if (hasLayoutWithoutSticky(watchPage)) exitStickyPlayer()
+      onLayoutChange(current)
       return false
     },
     current.controller.signal,
@@ -104,9 +240,15 @@ function applySticky(current: StickySession): boolean {
 
   current.controller.signal.addEventListener('abort', () => {
     // YouTube moves these elements around, so a new query could miss them.
-    marked.forEach(([, element]) => element.removeAttribute(STICKY))
+    marked.forEach(([, element]) => {
+      element.removeAttribute(STICKY)
+      element.style.removeProperty(THEATER_HEIGHT)
+      element.style.removeProperty(GAP)
+      if (element.getAttribute('style') === '') element.removeAttribute('style')
+    })
     showPressed(false)
   }, { once: true })
+  keepFitting(current)
   return true
 }
 
@@ -122,13 +264,17 @@ function applyWhenPlayerIsReady(current: StickySession): void {
   )
   observeUntil(
     (observer) => {
-      observer.observe(watchPage, { attributeFilter: LAYOUTS_WITHOUT_STICKY })
+      observer.observe(watchPage, { attributeFilter: LAYOUT_ATTRIBUTES })
       observer.observe(host, { childList: true, subtree: true })
+      const fullBleed = q('player.theaterFullBleed', watchPage, PROBE)
+      if (fullBleed && current.variant === 'theater') {
+        observer.observe(fullBleed, { childList: true, subtree: true })
+      }
     },
     () => {
-      if (!watchPage.hasAttribute('fullscreen')) return applySticky(current)
-      abandonIfStillPending(current)
-      return true
+      onLayoutChange(current)
+      if (session !== current) return true
+      return applySticky(current)
     },
     controller.signal,
   )
@@ -137,27 +283,28 @@ function applyWhenPlayerIsReady(current: StickySession): void {
   })
 }
 
+function startSession(next: StickySession): void {
+  session = next
+  if (applySticky(next)) return
+  if (next.variant === 'theater') applyWhenPlayerIsReady(next)
+  else session = null
+}
+
 export function isStickyPlayerOn(): boolean {
   return session !== null
 }
 
-export function enterStickyPlayer(): void {
-  if (session || !isWatchPage()) return
+export function enterStickyPlayer(origin: Origin = 'manual'): void {
+  if (session) {
+    if (origin === 'manual') session.origin = origin
+    return
+  }
+  if (!isWatchPage()) return
 
   const player = findPlayer()
   if (!player || player.watchPage.hasAttribute('fullscreen')) return
 
-  const next = createSession(player.watchPage, player.host)
-
-  if (player.watchPage.hasAttribute('theater')) {
-    const theaterButton = q<HTMLButtonElement>('player.theaterButton')
-    if (!theaterButton) return
-    session = next
-    applyWhenPlayerIsReady(next)
-    theaterButton.click()
-  } else if (applySticky(next)) {
-    session = next
-  }
+  startSession(createSession(player.watchPage, player.host, origin))
 }
 
 export function exitStickyPlayer(): void {
@@ -176,13 +323,14 @@ function isBoundToPlayer(
   ) {
     return false
   }
+  if (variantFor(current.watchPage) !== current.variant) return false
   if (isPending(current)) return true
 
-  const parts = findStickyParts(current.watchPage, current.host)
+  const parts = findStickyParts(current)
   return (
     parts !== null &&
     Object.values(parts).every(
-      (element, index) => element === current.applied?.[index],
+      (element, index) => element === current.applied?.[index]?.[1],
     )
   )
 }
@@ -194,17 +342,19 @@ function moveStickyToCurrentPlayer(): void {
   if (isBoundToPlayer(current, player)) return
 
   exitStickyPlayer()
-  if (isPending(current) || !player || hasLayoutWithoutSticky(player.watchPage)) {
-    return
-  }
-  const next = createSession(player.watchPage, player.host)
+  const samePlayer = player?.host === current.host
+  if (!player || (isPending(current) && !samePlayer)) return
+  if (player.watchPage.hasAttribute('fullscreen')) return
+
+  const next = createSession(player.watchPage, player.host, current.origin)
   session = next
   if (!applySticky(next)) applyWhenPlayerIsReady(next)
 }
 
 export function toggleStickyPlayer(): void {
-  if (isStickyPlayerOn()) exitStickyPlayer()
-  else enterStickyPlayer()
+  if (!isStickyPlayerOn()) return enterStickyPlayer()
+  exitStickyPlayer()
+  mounted?.auto.noteManualExit()
 }
 
 function createButton(signal: AbortSignal): HTMLButtonElement {
@@ -286,6 +436,7 @@ function waitForTheaterAnchor(mount: Mount, moviePlayer: Element): void {
 function reconcile(mount: Mount): void {
   mount.stopWaiting?.()
   moveStickyToCurrentPlayer()
+  mount.auto.refresh()
 
   const moviePlayer = q('player.moviePlayer', document, PROBE)
   if (moviePlayer && placeButton(mount, moviePlayer) !== 'before-theater') {
@@ -315,6 +466,7 @@ function onNavigation(): void {
   } else {
     exitStickyPlayer()
     mounted.stopWaiting?.()
+    mounted.auto.refresh()
   }
 }
 
@@ -336,7 +488,17 @@ function mountStickyPlayer({ signal }: FeatureContext): boolean {
 
   if (mounted?.signal !== signal) {
     mounted?.stopWaiting?.()
-    mounted = { signal, button: null, stopWaiting: null }
+    const auto = createAutoSticky(
+      {
+        enter: () => enterStickyPlayer('auto'),
+        exit: () => {
+          if (session?.origin === 'auto') exitStickyPlayer()
+        },
+        measureOriginal,
+      },
+      signal,
+    )
+    mounted = { signal, button: null, stopWaiting: null, auto }
   }
   reconcile(mounted)
   return true

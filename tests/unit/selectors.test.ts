@@ -129,9 +129,12 @@ describe('selector map', () => {
     expect(unresolved('watch.')).toEqual(absent)
   })
 
-  it('every player.* key resolves on the player fixture with Settings open', () => {
-    document.body.innerHTML = readFixture('watch/2026-11-29-player.html')
+  it.each(['2026-12-13-player', '2026-12-13-theater'])(
+    'every player.* key resolves on the %s fixture',
+    (name) => {
+      document.body.innerHTML = readFixture(`watch/${name}.html`)
 
-    expect(unresolved('player.')).toEqual([])
-  })
+      expect(unresolved('player.')).toEqual([])
+    },
+  )
 })

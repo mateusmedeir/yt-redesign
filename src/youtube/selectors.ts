@@ -144,9 +144,12 @@ export const SELECTORS = {
     '.ytSpecButtonShapeNextButtonTextContent',
     '.yt-spec-button-shape-next__button-text-content',
   ],
+  'player.app': ['ytd-app'],
   'player.watchPage': ['ytd-watch-flexy'],
   'player.primaryInner': ['ytd-watch-flexy #primary-inner', '#primary-inner'],
   'player.host': ['ytd-watch-flexy #player', '#player'],
+  // No fallback: the inner full-bleed box is too short to stick inside.
+  'player.theaterFullBleed': ['#full-bleed-container'],
   // Query inside player.host: Theater and fullscreen move the container out.
   'player.container': ['#player-container'],
   'player.containerInner': ['#player-container-inner'],
@@ -163,6 +166,11 @@ export const SELECTORS = {
   'player.fullscreenButton': [
     '#movie_player .ytp-fullscreen-button',
     '.ytp-fullscreen-button',
+  ],
+  'player.settingsMenu': ['.ytp-settings-menu'],
+  // Submenus reuse the list class; only the main panel has no header.
+  'player.settingsMenuList': [
+    '.ytp-settings-menu .ytp-panel:not(:has(.ytp-panel-header)) .ytp-panel-menu[role="menu"]',
   ],
 } as const satisfies Record<string, readonly string[]>
 

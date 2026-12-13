@@ -9,7 +9,7 @@ import { icons } from '../../src/utils/assets'
 import { readFixture } from '../page'
 import { WAIT } from '../wait'
 
-const FIXTURE = readFixture('watch/2026-11-29-player.html')
+const FIXTURE = readFixture('watch/2026-12-13-player.html')
 
 const $ = <E extends Element = HTMLElement>(selector: string) =>
   document.querySelector<E & HTMLElement>(selector)!
@@ -22,6 +22,12 @@ const marks = () =>
   $$('[data-ytr-sticky]').map(
     (element) => `${element.dataset.ytrSticky}:${element.id || element.tagName}`,
   )
+
+const THEATER_MARKS = [
+  'theater-wrapper:full-bleed-container',
+  'theater-player:movie_player',
+  'theater-video:VIDEO',
+]
 
 const STICKY_MARKS = [
   'wrapper:primary-inner',
@@ -54,9 +60,7 @@ function fakeTheaterMode() {
   const watchPage = $('ytd-watch-flexy')
   const container = $('#player-container')
   const home = $('#player-container-inner')
-  const fullBleed = document.createElement('div')
-  fullBleed.id = 'full-bleed-container'
-  watchPage.prepend(fullBleed)
+  const fullBleed = $('#player-full-bleed-container')
 
   const turnOn = () => {
     watchPage.setAttribute('theater', '')
@@ -64,14 +68,9 @@ function fakeTheaterMode() {
   }
   const turnOff = () => {
     watchPage.removeAttribute('theater')
-    queueMicrotask(() => home.append(container))
+    home.append(container)
   }
-  $('.ytp-size-button').addEventListener('click', () => {
-    queueMicrotask(() =>
-      watchPage.hasAttribute('theater') ? turnOff() : turnOn(),
-    )
-  })
-  return { turnOn }
+  return { turnOn, turnOff }
 }
 
 async function observersToRun() {
@@ -190,33 +189,37 @@ describe('sticky player state', () => {
     expect(isStickyPlayerOn()).toBe(false)
   })
 
-  it('leaves Theater mode before turning on', async () => {
+  it('pins the Theater player without leaving Theater', () => {
     fakeTheaterMode().turnOn()
+    const theaterClicks = vi.fn()
+    $('.ytp-size-button').addEventListener('click', theaterClicks)
     mount()
+    const before = document.body.innerHTML
 
     button().click()
 
-    await vi.waitFor(() => expect(marks()).toEqual(STICKY_MARKS), WAIT)
-    expect($('ytd-watch-flexy').hasAttribute('theater')).toBe(false)
+    expect(marks()).toEqual(THEATER_MARKS)
+    expect($('ytd-watch-flexy').hasAttribute('theater')).toBe(true)
+    expect(theaterClicks).not.toHaveBeenCalled()
     expect(button().getAttribute('aria-pressed')).toBe('true')
+
+    button().click()
+    expect(document.body.innerHTML).toBe(before)
   })
 
-  it('can be cancelled while Theater mode is still closing', async () => {
-    fakeTheaterMode().turnOn()
+  it('pins once YouTube has moved the player into the Theater box', async () => {
+    const theater = fakeTheaterMode()
+    $('ytd-watch-flexy').setAttribute('theater', '')
     mount()
 
     press()
-    press()
-    await vi.waitFor(() =>
-      expect($('#player').contains($('#player-container'))).toBe(true),
-      WAIT,
-    )
-    await observersToRun()
-
     expect(marks()).toEqual([])
+    theater.turnOn()
+
+    await vi.waitFor(() => expect(marks()).toEqual(THEATER_MARKS), WAIT)
   })
 
-  it('gives up when YouTube ignores the request to leave Theater mode', () => {
+  it('gives up when the Theater player never arrives', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     $('ytd-watch-flexy').setAttribute('theater', '')
     mount()
@@ -229,35 +232,47 @@ describe('sticky player state', () => {
     expect(marks()).toEqual([])
   })
 
-  it('does not turn on later when fullscreen interrupts the wait for Theater mode', async () => {
+  it('does not turn on later when fullscreen interrupts the wait for Theater', async () => {
     const theater = fakeTheaterMode()
-    theater.turnOn()
+    $('ytd-watch-flexy').setAttribute('theater', '')
     mount()
 
     press()
     $('ytd-watch-flexy').setAttribute('fullscreen', '')
     await vi.waitFor(() => expect(isStickyPlayerOn()).toBe(false), WAIT)
     $('ytd-watch-flexy').removeAttribute('fullscreen')
+    theater.turnOn()
     await observersToRun()
 
     expect(marks()).toEqual([])
-    expect(isStickyPlayerOn()).toBe(false)
   })
 
-  it.each(['theater', 'fullscreen'])(
-    'turns off when YouTube switches to %s, even for moved elements',
-    async (layout) => {
-      mount()
-      button().click()
-      const container = $('#player-container')
+  it('swaps the variant when Theater is switched on and off while sticky', async () => {
+    const theater = fakeTheaterMode()
+    mount()
+    button().click()
+    const resized = vi.fn()
+    window.addEventListener('resize', resized, { signal: controller.signal })
 
-      document.body.append(container)
-      $('ytd-watch-flexy').setAttribute(layout, '')
+    theater.turnOn()
+    await vi.waitFor(() => expect(marks()).toEqual(THEATER_MARKS), WAIT)
+    theater.turnOff()
+    await vi.waitFor(() => expect(marks()).toEqual(STICKY_MARKS), WAIT)
+    expect(button().getAttribute('aria-pressed')).toBe('true')
+    expect(resized).toHaveBeenCalledTimes(2)
+  })
 
-      await vi.waitFor(() => expect(marks()).toEqual([]), WAIT)
-      expect(button().getAttribute('aria-pressed')).toBe('false')
-    },
-  )
+  it('turns off when YouTube switches to fullscreen, even for moved elements', async () => {
+    mount()
+    button().click()
+    const container = $('#player-container')
+
+    document.body.append(container)
+    $('ytd-watch-flexy').setAttribute('fullscreen', '')
+
+    await vi.waitFor(() => expect(marks()).toEqual([]), WAIT)
+    expect(button().getAttribute('aria-pressed')).toBe('false')
+  })
 
   it('does not turn on in fullscreen', () => {
     $('ytd-watch-flexy').setAttribute('fullscreen', '')
@@ -322,7 +337,7 @@ describe('sticky player on a restamped watch page', () => {
     expect(marks()).toEqual(STICKY_MARKS)
     expect(isStickyPlayerOn()).toBe(true)
 
-    fresh.setAttribute('theater', '')
+    fresh.setAttribute('fullscreen', '')
     await vi.waitFor(() => expect(marks()).toEqual([]), WAIT)
   })
 
@@ -340,20 +355,22 @@ describe('sticky player on a restamped watch page', () => {
     expect(pressedStates()).toEqual(['false'])
   })
 
-  it('ends cleanly when the new player is in Theater mode', () => {
+  it('moves to the Theater variant when the new player is in Theater', () => {
     mount()
     button().click()
     history.pushState({}, '', '/watch?v=second')
 
-    const { stale } = restampPlayer((fresh) =>
-      fresh.setAttribute('theater', ''),
-    )
+    const { stale } = restampPlayer((fresh) => {
+      fresh.setAttribute('theater', '')
+      fresh
+        .querySelector('#player-full-bleed-container')!
+        .append(fresh.querySelector('#player-container')!)
+    })
     mount()
 
     expect(markedIn(stale)).toBe(0)
-    expect(marks()).toEqual([])
-    expect(isStickyPlayerOn()).toBe(false)
-    expect(pressedStates()).toEqual(['false'])
+    expect(marks()).toEqual(THEATER_MARKS)
+    expect(pressedStates()).toEqual(['true'])
   })
 
   it('waits for the video of the new player instead of dropping sticky', async () => {
@@ -408,8 +425,8 @@ describe('sticky player on a restamped watch page', () => {
     expect(marks()).toEqual(STICKY_MARKS)
   })
 
-  it('drops a pending Theater exit that belongs to the old player', async () => {
-    fakeTheaterMode().turnOn()
+  it('drops a pending Theater pin that belongs to the old player', async () => {
+    $('ytd-watch-flexy').setAttribute('theater', '')
     mount()
     press()
 

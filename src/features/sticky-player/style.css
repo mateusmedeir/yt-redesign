@@ -1,5 +1,8 @@
 :root {
     --ytr-sticky-player-height: 262px;
+    --ytr-theater-sticky-height: var(--ytr-sticky-player-height);
+    --ytr-sticky-gap: 0px;
+    --ytr-sticky-player-icon: none;
 }
 
 [data-ytr-sticky="wrapper"] {
@@ -12,6 +15,22 @@
     height: var(--ytr-sticky-player-height);
     background-color: black;
     z-index: 500;
+    margin-bottom: var(--ytr-sticky-gap);
+}
+
+[data-ytr-sticky="theater-wrapper"] {
+    position: sticky !important;
+    top: var(--ytd-masthead-height, 56px);
+    height: var(--ytr-theater-sticky-height) !important;
+    min-height: var(--ytr-theater-sticky-height) !important;
+    max-height: var(--ytr-theater-sticky-height) !important;
+    background-color: black;
+    z-index: 500;
+    margin-bottom: var(--ytr-sticky-gap);
+}
+
+[data-ytr-sticky="theater-player"] {
+    height: 100%;
 }
 
 [data-ytr-sticky="container"] {
@@ -23,14 +42,15 @@
 }
 
 /* YouTube sizes the video with inline styles. */
-[data-ytr-sticky="video"] {
+[data-ytr-sticky="video"],
+[data-ytr-sticky="theater-video"] {
     top: 0 !important;
     left: 0 !important;
     right: 0 !important;
     margin-inline: auto !important;
     width: auto !important;
     max-width: 100% !important;
-    height: var(--ytr-sticky-player-height) !important;
+    height: var(--ytr-theater-sticky-height) !important;
     object-fit: contain;
 }
 
@@ -62,4 +82,14 @@
 
 #movie_player.ytp-fullscreen .ytr-sticky-player {
     display: none;
+}
+
+.ytr-auto-sticky__icon {
+    display: inline-block;
+    width: 22px;
+    height: 22px;
+    vertical-align: middle;
+    background-color: currentColor;
+    -webkit-mask: var(--ytr-sticky-player-icon) center / contain no-repeat;
+    mask: var(--ytr-sticky-player-icon) center / contain no-repeat;
 }
