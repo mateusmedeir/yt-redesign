@@ -1,6 +1,7 @@
 import { createButton } from '../../components/button'
 import { writeCollectionsPageHandoff } from '../../storage/handoff'
 import { pageState } from '../../utils/page-state'
+import { PROBE, q } from '../../youtube/selectors'
 import { redirectToEndpoint } from '../sidebar/endpoint'
 
 async function navigateAfterSavingPageRequest(
@@ -87,9 +88,7 @@ function reuseSubscriptionsHeader(
 export function subscriptionsPageHeader(): boolean {
   const { selectedCollection } = pageState
 
-  const wrapper = document.querySelector(
-    'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
-  )
+  const wrapper = q('subscriptions.feedContents', document, PROBE)
   if (!wrapper) return false
 
   // A matched descendant of ytd-browse always has a parent element.

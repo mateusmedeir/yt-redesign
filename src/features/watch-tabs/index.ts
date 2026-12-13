@@ -1,4 +1,5 @@
 import { logger } from '../../utils/logger'
+import { PROBE, q } from '../../youtube/selectors'
 import { defineFeature } from '../types'
 
 const suggestionsTab = {
@@ -49,17 +50,16 @@ function createTabOptions(): HTMLUListElement {
 
 /** Live videos open on the chat tab. */
 function selectDefaultTab(): void {
-  const isLive = document.getElementsByClassName('ytp-live').length > 0
+  const isLive = q('watchTabs.liveBadge', document, PROBE) !== null
   suggestionsTab.activated = !isLive
   liveChatTab.activated = isLive
 }
 
 function findTabInputs(secondaryTabs: Element): HTMLInputElement[] | null {
-  const tabs = secondaryTabs.querySelectorAll('.yt-watch-tabs__option')
-  const inputs = watchTabs.options.map(
-    (_, index) => tabs[index]?.querySelector('input') ?? null,
+  const inputs = secondaryTabs.querySelectorAll<HTMLInputElement>(
+    '.yt-watch-tabs__option input',
   )
-  return inputs.every((input) => input !== null) ? inputs : null
+  return inputs.length >= watchTabs.options.length ? Array.from(inputs) : null
 }
 
 function updateTabs(tabInputs: HTMLInputElement[]): boolean {
@@ -96,7 +96,7 @@ function mountWatchTabs(): boolean {
   }
 
   try {
-    const secondaryInner = document.getElementById('secondary-inner')
+    const secondaryInner = q('watchTabs.secondaryInner', document, PROBE)
     const secondaryVideoWrapper = secondaryInner?.parentNode
 
     if (secondaryVideoWrapper && secondaryInner) {

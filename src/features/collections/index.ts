@@ -1,4 +1,5 @@
 import { logger } from '../../utils/logger'
+import { PROBE, q, qAll } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
 import { collectionsPageHeader } from './header'
 import { collectionsPageList } from './list'
@@ -9,31 +10,23 @@ import {
 } from './state'
 
 function updateSubscribedChannels(): boolean {
-  const wrapper = document.querySelector(
-    "ytd-browse[page-subtype='subscriptions-channels']",
-  )
+  const wrapper = q('collections.page', document, PROBE)
   if (!wrapper) return false
 
-  const channels = wrapper.querySelectorAll(
-    '#grid-container.ytd-expanded-shelf-contents-renderer ytd-channel-renderer',
-  )
+  const channels = qAll('collections.channelCard', wrapper, PROBE)
 
-  collectionsState.subscribedChannelsElements = Array.from(channels)
+  collectionsState.subscribedChannelsElements = channels
   if (!collectionsState.subscribedChannelsElements.length) return false
 
   const nextSubscribedChannels: Record<string, ChannelData> = {}
   let hasImg = false
 
   for (const element of collectionsState.subscribedChannelsElements) {
-    const name = element
-      .querySelector('#info #text-container #text')
-      ?.textContent?.trim()
-    const subscribers = element
-      .querySelector('#metadata #video-count')
-      ?.textContent?.trim()
+    const name = q('collections.channelName', element, PROBE)?.textContent?.trim()
+    const subscribers = q('collections.channelSubscribers', element, PROBE)?.textContent?.trim()
     const img =
-      element.querySelector<HTMLImageElement>('#avatar img')?.src ?? ''
-    const url = element.querySelector<HTMLAnchorElement>('a#main-link')?.href
+      q<HTMLImageElement>('collections.channelAvatar', element, PROBE)?.src ?? ''
+    const url = q<HTMLAnchorElement>('collections.channelLink', element, PROBE)?.href
 
     if (!name || !subscribers || !url) {
       logger.debug('collections: channels not ready')
@@ -55,9 +48,7 @@ function mountCollectionsPage({ signal }: FeatureContext): boolean {
     collectionsState.collections = readStoredCollections()
   }
 
-  const wrapper = document.querySelector(
-    "ytd-browse[page-subtype='subscriptions-channels']",
-  )
+  const wrapper = q('collections.page', document, PROBE)
   if (!wrapper) return false
 
   if (!updateSubscribedChannels()) return false

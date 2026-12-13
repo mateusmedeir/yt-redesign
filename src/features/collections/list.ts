@@ -2,6 +2,7 @@ import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
 import { icons } from '../../utils/assets'
 import { replaceEntry } from '../../utils/object'
+import { PROBE, q } from '../../youtube/selectors'
 import { insertAsideCollectionsContent } from '../sidebar/collections-list'
 import { loadChannelToCollectionsMap } from '../subscriptions/channel-map'
 import { createDeleteButton } from './delete-button'
@@ -18,9 +19,7 @@ import {
 type CollectionEntry = [string, Record<string, ChannelData>]
 
 export function upsertCollectionCallback(): void {
-  const wrapper = document.querySelector(
-    "ytd-browse[page-subtype='subscriptions-channels']",
-  )
+  const wrapper = q('collections.page', document, PROBE)
   if (wrapper) {
     collectionsPageList(wrapper, true)
   }
@@ -188,7 +187,7 @@ function createListItem(
     channelWrapper.classList.add('ytr-button-base')
     channelWrapper.classList.add('yt-collection__channel')
     channelWrapper.onclick = () => {
-      channelElement.querySelector<HTMLElement>('a#main-link')?.click()
+      q<HTMLElement>('collections.channelLink', channelElement, PROBE)?.click()
     }
 
     const channelAvatar = document.createElement('img')
@@ -208,8 +207,10 @@ function createListItem(
     channelName.textContent = name
     channelTitle.appendChild(channelName)
 
-    const verifiedBadge = channelElement.querySelector<HTMLElement>(
-      'ytd-badge-supported-renderer.ytd-channel-name',
+    const verifiedBadge = q<HTMLElement>(
+      'collections.verifiedBadge',
+      channelElement,
+      PROBE,
     )
     if (verifiedBadge && !verifiedBadge.hidden) {
       const channelVerified = document.createElement('img')
@@ -225,9 +226,11 @@ function createListItem(
     const channelSubscribers = document.createElement('p')
     channelSubscribers.classList.add('yt-collection__channel-subscribers')
     channelSubscribers.textContent =
-      channelElement
-        .querySelector('#metadata #video-count')
-        ?.textContent?.trim() || data.subscribers
+      q(
+        'collections.channelSubscribers',
+        channelElement,
+        PROBE,
+      )?.textContent?.trim() || data.subscribers
     channelMetadata.appendChild(channelSubscribers)
 
     channelInfo.appendChild(channelTitle)
@@ -266,7 +269,8 @@ export function collectionsPageList(
   )
   if (existingCollections && !isUpdate) return true
 
-  const container = wrapper.querySelector('#primary')?.firstElementChild
+  const container = q('collections.primaryContainer', wrapper, PROBE)
+    ?.firstElementChild
   if (!container) return false
 
   activeListController?.abort()
