@@ -1,6 +1,5 @@
-import { storage } from 'wxt/utils/storage'
-
 import { logger } from '../utils/logger'
+import { createLazyItem } from './item'
 
 export interface CollectionsPageHandoff {
   collectionToEdit: string | null
@@ -14,20 +13,10 @@ const KEY = 'local:collectionsPageHandoff'
 
 const ABANDONED_NAVIGATION_AGE_MS = 30_000
 
-function defineHandoffItem() {
-  return storage.defineItem<StoredHandoff | null>(KEY, {
-    version: 1,
-    fallback: null,
-  })
-}
-
-let item: ReturnType<typeof defineHandoffItem> | undefined
-
-// `defineItem` makes its own uncatchable read: define it only after ours succeeded.
-async function handoffItem() {
-  if (!item) await storage.getItem(KEY)
-  return (item ??= defineHandoffItem())
-}
+const handoffItem = createLazyItem<StoredHandoff | null>(KEY, {
+  version: 1,
+  fallback: null,
+})
 
 export async function writeCollectionsPageHandoff(
   collectionToEdit: string | null = null,

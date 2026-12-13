@@ -1,6 +1,5 @@
-import { storage } from 'wxt/utils/storage'
-
 import { logger } from '../utils/logger'
+import { createLazyItem } from './item'
 
 export interface SidebarCollapsibles {
   explore: boolean
@@ -18,20 +17,10 @@ const FALLBACK: Readonly<SidebarCollapsibles> = {
   subscriptions: false,
 }
 
-function defineSidebarItem() {
-  return storage.defineItem<SidebarCollapsibles>(KEY, {
-    version: 1,
-    fallback: { ...FALLBACK },
-  })
-}
-
-let item: ReturnType<typeof defineSidebarItem> | undefined
-
-// `defineItem` makes its own uncatchable read: define it only after ours succeeded.
-async function sidebarItem() {
-  if (!item) await storage.getItem(KEY)
-  return (item ??= defineSidebarItem())
-}
+const sidebarItem = createLazyItem<SidebarCollapsibles>(KEY, {
+  version: 1,
+  fallback: { ...FALLBACK },
+})
 
 export async function readSidebarCollapsibles(): Promise<SidebarCollapsibles> {
   try {

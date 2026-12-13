@@ -1,20 +1,14 @@
 import { storage } from 'wxt/utils/storage'
 
 import { logger } from '../utils/logger'
+import { createLazyItem } from './item'
 
 const KEY = 'local:autoStickyPlayer'
 
-function defineAutoStickyItem() {
-  return storage.defineItem<boolean>(KEY, { version: 1, fallback: false })
-}
-
-let item: ReturnType<typeof defineAutoStickyItem> | undefined
-
-// `defineItem` makes its own uncatchable read: define it only after ours succeeded.
-async function autoStickyItem() {
-  if (!item) await storage.getItem(KEY)
-  return (item ??= defineAutoStickyItem())
-}
+const autoStickyItem = createLazyItem<boolean>(KEY, {
+  version: 1,
+  fallback: false,
+})
 
 export async function readAutoStickyPlayer(): Promise<boolean> {
   try {
