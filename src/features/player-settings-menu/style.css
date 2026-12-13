@@ -36,18 +36,33 @@
 #movie_player [data-ytr-settings-list] {
     display: flex !important;
     flex-direction: column;
-    gap: 20px;
     box-sizing: border-box;
     width: 100% !important;
     height: auto !important;
-    padding: 20px 24px !important;
+    padding: 8px !important;
 }
 
 #movie_player [data-ytr-settings-list] > .ytp-menuitem {
     display: flex;
     flex: none;
     align-items: center;
-    height: 24px;
+    box-sizing: border-box;
+    height: 48px;
+    padding: 0 16px;
+    border-radius: 8px;
+}
+
+#movie_player [data-ytr-settings-list] > [data-ytr-settings-back] {
+    height: 40px;
+    padding-left: 4px;
+}
+
+#movie_player [data-ytr-settings-list] > [data-ytr-settings-back]:hover {
+    background-color: transparent;
+}
+
+#movie_player [data-ytr-settings-list] > [data-ytr-settings-back] .ytp-menuitem-icon {
+    padding-right: 12px;
 }
 
 #movie_player [data-ytr-settings-list] > [hidden] {
@@ -96,6 +111,6 @@
 #movie_player [data-ytr-settings-divider] {
     flex: none;
     height: 1px;
-    margin-inline: -24px;
+    margin: 8px -8px;
     background-color: rgba(255, 255, 255, 0.1);
 }

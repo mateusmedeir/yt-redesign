@@ -170,6 +170,7 @@ export const SELECTORS = {
   'player.settingsSleepTimerItem': ['.ytp-menuitem:has(path[d^="M12.33 1.00"])'],
   'player.settingsSubtitlesItem': ['.ytp-menuitem:has(path[d^="M21.20 3.01"])'],
   'player.settingsSpeedItem': ['.ytp-menuitem:has(path[d^="M12 1c1.44 0"])'],
+  'player.settingsQualityItem': ['.ytp-menuitem:has(path[d^="M9 3C8.11 2.99"])'],
   'player.settingsAudioTrackItem': [
     '.ytp-audio-menu-item',
     '.ytp-menuitem:has(path[d^="M19.4 .2C19.29"])',

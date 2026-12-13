@@ -27,7 +27,13 @@ const visibleRows = () =>
 const visibleNames = () =>
   visibleRows().map((row) => iconPrefix(row) ?? row.getAttribute('aria-label')!)
 
-const MAIN_VIEW = ['More options', 'M12.33 1', 'M21.20 3', 'M12 1c1.']
+const MAIN_VIEW = [
+  'More options',
+  'M12.33 1',
+  'M21.20 3',
+  'M12 1c1.',
+  'M9 3C8.1',
+]
 const MORE_VIEW = [
   'Back',
   'M19.4 .2',
@@ -36,7 +42,6 @@ const MORE_VIEW = [
   'M12 .99C',
   'M12 .5C1',
   'M11.48 2',
-  'M9 3C8.1',
 ]
 
 let controller: AbortController
@@ -76,7 +81,7 @@ afterEach(() => {
 
 describe('player settings menu', () => {
   it.each(['en', 'pt'])(
-    'shows the three main items under More options in %s',
+    'shows the four main items under More options in %s',
     (locale) => {
       document.body.innerHTML = fixture(locale)
 
@@ -213,7 +218,7 @@ describe('player settings menu', () => {
     more().focus()
     const focused: string[] = []
 
-    for (let step = 0; step < 4; step += 1) {
+    for (let step = 0; step < 5; step += 1) {
       press(document.activeElement!, 'ArrowDown')
       focused.push(
         iconPrefix(document.activeElement!) ??
@@ -225,10 +230,11 @@ describe('player settings menu', () => {
       'M12.33 1',
       'M21.20 3',
       'M12 1c1.',
+      'M9 3C8.1',
       'More options',
     ])
     press(document.activeElement!, 'ArrowUp')
-    expect(iconPrefix(document.activeElement!)).toBe('M12 1c1.')
+    expect(iconPrefix(document.activeElement!)).toBe('M9 3C8.1')
   })
 
   it('leaves Escape and Enter on a native item to YouTube', () => {
@@ -283,8 +289,8 @@ describe('player settings menu', () => {
   it('returns to the row that opened a submenu when YouTube focuses another', async () => {
     mount()
     more().click()
-    const quality = visibleRows().at(-1)!
-    quality.click()
+    const audioTrack = visibleRows()[1]!
+    audioTrack.click()
     const panel = $('.ytp-panel')
     const submenu = panel.cloneNode(false) as HTMLElement
     submenu.innerHTML =
@@ -293,9 +299,9 @@ describe('player settings menu', () => {
     await Promise.resolve()
 
     submenu.replaceWith(panel)
-    visibleRows()[1]!.focus()
+    visibleRows()[2]!.focus()
 
-    await vi.waitFor(() => expect(document.activeElement).toBe(quality), WAIT)
+    await vi.waitFor(() => expect(document.activeElement).toBe(audioTrack), WAIT)
   })
 
   it.each([

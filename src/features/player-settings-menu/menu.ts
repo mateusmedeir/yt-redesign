@@ -13,7 +13,7 @@ const ICON = 'data-ytr-settings-icon'
 const ICON_URL = '--ytr-settings-icon'
 const CHEVRON_URL = '--ytr-settings-chevron'
 const ACTIVATION_KEYS = ['Enter', ' ']
-const RECOGNISED_MAIN_ITEMS = 2
+const PROVING_ITEMS_NEEDED = 2
 const FIRST_UNRANKED = 20
 
 type View = 'main' | 'more'
@@ -22,7 +22,8 @@ interface NativeItem {
   key: SelectorKey
   view: View
   order: number
-  icon: () => string
+  icon?: () => string
+  provesLayout?: true
 }
 
 const NATIVE_ITEMS: readonly NativeItem[] = [
@@ -30,19 +31,27 @@ const NATIVE_ITEMS: readonly NativeItem[] = [
     key: 'player.settingsSleepTimerItem',
     view: 'main',
     order: 2,
+    provesLayout: true,
     icon: icons.settingsSleepTimer,
   },
   {
     key: 'player.settingsSubtitlesItem',
     view: 'main',
     order: 3,
+    provesLayout: true,
     icon: icons.settingsSubtitles,
   },
   {
     key: 'player.settingsSpeedItem',
     view: 'main',
     order: 4,
+    provesLayout: true,
     icon: icons.settingsSpeed,
+  },
+  {
+    key: 'player.settingsQualityItem',
+    view: 'main',
+    order: 5,
   },
   {
     key: 'player.settingsAudioTrackItem',
@@ -269,17 +278,15 @@ export function mountSettingsMenu(
         return row ? [[row, item] as const] : []
       }),
     )
-    const recognised = [...known.values()].filter(
-      (item) => item.view === 'main',
-    )
-    if (recognised.length < RECOGNISED_MAIN_ITEMS) return degrade(container)
+    const proving = [...known.values()].filter((item) => item.provesLayout)
+    if (proving.length < PROVING_ITEMS_NEEDED) return degrade(container)
 
     findNativeRows(container).forEach((row, index) => {
       const item = known.get(row)
       row.setAttribute(GROUP, item?.view ?? 'more')
       row.style.order = String(item?.order ?? FIRST_UNRANKED + index)
       const iconCell = q<HTMLElement>('player.settingsMenuIcon', row, PROBE)
-      if (item && iconCell) setIcon(iconCell, item.icon)
+      if (item?.icon && iconCell) setIcon(iconCell, item.icon)
     })
     container.setAttribute(LIST, '')
     append(container, rows.more, rows.back, rows.divider, ...switchRows)
