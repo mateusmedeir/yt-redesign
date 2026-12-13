@@ -2,6 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setDebug } from '../../src/utils/logger'
 import {
+  resolveRoot,
+  SELECTOR_META,
+  type SelectorMeta,
+  type SelectorRoute,
+} from '../../src/youtube/selector-meta'
+import {
+  matches,
   PROBE,
   q,
   qAll,
@@ -133,5 +140,97 @@ describe('selector map', () => {
     document.body.innerHTML = readFixture('watch/2026-11-29-player.html')
 
     expect(unresolved('player.')).toEqual([])
+  })
+})
+
+const ALL_KEYS = Object.keys(SELECTORS) as SelectorKey[]
+
+const metaOf = (key: SelectorKey): SelectorMeta => SELECTOR_META[key]
+
+const sharesRoute = (child: SelectorMeta, parent: SelectorMeta) =>
+  parent.routes.includes('all') ||
+  child.routes.includes('all') ||
+  child.routes.some((route) => parent.routes.includes(route))
+
+const resolves = (key: SelectorKey) => {
+  const root = resolveRoot(key)
+  return !!root && !!q(key, root, PROBE)
+}
+
+const requiredMisses = (route: SelectorRoute, areas: string[]) =>
+  ALL_KEYS.filter(
+    (key) =>
+      areas.some((area) => key.startsWith(`${area}.`)) &&
+      metaOf(key).required &&
+      metaOf(key).routes.includes(route) &&
+      !resolves(key),
+  )
+
+describe('selector metadata', () => {
+  it('describes exactly the keys of the selector map', () => {
+    expect(Object.keys(SELECTOR_META).sort()).toEqual([...ALL_KEYS].sort())
+  })
+
+  it('has parent chains without cycles that share a route with the child', () => {
+    const broken = ALL_KEYS.filter((key) => {
+      const seen = new Set<SelectorKey>([key])
+      let child = metaOf(key)
+      while (child.parent) {
+        const parent = metaOf(child.parent)
+        if (seen.has(child.parent) || !sharesRoute(child, parent)) return true
+        seen.add(child.parent)
+        child = parent
+      }
+      return false
+    })
+
+    expect(broken).toEqual([])
+  })
+
+  it('resolveRoot() returns the given root for a key without parent', () => {
+    expect(resolveRoot('comments.section')).toBe(document)
+  })
+
+  it('resolveRoot() walks the parent chain down to the closest parent', () => {
+    document.body.innerHTML = readFixture('watch/2026-11-28.html')
+
+    const toolbar = resolveRoot('comments.likeButton') as Element
+    const owner = toolbar.closest('#comment-container')!.parentElement!
+
+    expect(toolbar.id).toBe('toolbar')
+    expect(matches('comments.thread', owner)).toBe(true)
+  })
+
+  it('resolveRoot() returns null when a parent is missing', () => {
+    expect(resolveRoot('comments.likeButton')).toBeNull()
+  })
+
+  it.each([
+    ['home/2026-11-28-logged-in.html', 'all' as const, ['aside']],
+    ['home/2026-11-29-masthead-logged-in.html', 'all' as const, ['header']],
+    ['watch/2026-11-28.html', 'watch' as const, ['comments', 'watchTabs']],
+    ['watch/2026-11-29-logged-in.html', 'watch' as const, ['watch']],
+    ['watch/2026-11-29-player.html', 'watch' as const, ['player']],
+    [
+      'subscriptions/2026-11-28.html',
+      'subscriptions' as const,
+      ['subscriptions'],
+    ],
+    ['channels/2026-11-28.html', 'collections' as const, ['collections']],
+  ])('resolves every required key of %s through its parents', (name, route, areas) => {
+    document.body.innerHTML = readFixture(name)
+
+    expect(requiredMisses(route, areas)).toEqual([])
+  })
+})
+
+describe('matches()', () => {
+  it('is true only for an element one of the entries selects', () => {
+    document.body.innerHTML =
+      '<ytd-comment-thread-renderer></ytd-comment-thread-renderer><div></div>'
+    const [thread, other] = Array.from(document.body.children)
+
+    expect(matches('comments.thread', thread!)).toBe(true)
+    expect(matches('comments.thread', other!)).toBe(false)
   })
 })
