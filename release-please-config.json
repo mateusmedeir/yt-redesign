@@ -2,10 +2,8 @@
   "bootstrap-sha": "13c9be3a8af7e0ce8288c0490674531cb7b2fed5",
   "release-type": "node",
   "include-component-in-tag": false,
-  "include-v-in-tag": true,
   "pull-request-title-pattern": "chore: :bookmark: release ${version}",
   "label": "autorelease: pending",
-  "release-label": "autorelease: tagged",
   "changelog-sections": [
     { "type": "feat", "section": "New" },
     { "type": "perf", "section": "Improved" },

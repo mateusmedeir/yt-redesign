@@ -6,7 +6,7 @@ This archive contains the complete source of the Firefox build of Youtube Redesi
 
 - Linux or macOS
 - Node.js 22 or 24 (the release is built with Node.js 22; 22.13 is the minimum)
-- pnpm 12.23.0, the version pinned in the `packageManager` field of `package.json`; `corepack enable` selects it automatically
+- pnpm (the version pinned in the `packageManager` field of `package.json`; `corepack enable` selects it automatically)
 
 ## Build
 
