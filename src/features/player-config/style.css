@@ -7,7 +7,7 @@
     box-sizing: content-box !important;
     height: 20px !important;
     width: 36px !important;
-    border: 2px solid var(--yt-player-config-option-border-color) !important;
+    border: 2px solid var(--ytr-switch-off-color) !important;
     background: transparent !important;
 }
 
@@ -20,14 +20,14 @@
 }
 
 .ytp-menuitem[aria-checked=false] .ytp-menuitem-toggle-checkbox::after {
-    background-color: var(--yt-player-config-option-border-color) !important;
+    background-color: var(--ytr-switch-off-color) !important;
 }
 
 .ytp-menuitem[aria-checked=true] .ytp-menuitem-toggle-checkbox {
     background:
-        linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2)),
+        linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2)) border-box,
         var(--yt-accent-color) !important;
-    border-color: var(--yt-accent-color) !important;
+    border-color: transparent !important;
 }
 
 .ytp-menuitem[aria-checked=true] .ytp-menuitem-toggle-checkbox::after {

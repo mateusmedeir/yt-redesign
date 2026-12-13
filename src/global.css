@@ -23,6 +23,7 @@
     --ytr-default-foreground-color: rgba(var(--ytr-foreground), 0.14);
     --ytr-surface-menu: rgba(31, 31, 31, 0.6);
     --ytr-text-value: rgba(255, 255, 255, 0.7);
+    --ytr-switch-off-color: #e6e0e9;
 
     --ytr-background-color: #F1F1F1;
     --ytr-background-color-inverse: #0f0f0f;
@@ -52,7 +53,6 @@ html[dark],
 [dark] {
     --ytr-white-invert: 1;
     --ytr-black-invert: 0;
-    --ytr-text-value: rgba(255, 255, 255, 0.7);
     --ytr-background: 0, 0, 0;
     --ytr-foreground: 255, 255, 255;
 
