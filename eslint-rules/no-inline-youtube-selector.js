@@ -11,43 +11,58 @@ const LOOKUP_METHODS = new Set([
   'getElementById',
   'getElementsByClassName',
   'getElementsByTagName',
+  'getElementsByTagNameNS',
+  'getElementsByName',
 ])
 
-const OWN_PART = /^(\.ytr-|#ytr-|\[data-ytr-|[a-z][a-z0-9]*\.ytr-)/
-const LEGACY_OWN_PART =
-  /^(\.yt-collections?__|\.yt-watch-comment|\.yt-watch-tabs__|\.yt-results-filters(?![\w-])|\.secondary__tabs(?![\w-]))/
+const OWN_NAME = /^ytr-/
+const OWN_ATTRIBUTE = /^data-ytr-/
+const LEGACY_OWN_CLASS =
+  /^(yt-collections?__[\w-]+|yt-watch-comment(__[\w-]+)?|yt-watch-tabs__[\w-]+|yt-results-filters|secondary__tabs)$/
 const NATIVE_TAG = /^[a-z][a-z0-9]*$/
 const UNRESOLVED = '\0'
+
+const SIMPLE_SELECTOR =
+  /^(?:(?<tag>\*|[a-z][\w-]*)|#(?<id>[\w-]+)|\.(?<className>[\w-]+)|\[\s*(?<attribute>[\w-]+)\s*(?:[~|^$*]?=\s*(?:"[^"]*"|'[^']*'|[\w-]+)(?:\s+[is])?\s*)?\]|::?(?<pseudo>[\w-]+)(?:\((?<argument>.*)\))?)/i
 
 function methodName({ callee }) {
   if (callee.type !== 'MemberExpression') return null
   const { property, computed } = callee
   if (!computed) return property.name
-  return property.type === 'Literal' ? property.value : null
+  if (property.type === 'Literal') return property.value
+  return property.type === 'TemplateLiteral' && !property.expressions.length
+    ? property.quasis[0].value.cooked
+    : null
+}
+
+function unwrap(node) {
+  return node?.type === 'TSAsExpression' ||
+    node?.type === 'TSSatisfiesExpression'
+    ? unwrap(node.expression)
+    : node
 }
 
 function constantValue(node, scope) {
-  if (node.type === 'Identifier') {
+  const expression = unwrap(node)
+  if (expression.type === 'Identifier') {
     for (let current = scope; current; current = current.upper) {
-      const variable = current.set.get(node.name)
+      const variable = current.set.get(expression.name)
       if (!variable) continue
       const definition = variable.defs[0]
       return definition?.parent?.kind === 'const' && definition.node.init
-        ? definition.node.init
+        ? unwrap(definition.node.init)
         : null
     }
     return null
   }
-  if (node.type === 'MemberExpression' && !node.computed) {
-    let object = constantValue(node.object, scope)
-    if (object?.type === 'TSAsExpression') object = object.expression
-    return (
-      object?.properties?.find(
-        (property) => property.key?.name === node.property.name,
-      )?.value ?? null
+  if (expression.type === 'MemberExpression' && !expression.computed) {
+    const object = constantValue(expression.object, scope)
+    const property = object?.properties?.find(
+      (candidate) => candidate.key?.name === expression.property.name,
     )
+    return unwrap(property?.value) ?? null
   }
-  return node
+  return expression
 }
 
 function textOf(node, scope) {
@@ -66,27 +81,91 @@ function textOf(node, scope) {
   }, '')
 }
 
-function partsOf(selector) {
-  return selector.split(',').map((part) => part.trim())
+function splitOutsideGroups(selector, separators) {
+  const pieces = [{ text: '', separator: '' }]
+  let depth = 0
+  let quote = null
+
+  for (const character of selector) {
+    const current = pieces.at(-1)
+    if (!quote && depth === 0 && separators.includes(character)) {
+      if (current.text) pieces.push({ text: '', separator: character })
+      else if (character.trim()) current.separator = character
+      continue
+    }
+    if (quote) {
+      if (character === quote) quote = null
+    } else if (character === '"' || character === "'") quote = character
+    else if (character === '(' || character === '[') depth += 1
+    else if (character === ')' || character === ']') depth -= 1
+    current.text += character
+  }
+
+  return pieces
+}
+
+function simpleSelectorsOf(compound) {
+  const found = []
+  let rest = compound
+  while (rest) {
+    const match = SIMPLE_SELECTOR.exec(rest)
+    if (!match) return null
+    found.push(match.groups)
+    rest = rest.slice(match[0].length)
+  }
+  return found
+}
+
+function isForeign({ tag, id, className, pseudo, argument }) {
+  if (tag?.includes('-')) return true
+  if (id) return !OWN_NAME.test(id)
+  if (className) {
+    return !OWN_NAME.test(className) && !LEGACY_OWN_CLASS.test(className)
+  }
+  if (argument === undefined || pseudo.startsWith('nth-')) return false
+  return !isOwnSelectorList(argument)
+}
+
+function isOwnMarker({ id, className, attribute }) {
+  return Boolean(id || className) || OWN_ATTRIBUTE.test(attribute ?? '')
+}
+
+function isOwnComplexSelector(selector) {
+  let hasOwnCompound = false
+  let hasOwnAncestor = false
+  let previousIsOwn = false
+
+  for (const { text, separator } of splitOutsideGroups(selector, ' >+~\n\t')) {
+    if (!text) continue
+    if (previousIsOwn && !'+~'.includes(separator || ' ')) {
+      hasOwnAncestor = true
+    }
+
+    const simple = simpleSelectorsOf(text)
+    if (!simple || simple.some(isForeign)) return false
+
+    previousIsOwn = simple.some(isOwnMarker)
+    hasOwnCompound ||= previousIsOwn
+    if (!previousIsOwn && !hasOwnAncestor && text !== ':scope') return false
+  }
+
+  return hasOwnCompound
+}
+
+function partsOf(selectorList) {
+  return splitOutsideGroups(selectorList, ',').map(({ text }) => text.trim())
+}
+
+function isOwnSelectorList(selectorList) {
+  return partsOf(selectorList).every(isOwnComplexSelector)
 }
 
 function isAllowed(method, selector) {
-  const parts = partsOf(selector)
-  if (
-    parts.every((part) => OWN_PART.test(part) || LEGACY_OWN_PART.test(part))
-  ) {
-    return true
-  }
-  return method === 'matches' && parts.every((part) => NATIVE_TAG.test(part))
-}
-
-function isOwnAttributeTemplate(node, scope) {
-  if (node.type !== 'TemplateLiteral' || node.expressions.length !== 1) {
-    return false
-  }
-  const [before, after] = node.quasis.map((quasi) => quasi.value.cooked)
-  if (before !== '[' || after !== ']') return false
-  return textOf(node.expressions[0], scope)?.startsWith('data-ytr-') ?? false
+  if (isOwnSelectorList(selector)) return true
+  return (
+    method === 'matches' &&
+    partsOf(selector).every((part) => NATIVE_TAG.test(part))
+  )
 }
 
 export default {
@@ -108,8 +187,6 @@ export default {
         if (!argument) return
 
         const scope = context.sourceCode.getScope(node)
-        if (isOwnAttributeTemplate(argument, scope)) return
-
         const selector = textOf(argument, scope)
         if (selector === null || !isAllowed(method, selector)) report()
       },

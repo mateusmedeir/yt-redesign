@@ -27,6 +27,22 @@ const FORBIDDEN = [
   "const HOOK = 'data-other'; el.querySelector(`[${HOOK}]`)",
   "const SELECTOR = 'ytd-foo'; el.querySelector(SELECTOR)",
   "let selector = '.ytr-own'; el.querySelector(selector)",
+  "el.querySelector('.ytr-own ytd-foo')",
+  "el.querySelector('.yt-watch-comment #toolbar')",
+  "el.querySelector('.yt-watch-commentary')",
+  'declare const sel: string; el.querySelector(`.ytr-x ${sel}`)',
+  'declare const sel: string; el.querySelector(`.ytr-x[value=${sel}]`)',
+  "el.querySelector('[data-ytr-hook] + input')",
+  "el.querySelector('[data-ytr-hook]>#toolbar')",
+  "el.querySelector('.ytr-own .foo')",
+  "el.querySelector('.ytr-own:has(ytd-foo)')",
+  "el.querySelector('.ytr-own:not(#secondary)')",
+  "el.querySelector('.ytr-own:is(.ytr-other, .foo)')",
+  "el.querySelector(':scope > input')",
+  'document[`querySelector`](\'#foo\')',
+  "document.getElementsByName('search_query')",
+  "document.getElementsByTagNameNS('*', 'ytd-browse')",
+  "const SELECTOR = 'ytd-foo' as const; el.querySelector(SELECTOR)",
 ]
 
 const ALLOWED = [
@@ -44,40 +60,52 @@ const ALLOWED = [
   "el.querySelectorAll('.yt-watch-tabs__option input')",
   "el.querySelector('.yt-results-filters')",
   "el.querySelector('.secondary__tabs')",
+  "el.querySelector('.ytr-tabs > input:checked:not(.ytr-off)')",
+  "el.querySelector(':scope > .ytr-own')",
+  "const HOOK = 'data-ytr-a' as const; el.querySelector(`[${HOOK}]`)",
+  "const HOOKS = { a: 'data-ytr-a' } satisfies object; el.querySelector(`[${HOOKS.a}]`)",
   "q('comments.section'); qAll('comments.thread', el); matches('comments.thread', el)",
 ]
 
-const eslint = new ESLint()
+const eslint = new ESLint({ ruleFilter: ({ ruleId }) => ruleId === RULE })
 
-async function isReported(code: string, filePath: string) {
+async function reportedLines(code: string, filePath: string) {
   const [result] = await eslint.lintText(code, { filePath })
   const messages = result!.messages
 
-  expect(
-    messages.filter((message) => message.fatal),
-    code,
-  ).toEqual([])
+  expect(messages.filter((message) => message.fatal)).toEqual([])
 
-  return messages.some((message) => message.ruleId === RULE)
+  return new Set(
+    messages
+      .filter((message) => message.ruleId === RULE)
+      .map((message) => message.line),
+  )
 }
 
-const snippetsWhere = async (
+async function snippetsWhere(
   snippets: string[],
   filePath: string,
   reported: boolean,
-) => {
-  const found: string[] = []
-  for (const code of snippets) {
-    if ((await isReported(code, filePath)) === reported) found.push(code)
-  }
-  return found
+) {
+  const blocks = snippets.map((snippet) => `{ ${snippet} }`).join('\n')
+  const lines = await reportedLines(blocks, filePath)
+
+  return snippets.filter((_, index) => lines.has(index + 1) === reported)
 }
 
 describe('inline YouTube selector gate (ESLint)', () => {
-  it.each(['src/features/a.ts', 'src/entrypoints/a.ts'])(
-    'reports every inline YouTube query in %s',
+  it('reports every inline YouTube query in src/features/', async () => {
+    expect(
+      await snippetsWhere(FORBIDDEN, 'src/features/a.ts', false),
+    ).toEqual([])
+  })
+
+  it.each(['src/entrypoints/a.ts', 'src/features/a.js'])(
+    'applies to %s',
     async (filePath) => {
-      expect(await snippetsWhere(FORBIDDEN, filePath, false)).toEqual([])
+      const query = "document.querySelector('#foo')"
+
+      expect(await snippetsWhere([query], filePath, false)).toEqual([])
     },
   )
 
@@ -94,11 +122,8 @@ describe('inline YouTube selector gate (ESLint)', () => {
   })
 
   it('cannot be silenced by an inline comment', async () => {
-    expect(
-      await isReported(
-        "// eslint-disable-next-line\ndocument.querySelector('#foo')",
-        'src/features/a.ts',
-      ),
-    ).toBe(true)
+    const code = "// eslint-disable-next-line\ndocument.querySelector('#foo')"
+
+    expect(await reportedLines(code, 'src/features/a.ts')).toEqual(new Set([2]))
   })
 })

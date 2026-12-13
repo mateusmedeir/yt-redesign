@@ -101,8 +101,8 @@ export default defineConfig(
   },
   {
     files: [
-      'src/features/**/*.{ts,mts,cts}',
-      'src/entrypoints/**/*.{ts,mts,cts}',
+      'src/features/**/*.{ts,mts,cts,js,mjs,cjs}',
+      'src/entrypoints/**/*.{ts,mts,cts,js,mjs,cjs}',
     ],
     plugins: {
       ytr: {
