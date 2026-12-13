@@ -10,6 +10,7 @@ import { WAIT } from '../wait'
 
 const FIXTURE = readFixture('watch/2026-12-13-player.html')
 const PLAYER_HEIGHT = 560
+const PINNED_HEIGHT = 262
 
 const $ = <E extends Element = HTMLElement>(selector: string) =>
   document.querySelector<E & HTMLElement>(selector)!
@@ -118,11 +119,21 @@ describe('auto sticky scrolling', () => {
     expect(watching()[0]!.options.threshold).toEqual([0.1, 0.45])
   })
 
+  const mockPinnedHeight = () =>
+    vi
+      .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.closest('[data-ytr-sticky]') ? PINNED_HEIGHT : PLAYER_HEIGHT
+      })
+
   it('keeps the flow height only for an automatic pin', async () => {
+    mockPinnedHeight()
     await mountWithAuto()
 
     scrollTo(0)
-    expect($('#player').style.getPropertyValue('--ytr-sticky-gap')).toBe('0px')
+    expect($('#player').style.getPropertyValue('--ytr-sticky-gap')).toBe(
+      `${PLAYER_HEIGHT - PINNED_HEIGHT}px`,
+    )
     scrollTo(1)
     button().click()
 
@@ -222,7 +233,7 @@ describe('auto sticky scrolling', () => {
 
     expect(
       $('#full-bleed-container').style.getPropertyValue(
-        '--ytr-theater-sticky-height',
+        '--ytr-sticky-box-height',
       ),
     ).toBe('450px')
   })
@@ -237,7 +248,7 @@ describe('auto sticky scrolling', () => {
     expect(variant()).toBe('theater')
     expect(
       $('#full-bleed-container').style.getPropertyValue(
-        '--ytr-theater-sticky-height',
+        '--ytr-sticky-box-height',
       ),
     ).toBe(`${PLAYER_HEIGHT}px`)
   })
@@ -255,6 +266,28 @@ describe('auto sticky scrolling', () => {
     scrollTo(1)
 
     expect(resized).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not shrink on resize while the video has no dimensions', async () => {
+    mockPinnedHeight()
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800)
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1000)
+    Object.defineProperties($('video'), {
+      videoWidth: { value: 0 },
+      videoHeight: { value: 0 },
+    })
+    enterTheater()
+    await mountWithAuto()
+    const height = () =>
+      $('#full-bleed-container').style.getPropertyValue(
+        '--ytr-sticky-box-height',
+      )
+
+    scrollTo(0)
+    expect(height()).toBe('448px')
+    window.dispatchEvent(new Event('resize'))
+
+    expect(height()).toBe('448px')
   })
 
   it.each([

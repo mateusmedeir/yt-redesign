@@ -10,7 +10,7 @@ interface SlotWatcher {
   onReturn: () => void
 }
 
-function reachableReturnRatio(slot: Element, height: number): number {
+function computeReturnRatio(slot: Element, height: number): number {
   const top = slot.getBoundingClientRect().top + window.scrollY
   const reachable = Math.min(1, (window.innerHeight - top) / height)
   return Math.max(AWAY_RATIO * 2, RETURN_RATIO * reachable)
@@ -31,7 +31,7 @@ export function watchSlot(watcher: SlotWatcher): void {
     const height = measure()
     slot.style.height = `${height}px`
     slot.style.marginBottom = `-${height}px`
-    const returnRatio = height > 0 ? reachableReturnRatio(slot, height) : 0
+    const returnRatio = height > 0 ? computeReturnRatio(slot, height) : 0
     const next = `${height}:${returnRatio}`
     if (next === observed) return
     observed = next

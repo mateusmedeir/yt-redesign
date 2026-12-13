@@ -10,7 +10,7 @@ export interface SettingsItem {
   show(checked: boolean): void
 }
 
-function div(className: string, ...children: (Node | string)[]): HTMLDivElement {
+function createDiv(className: string, ...children: (Node | string)[]): HTMLDivElement {
   const element = document.createElement('div')
   element.className = className
   element.append(...children)
@@ -26,11 +26,11 @@ function createRow(toggle: () => void, signal: AbortSignal): HTMLDivElement {
     `url("${icons.stickyPlayer()}")`,
   )
 
-  const row = div(
+  const row = createDiv(
     'ytp-menuitem',
-    div('ytp-menuitem-icon', icon),
-    div('ytp-menuitem-label', LABEL),
-    div('ytp-menuitem-content', div('ytp-menuitem-toggle-checkbox')),
+    createDiv('ytp-menuitem-icon', icon),
+    createDiv('ytp-menuitem-label', LABEL),
+    createDiv('ytp-menuitem-content', createDiv('ytp-menuitem-toggle-checkbox')),
   )
   row.setAttribute(ITEM, '')
   row.setAttribute('role', 'menuitemcheckbox')

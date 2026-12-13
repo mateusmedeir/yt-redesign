@@ -3,11 +3,17 @@ import { hasAddedNodes, observeAncestors, observeUntil } from '../../utils/obser
 import { PROBE, q } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
 import { createAutoSticky, type AutoSticky } from './auto'
-import { isFullBleed, LAYOUT_ATTRIBUTES } from './layout'
+import {
+  isFullBleed,
+  isFullscreen,
+  isTheater,
+  isWatchPage,
+  LAYOUT_ATTRIBUTES,
+} from './layout'
 
 const STICKY = 'data-ytr-sticky'
 const BUTTON = 'data-ytr-sticky-player'
-const THEATER_HEIGHT = '--ytr-theater-sticky-height'
+const BOX_HEIGHT = '--ytr-sticky-box-height'
 const GAP = '--ytr-sticky-gap'
 const PENDING_SESSION_TIMEOUT_MS = 2000
 
@@ -32,10 +38,6 @@ interface Mount {
 
 let session: StickySession | null = null
 let mounted: Mount | null = null
-
-function isWatchPage(): boolean {
-  return location.pathname === '/watch'
-}
 
 function variantFor(watchPage: Element): Variant {
   return isFullBleed(watchPage) ? 'theater' : 'normal'
@@ -93,6 +95,7 @@ function findStickyParts(current: StickySession) {
     ? findTheaterParts(current.watchPage)
     : findNormalParts(current.watchPage, current.host)
 }
+
 function findPlayer() {
   const watchPage = q('player.watchPage', document, PROBE)
   const host = q('player.host', document, PROBE)
@@ -116,7 +119,7 @@ function createSession(
 
 function measureOriginal(element: HTMLElement): number {
   const marks = session?.applied ?? []
-  const variables = [THEATER_HEIGHT, GAP].flatMap((name) =>
+  const variables = [BOX_HEIGHT, GAP].flatMap((name) =>
     marks.flatMap(([, marked]) => {
       const value = marked.style.getPropertyValue(name)
       return value ? [{ marked, name, value }] : []
@@ -132,11 +135,15 @@ function measureOriginal(element: HTMLElement): number {
   return height
 }
 
-function videoRatio(video: HTMLVideoElement, player: HTMLElement): number {
+function computeVideoRatio(
+  video: HTMLVideoElement,
+  player: HTMLElement,
+  unpinnedHeight: number,
+): number {
   if (video.videoWidth && video.videoHeight) {
     return video.videoWidth / video.videoHeight
   }
-  return player.offsetWidth / player.offsetHeight
+  return player.offsetWidth / unpinnedHeight
 }
 
 function sizeTheater(current: StickySession, wrapper: HTMLElement): void {
@@ -146,14 +153,14 @@ function sizeTheater(current: StickySession, wrapper: HTMLElement): void {
   if (!column || !player || !video) return
 
   const theaterHeight = measureOriginal(wrapper)
-  if (!current.watchPage.hasAttribute('theater')) {
-    wrapper.style.setProperty(THEATER_HEIGHT, `${theaterHeight}px`)
+  if (!isTheater(current.watchPage)) {
+    wrapper.style.setProperty(BOX_HEIGHT, `${theaterHeight}px`)
     return
   }
-  const height = Math.round(column.clientWidth / videoRatio(video, player))
+  const height = Math.round(column.clientWidth / computeVideoRatio(video, player, theaterHeight))
   if (!Number.isFinite(height) || height <= 0) return
   wrapper.style.setProperty(
-    THEATER_HEIGHT,
+    BOX_HEIGHT,
     `${Math.min(height, theaterHeight || height)}px`,
   )
 }
@@ -174,7 +181,7 @@ function fitSticky(current: StickySession): void {
   if (current.origin === 'auto') keepFlowHeight(sticky)
 }
 
-function layoutOf(watchPage: Element): string {
+function describeLayout(watchPage: Element): string {
   return LAYOUT_ATTRIBUTES.filter((name) => watchPage.hasAttribute(name)).join()
 }
 
@@ -183,7 +190,7 @@ function keepFitting(current: StickySession): void {
   const fit = () => fitSticky(current)
   const column = q('player.primaryInner', current.watchPage, PROBE)
   const video = current.applied?.find(([role]) => role.endsWith('video'))?.[1]
-  const layoutWhenPinned = layoutOf(current.watchPage)
+  const layoutWhenPinned = describeLayout(current.watchPage)
   let windowResized = false
   const onWindowResize = () => {
     windowResized = true
@@ -197,7 +204,7 @@ function keepFitting(current: StickySession): void {
   signal.addEventListener(
     'abort',
     () => {
-      if (windowResized || layoutOf(current.watchPage) !== layoutWhenPinned) {
+      if (windowResized || describeLayout(current.watchPage) !== layoutWhenPinned) {
         window.dispatchEvent(new Event('resize'))
       }
     },
@@ -209,7 +216,7 @@ function keepFitting(current: StickySession): void {
 
 function onLayoutChange(current: StickySession): void {
   if (session !== current) return
-  if (current.watchPage.hasAttribute('fullscreen')) return exitStickyPlayer()
+  if (isFullscreen(current.watchPage)) return exitStickyPlayer()
   if (variantFor(current.watchPage) === current.variant) return
 
   exitStickyPlayer()
@@ -218,7 +225,7 @@ function onLayoutChange(current: StickySession): void {
 
 function applySticky(current: StickySession): boolean {
   const { watchPage } = current
-  if (watchPage.hasAttribute('fullscreen')) return false
+  if (isFullscreen(watchPage)) return false
   if (variantFor(watchPage) !== current.variant) return false
   const parts = findStickyParts(current)
   if (!parts) return false
@@ -242,7 +249,7 @@ function applySticky(current: StickySession): boolean {
     // YouTube moves these elements around, so a new query could miss them.
     marked.forEach(([, element]) => {
       element.removeAttribute(STICKY)
-      element.style.removeProperty(THEATER_HEIGHT)
+      element.style.removeProperty(BOX_HEIGHT)
       element.style.removeProperty(GAP)
       if (element.getAttribute('style') === '') element.removeAttribute('style')
     })
@@ -302,7 +309,7 @@ export function enterStickyPlayer(origin: Origin = 'manual'): void {
   if (!isWatchPage()) return
 
   const player = findPlayer()
-  if (!player || player.watchPage.hasAttribute('fullscreen')) return
+  if (!player || isFullscreen(player.watchPage)) return
 
   startSession(createSession(player.watchPage, player.host, origin))
 }
@@ -344,7 +351,7 @@ function moveStickyToCurrentPlayer(): void {
   exitStickyPlayer()
   const samePlayer = player?.host === current.host
   if (!player || (isPending(current) && !samePlayer)) return
-  if (player.watchPage.hasAttribute('fullscreen')) return
+  if (isFullscreen(player.watchPage)) return
 
   const next = createSession(player.watchPage, player.host, current.origin)
   session = next

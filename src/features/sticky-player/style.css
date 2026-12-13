@@ -1,6 +1,6 @@
 :root {
     --ytr-sticky-player-height: 262px;
-    --ytr-theater-sticky-height: var(--ytr-sticky-player-height);
+    --ytr-sticky-box-height: var(--ytr-sticky-player-height);
     --ytr-sticky-gap: 0px;
     --ytr-sticky-player-icon: none;
 }
@@ -21,9 +21,9 @@
 [data-ytr-sticky="theater-wrapper"] {
     position: sticky !important;
     top: var(--ytd-masthead-height, 56px);
-    height: var(--ytr-theater-sticky-height) !important;
-    min-height: var(--ytr-theater-sticky-height) !important;
-    max-height: var(--ytr-theater-sticky-height) !important;
+    height: var(--ytr-sticky-box-height) !important;
+    min-height: var(--ytr-sticky-box-height) !important;
+    max-height: var(--ytr-sticky-box-height) !important;
     background-color: black;
     z-index: 500;
     margin-bottom: var(--ytr-sticky-gap);
@@ -50,8 +50,12 @@
     margin-inline: auto !important;
     width: auto !important;
     max-width: 100% !important;
-    height: var(--ytr-theater-sticky-height) !important;
+    height: var(--ytr-sticky-box-height) !important;
     object-fit: contain;
+}
+
+[data-ytr-sticky-slot] {
+    pointer-events: none;
 }
 
 #movie_player .ytr-sticky-player {

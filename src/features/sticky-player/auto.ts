@@ -5,7 +5,12 @@ import {
 } from '../../storage/auto-sticky-player'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q } from '../../youtube/selectors'
-import { isFullBleed, LAYOUT_ATTRIBUTES, SUSPENDING_LAYOUT } from './layout'
+import {
+  isFullBleed,
+  isFullscreen,
+  isWatchPage,
+  LAYOUT_ATTRIBUTES,
+} from './layout'
 import { mountSettingsItem, type SettingsItem } from './settings-item'
 import { watchSlot } from './slot-watcher'
 
@@ -48,11 +53,11 @@ export function createAutoSticky(
     controls.exit()
   }
 
-  function watchedSlot(): HTMLElement | null {
-    if (!enabled || location.pathname !== '/watch') return null
+  function findSlot(): HTMLElement | null {
+    if (!enabled || !isWatchPage()) return null
     const watchPage = q('player.watchPage', document, PROBE)
     const app = q('player.app', document, PROBE)
-    if (!watchPage || watchPage.hasAttribute(SUSPENDING_LAYOUT)) return null
+    if (!watchPage || isFullscreen(watchPage)) return null
     if (app?.hasAttribute(MINIPLAYER_ACTIVE)) return null
 
     return isFullBleed(watchPage)
@@ -61,7 +66,7 @@ export function createAutoSticky(
   }
 
   function syncSlot(): void {
-    const element = watchedSlot()
+    const element = findSlot()
     if (slot?.element === element) return
     stopWatchingSlot()
     if (!element) return
@@ -101,10 +106,9 @@ export function createAutoSticky(
   }
 
   function syncMenu(): void {
-    const moviePlayer =
-      location.pathname === '/watch'
-        ? q('player.moviePlayer', document, PROBE)
-        : null
+    const moviePlayer = isWatchPage()
+      ? q('player.moviePlayer', document, PROBE)
+      : null
     if (menu?.element !== moviePlayer) {
       menu?.scope.dispose()
       menu = null
