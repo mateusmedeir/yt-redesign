@@ -356,9 +356,14 @@ describe('auto sticky settings row', () => {
 
   it('keeps activation keys away from the player', () => {
     mount()
+    const reachedPlayer: string[] = []
+    $('#movie_player').addEventListener('keydown', (event) =>
+      reachedPlayer.push((event as KeyboardEvent).key),
+    )
 
     expect(press(' ').defaultPrevented).toBe(true)
     expect(press('ArrowDown').defaultPrevented).toBe(false)
+    expect(reachedPlayer).toEqual(['ArrowDown'])
   })
 
   it('releases an automatic pin when switched off', async () => {
