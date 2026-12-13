@@ -155,23 +155,30 @@ export const SELECTORS = {
   'player.containerInner': ['#player-container-inner'],
   'player.moviePlayer': ['#movie_player', '.html5-video-player'],
   'player.video': ['video.html5-main-video', 'video'],
-  'player.rightControls': [
-    '#movie_player .ytp-right-controls',
-    '.ytp-right-controls',
-  ],
-  'player.theaterButton': [
-    '#movie_player .ytp-size-button',
-    '.ytp-size-button',
-  ],
-  'player.fullscreenButton': [
-    '#movie_player .ytp-fullscreen-button',
-    '.ytp-fullscreen-button',
-  ],
+  // The stylesheet hides it while pinned; listed for the canary.
+  'player.cinematics': ['#cinematics'],
+  'player.settingsButton': ['.ytp-settings-button'],
   'player.settingsMenu': ['.ytp-settings-menu'],
   // Submenus reuse the list class; only the main panel has no header.
   'player.settingsMenuList': [
     '.ytp-settings-menu .ytp-panel:not(:has(.ytp-panel-header)) .ytp-panel-menu[role="menu"]',
   ],
+  'player.settingsMenuItem': ['.ytp-menuitem'],
+  'player.settingsSubmenuHeader': ['.ytp-panel-header'],
+  // Labels are translated and rows move; the icon paths are the same in every language.
+  'player.settingsSleepTimerItem': ['.ytp-menuitem:has(path[d^="M12.33 1.00"])'],
+  'player.settingsSubtitlesItem': ['.ytp-menuitem:has(path[d^="M21.20 3.01"])'],
+  'player.settingsSpeedItem': ['.ytp-menuitem:has(path[d^="M12 1c1.44 0"])'],
+  'player.settingsAudioTrackItem': [
+    '.ytp-audio-menu-item',
+    '.ytp-menuitem:has(path[d^="M19.4 .2C19.29"])',
+  ],
+  'player.settingsAnnotationsItem': ['.ytp-menuitem:has(path[d^="M9.65 6.00"])'],
+  'player.settingsStableVolumeItem': [
+    '.ytp-drc-menu-item',
+    '.ytp-menuitem:has(path[d^="M12 .99C5.92"])',
+  ],
+  'player.settingsAmbientItem': ['.ytp-menuitem:has(path[d^="M12 .5C11.73"])'],
 } as const satisfies Record<string, readonly string[]>
 
 export type SelectorKey = keyof typeof SELECTORS

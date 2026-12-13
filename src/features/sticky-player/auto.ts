@@ -3,6 +3,7 @@ import {
   watchAutoStickyPlayer,
   writeAutoStickyPlayer,
 } from '../../storage/auto-sticky-player'
+import { observeUntil } from '../../utils/observe'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q } from '../../youtube/selectors'
 import {
@@ -11,46 +12,69 @@ import {
   isWatchPage,
   LAYOUT_ATTRIBUTES,
 } from './layout'
-import { mountSettingsItem, type SettingsItem } from './settings-item'
+import { createPin, type Pin } from './pin'
+import { mountSettingsMenu, type SettingsMenu } from './settings-menu'
 import { watchSlot } from './slot-watcher'
 
 const MINIPLAYER_ACTIVE = 'miniplayer-is-active'
-
-export interface AutoStickyControls {
-  enter: () => void
-  exit: () => void
-  measureOriginal: (element: HTMLElement) => number
-}
-
-export interface AutoSticky {
-  refresh(): void
-  noteManualExit(): void
-}
 
 interface Watched {
   scope: Scope
   element: Element
 }
 
-export function createAutoSticky(
-  controls: AutoStickyControls,
-  signal: AbortSignal,
-): AutoSticky {
+export function createAutoSticky(signal: AbortSignal): { refresh(): void } {
   let enabled = false
   let chosen = false
   let away = false
-  let suppressed = false
   let url = location.href
+  let pin: Pin | null = null
+  let stopWaiting: (() => void) | null = null
   let slot: Watched | null = null
-  let menu: (Watched & { item: SettingsItem }) | null = null
+  let menu: (Watched & { settings: SettingsMenu }) | null = null
   let layout: (Watched & { app: Element | null }) | null = null
+
+  function unpin(): void {
+    stopWaiting?.()
+    stopWaiting = null
+    pin?.release()
+    pin = null
+  }
+
+  function tryPin(scope: Scope): boolean {
+    const watchPage = q('player.watchPage', document, PROBE)
+    pin ??= watchPage && createPin(watchPage, scope.signal)
+    pin?.shrink()
+    return pin !== null
+  }
+
+  // The layout changes before YouTube has moved the player into its new box.
+  function pinWhenReady(scope: Scope, element: Element): void {
+    if (pin && !pin.isCurrent()) unpin()
+    stopWaiting?.()
+    stopWaiting = null
+    if (tryPin(scope)) return
+
+    stopWaiting = observeUntil(
+      (observer) =>
+        observer.observe(element, { childList: true, subtree: true }),
+      () => tryPin(scope),
+      scope.signal,
+    )
+  }
+
+  function growBack(): void {
+    stopWaiting?.()
+    stopWaiting = null
+    pin?.grow(unpin)
+  }
 
   function stopWatchingSlot(): void {
     if (!slot) return
+    unpin()
     slot.scope.dispose()
     slot = null
     away = false
-    controls.exit()
   }
 
   function findSlot(): HTMLElement | null {
@@ -67,7 +91,10 @@ export function createAutoSticky(
 
   function syncSlot(): void {
     const element = findSlot()
-    if (slot?.element === element) return
+    if (element && slot?.element === element) {
+      if (away) pinWhenReady(slot.scope, element)
+      return
+    }
     stopWatchingSlot()
     if (!element) return
 
@@ -76,15 +103,13 @@ export function createAutoSticky(
     watchSlot({
       element,
       signal: scope.signal,
-      measure: () => controls.measureOriginal(element),
       onAway: () => {
         away = true
-        if (!suppressed) controls.enter()
+        pinWhenReady(scope, element)
       },
       onReturn: () => {
         away = false
-        suppressed = false
-        controls.exit()
+        growBack()
       },
     })
   }
@@ -98,7 +123,10 @@ export function createAutoSticky(
     if (!watchPage) return
 
     const scope = createScope(signal)
-    const observer = new MutationObserver(syncSlot)
+    const observer = new MutationObserver(() => {
+      syncSlot()
+      pin?.fit()
+    })
     observer.observe(watchPage, { attributeFilter: LAYOUT_ATTRIBUTES })
     if (app) observer.observe(app, { attributeFilter: [MINIPLAYER_ACTIVE] })
     scope.cleanups.push(() => observer.disconnect())
@@ -117,17 +145,16 @@ export function createAutoSticky(
 
     if (!menu) {
       const scope = createScope(signal)
-      const item = mountSettingsItem(moviePlayer, toggle, scope.signal)
-      menu = { scope, element: moviePlayer, item }
+      const settings = mountSettingsMenu(moviePlayer, toggle, scope.signal)
+      menu = { scope, element: moviePlayer, settings }
     }
-    menu.item.show(enabled)
+    menu.settings.show(enabled)
   }
 
   function refresh(): void {
     if (signal.aborted) return
     if (url !== location.href) {
       url = location.href
-      suppressed = false
       stopWatchingSlot()
     }
     syncLayoutObserver()
@@ -138,7 +165,6 @@ export function createAutoSticky(
   function setEnabled(next: boolean): void {
     if (next === enabled) return
     enabled = next
-    suppressed = false
     refresh()
   }
 
@@ -156,10 +182,5 @@ export function createAutoSticky(
     if (!chosen) setEnabled(stored)
   })
 
-  return {
-    refresh,
-    noteManualExit: () => {
-      if (away) suppressed = true
-    },
-  }
+  return { refresh }
 }

@@ -53,9 +53,9 @@ describe('selector map', () => {
 
   it('qAll() returns only the matches of the first entry that has any', () => {
     document.body.innerHTML = bothDrawers
-    expect(qAll('aside.drawer').map((el) => el.getAttribute('data-n'))).toEqual([
-      'new',
-    ])
+    expect(qAll('aside.drawer').map((el) => el.getAttribute('data-n'))).toEqual(
+      ['new'],
+    )
   })
 
   it('logs "[YTR] selector-miss <key>" at debug level on a miss', () => {
@@ -100,11 +100,14 @@ describe('selector map', () => {
   it.each([
     ['logged-in', [] as SelectorKey[]],
     ['logged-out', signedInOnly],
-  ])('every aside.* key resolves on the %s fixture, except the expected', (name, absent) => {
-    load(`2026-11-28-${name}`)
+  ])(
+    'every aside.* key resolves on the %s fixture, except the expected',
+    (name, absent) => {
+      load(`2026-11-28-${name}`)
 
-    expect(unresolved('aside.')).toEqual(absent)
-  })
+      expect(unresolved('aside.')).toEqual(absent)
+    },
+  )
 
   const insertedOnFocus: SelectorKey = 'header.searchInnerIcon'
 
@@ -114,27 +117,57 @@ describe('selector map', () => {
       [insertedOnFocus, 'header.createButton'] as SelectorKey[],
     ],
     ['2026-11-29-masthead-logged-in', [] as SelectorKey[]],
-  ])('every header.* key resolves on the %s fixture, except the expected', (name, absent) => {
-    load(name)
+  ])(
+    'every header.* key resolves on the %s fixture, except the expected',
+    (name, absent) => {
+      load(name)
 
-    expect(unresolved('header.')).toEqual(absent)
-  })
+      expect(unresolved('header.')).toEqual(absent)
+    },
+  )
 
   it.each([
     ['2026-11-28', ['watch.sponsorButton'] as SelectorKey[]],
     ['2026-11-29-logged-in', ['watch.infoTooltip'] as SelectorKey[]],
-  ])('every watch.* key resolves on the %s watch fixture, except the expected', (name, absent) => {
-    document.body.innerHTML = readFixture(`watch/${name}.html`)
+  ])(
+    'every watch.* key resolves on the %s watch fixture, except the expected',
+    (name, absent) => {
+      document.body.innerHTML = readFixture(`watch/${name}.html`)
 
-    expect(unresolved('watch.')).toEqual(absent)
-  })
+      expect(unresolved('watch.')).toEqual(absent)
+    },
+  )
 
   it.each(['2026-12-13-player', '2026-12-13-theater'])(
     'every player.* key resolves on the %s fixture',
     (name) => {
       document.body.innerHTML = readFixture(`watch/${name}.html`)
 
-      expect(unresolved('player.')).toEqual([])
+      const menuOnly = unresolved('player.settings').filter((key) =>
+        /(Item|SubmenuHeader)$/.test(key),
+      )
+
+      expect(unresolved('player.')).toEqual(menuOnly)
+    },
+  )
+
+  it.each([
+    ['en', ['player.settingsSubmenuHeader'] as SelectorKey[]],
+    [
+      'pt',
+      [
+        'player.settingsSubmenuHeader',
+        'player.settingsAnnotationsItem',
+      ] as SelectorKey[],
+    ],
+  ])(
+    'every player.settings* key resolves on the %s settings menu fixture, except the expected',
+    (locale, absent) => {
+      document.body.innerHTML = readFixture(
+        `watch/2026-12-13-settings-menu-${locale}.html`,
+      )
+
+      expect(unresolved('player.settings')).toEqual(absent)
     },
   )
 })

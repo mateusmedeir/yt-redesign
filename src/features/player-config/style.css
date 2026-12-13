@@ -19,8 +19,14 @@
     width: 10px !important;
 }
 
+.ytp-menuitem[aria-checked=false] .ytp-menuitem-toggle-checkbox::after {
+    background-color: var(--yt-player-config-option-border-color) !important;
+}
+
 .ytp-menuitem[aria-checked=true] .ytp-menuitem-toggle-checkbox {
-    background: var(--yt-accent-color) !important;
+    background:
+        linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2)),
+        var(--yt-accent-color) !important;
     border-color: var(--yt-accent-color) !important;
 }
 

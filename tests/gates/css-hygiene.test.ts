@@ -124,7 +124,7 @@ function undeclaredOwnTokenReads(): string[] {
 }
 
 const NATIVE_CLASS =
-  /^(?:ytd-|tp-yt-|yt-spec-|yt-tab-|yt-page-header-view-model__|yt-chip-cloud-chip-renderer$|ytp-(?:autonav-|menuitem|small-mode$|settings-menu$|fullscreen$)|yt[A-Z]|tabGroupShape|page-header-view-model-wiz|guide-icon$|count-text$|underline$|input-wrapper$)/
+  /^(?:ytd-|tp-yt-|yt-spec-|yt-tab-|yt-page-header-view-model__|yt-chip-cloud-chip-renderer$|ytp-(?:autonav-|menuitem|small-mode$|settings-menu$|panel$|fullscreen$)|yt[A-Z]|tabGroupShape|page-header-view-model-wiz|guide-icon$|count-text$|underline$|input-wrapper$)/
 const LEGACY_OWN_CLASS =
   /^(?:yt-collections?__|yt-watch-comment__|yt-watch-tabs__|yt-results-filters$)/
 const LEGACY_PAGE_CLASSES = new Set([
