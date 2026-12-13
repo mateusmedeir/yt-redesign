@@ -3,6 +3,7 @@ import { createDialog } from '../../components/dialog'
 import { createTabs } from '../../components/tabs'
 import { takeCollectionsPageHandoff } from '../../storage/handoff'
 import { icons } from '../../utils/assets'
+import { PROBE, q } from '../../youtube/selectors'
 import { createCollectionForm } from './form'
 import { openCollectionEditor, upsertCollectionCallback } from './list'
 import { collectionsState, saveCollections } from './state'
@@ -86,9 +87,7 @@ export function collectionsPageHeader(
 ): boolean {
   if (signal?.aborted) return false
 
-  const header = wrapper.querySelector(
-    '.ytd-page-manager #header #page-header-container',
-  )
+  const header = q('collections.headerContainer', wrapper, PROBE)
   if (!header) return false
 
   const existingHeader = header.querySelector(

@@ -3,6 +3,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 
 import noExternalUrl from './eslint-rules/no-external-url.js'
+import noInlineYoutubeSelector from './eslint-rules/no-inline-youtube-selector.js'
 
 // Network gate: the extension makes no request unless the user turns it on, and
 // only src/remote/ may use the network. It reads the syntax tree, so a URL that
@@ -97,5 +98,17 @@ export default defineConfig(
     linterOptions: { noInlineConfig: true },
     plugins: { network: { rules: { 'no-external-url': noExternalUrl } } },
     rules: networkRules,
+  },
+  {
+    files: [
+      'src/features/**/*.{ts,mts,cts}',
+      'src/entrypoints/**/*.{ts,mts,cts}',
+    ],
+    plugins: {
+      ytr: {
+        rules: { 'no-inline-youtube-selector': noInlineYoutubeSelector },
+      },
+    },
+    rules: { 'ytr/no-inline-youtube-selector': 'error' },
   },
 )
