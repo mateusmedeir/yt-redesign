@@ -230,23 +230,22 @@ describe('sticky on scroll', () => {
     await vi.waitFor(() => expect(marks()).toEqual(NORMAL_MARKS), WAIT)
   })
 
-  it('gives the Theater player the height of the Normal column', async () => {
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800)
-    Object.defineProperties($('video'), {
-      videoWidth: { value: 1600 },
-      videoHeight: { value: 900 },
-    })
-    enterTheater()
-    await mountEnabled()
+  it.each([
+    [124, { height: '460px', gap: '100px' }],
+    [2000, { height: '262px', gap: '298px' }],
+  ])(
+    'at scroll position %i sizes the Theater player like the Normal one',
+    async (y, expected) => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1332)
+      enterTheater()
+      await mountEnabled()
 
-    scrollDown()
+      scrollTo(y)
 
-    expect(marks()).toEqual(THEATER_MARKS)
-    expect(box($('#full-bleed-container'))).toEqual({
-      height: '450px',
-      gap: '110px',
-    })
-  })
+      expect(marks()).toEqual(THEATER_MARKS)
+      expect(box($('#full-bleed-container'))).toEqual(expected)
+    },
+  )
 
   it('keeps the natural height in a narrow layout without Theater', async () => {
     $('ytd-watch-flexy').setAttribute('full-bleed-player', '')

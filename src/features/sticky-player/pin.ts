@@ -70,20 +70,11 @@ function computeCompactHeight(
   parts: Parts,
   original: number,
 ): number {
-  const byRole = Object.fromEntries(parts)
-  if (byRole['player'])
-    return Math.min(COMPACT_HEIGHT, original || COMPACT_HEIGHT)
-  if (!isTheater(watchPage)) return original
-
-  const column = q<HTMLElement>('player.primaryInner', watchPage, PROBE)
-  const video = byRole['theater-video'] as HTMLVideoElement
-  const ratio =
-    video.videoWidth && video.videoHeight
-      ? video.videoWidth / video.videoHeight
-      : byRole['theater-player']!.offsetWidth / original
-  const height = Math.round((column?.clientWidth ?? 0) / ratio)
-  if (!Number.isFinite(height) || height <= 0) return original
-  return Math.min(height, original || height)
+  const shrinks =
+    isTheater(watchPage) || parts.some(([role]) => role === 'player')
+  return shrinks
+    ? Math.min(COMPACT_HEIGHT, original || COMPACT_HEIGHT)
+    : original
 }
 
 export function createPin(watchPage: Element, signal: AbortSignal): Pin | null {
