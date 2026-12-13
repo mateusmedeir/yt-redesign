@@ -350,7 +350,8 @@ export function mountSettingsMenu(
   rows.back.addEventListener('click', () => setView('main'), { signal })
 
   function rememberOpener(event: Event): void {
-    const row = findRows(list!).find((item) =>
+    if (!list) return
+    const row = findRows(list).find((item) =>
       item.contains(event.target as Node),
     )
     if (!row || row === rows.more) return
@@ -404,6 +405,9 @@ export function mountSettingsMenu(
     menu?.removeAttribute(VIEW)
     menu?.style.removeProperty(CHEVRON_URL)
     if (menu?.getAttribute('style') === '') menu.removeAttribute('style')
+    list = null
+    opener = null
+    submenuShown = false
   }
 
   function watchMenu(next: HTMLElement): void {

@@ -383,6 +383,40 @@ describe('player settings menu', () => {
     expect(document.activeElement).toBe(more())
   })
 
+  it('does not throw on a click while the main list is not found', () => {
+    list().removeAttribute('role')
+    const errors: unknown[] = []
+    const record = (event: Event) => errors.push(event)
+    window.addEventListener('error', record)
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    mount()
+    list().querySelector<HTMLElement>('.ytp-menuitem')!.click()
+
+    window.removeEventListener('error', record)
+    expect(errors).toEqual([])
+    expect(logged).not.toHaveBeenCalled()
+  })
+
+  it('leaves the menu on navigation away from watch and rebuilds it once on return', () => {
+    const native = list().innerHTML
+    mount()
+
+    history.pushState({}, '', '/')
+    document.dispatchEvent(new Event('yt-navigate-finish'))
+
+    expect(list().innerHTML).toBe(native)
+
+    history.pushState({}, '', '/watch?v=jNQXAC9IVRw')
+    document.dispatchEvent(new Event('yt-navigate-finish'))
+
+    expect(visibleNames()).toEqual(MAIN_VIEW)
+    expect(
+      document.querySelectorAll('[data-ytr-settings-more]'),
+    ).toHaveLength(1)
+    expect(document.querySelectorAll('[data-ytr-auto-sticky]')).toHaveLength(1)
+  })
+
   it('restores the native menu on abort', () => {
     const before = document.body.innerHTML
     mount()

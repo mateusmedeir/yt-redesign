@@ -355,7 +355,7 @@ describe('sticky on scroll', () => {
     expect(marks()).toEqual(NORMAL_MARKS)
   })
 
-  it('releases, stops observing and removes its rows outside the watch page', async () => {
+  it('releases the player and stops observing outside the watch page', async () => {
     await mountEnabled()
     scrollDown()
 
