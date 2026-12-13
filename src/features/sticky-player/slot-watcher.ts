@@ -6,13 +6,11 @@ const MASTHEAD_HEIGHT = 56
 interface SlotWatcher {
   element: HTMLElement
   signal: AbortSignal
-  onAway: () => void
-  onReturn: () => void
+  onScroll: (scrolledPast: number) => void
 }
 
 // The pinned player stays put, so a stand-in at its original top tells the scroll position.
-export function watchSlot(watcher: SlotWatcher): void {
-  const { element, signal, onAway, onReturn } = watcher
+export function watchSlot({ element, signal, onScroll }: SlotWatcher): void {
   const slot = document.createElement('div')
   slot.setAttribute(SLOT, '')
   slot.setAttribute('aria-hidden', 'true')
@@ -20,22 +18,23 @@ export function watchSlot(watcher: SlotWatcher): void {
 
   const masthead = q<HTMLElement>('header.masthead', document, PROBE)
   const top = masthead?.offsetHeight || MASTHEAD_HEIGHT
-  const intersection = new IntersectionObserver(
-    (entries) => {
-      const entry = entries[entries.length - 1]!
-      if (!entry.isIntersecting && entry.boundingClientRect.top < top) onAway()
-      else onReturn()
-    },
-    { rootMargin: `-${top}px 0px 0px 0px` },
-  )
-  intersection.observe(slot)
-
+  let frame = 0
+  const report = () => {
+    frame = 0
+    onScroll(Math.round(top - slot.getBoundingClientRect().top))
+  }
+  const schedule = () => {
+    frame ||= requestAnimationFrame(report)
+  }
+  window.addEventListener('scroll', schedule, { signal, passive: true })
+  window.addEventListener('resize', schedule, { signal })
   signal.addEventListener(
     'abort',
     () => {
-      intersection.disconnect()
+      cancelAnimationFrame(frame)
       slot.remove()
     },
     { once: true },
   )
+  report()
 }

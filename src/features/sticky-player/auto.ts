@@ -26,7 +26,7 @@ interface Watched {
 export function createAutoSticky(signal: AbortSignal): { refresh(): void } {
   let enabled = false
   let chosen = false
-  let away = false
+  let scrolled = 0
   let url = location.href
   let pin: Pin | null = null
   let stopWaiting: (() => void) | null = null
@@ -44,29 +44,30 @@ export function createAutoSticky(signal: AbortSignal): { refresh(): void } {
   function tryPin(scope: Scope): boolean {
     const watchPage = q('player.watchPage', document, PROBE)
     pin ??= watchPage && createPin(watchPage, scope.signal)
-    pin?.shrink()
+    pin?.scrollTo(scrolled)
     return pin !== null
   }
 
   // The layout changes before YouTube has moved the player into its new box.
   function pinWhenReady(scope: Scope, element: Element): void {
-    if (pin && !pin.isCurrent()) unpin()
-    stopWaiting?.()
-    stopWaiting = null
-    if (tryPin(scope)) return
+    if (stopWaiting || tryPin(scope)) return
 
     stopWaiting = observeUntil(
       (observer) =>
         observer.observe(element, { childList: true, subtree: true }),
-      () => tryPin(scope),
+      () => {
+        const pinned = tryPin(scope)
+        if (pinned) stopWaiting = null
+        return pinned
+      },
       scope.signal,
     )
   }
 
-  function growBack(): void {
-    stopWaiting?.()
-    stopWaiting = null
-    pin?.grow(unpin)
+  function followScroll(scope: Scope, element: Element): void {
+    if (scrolled <= 0) unpin()
+    else if (pin) pin.scrollTo(scrolled)
+    else pinWhenReady(scope, element)
   }
 
   function stopWatchingSlot(): void {
@@ -74,7 +75,7 @@ export function createAutoSticky(signal: AbortSignal): { refresh(): void } {
     unpin()
     slot.scope.dispose()
     slot = null
-    away = false
+    scrolled = 0
   }
 
   function findSlot(): HTMLElement | null {
@@ -92,7 +93,8 @@ export function createAutoSticky(signal: AbortSignal): { refresh(): void } {
   function syncSlot(): void {
     const element = findSlot()
     if (element && slot?.element === element) {
-      if (away) pinWhenReady(slot.scope, element)
+      if (pin && !pin.isCurrent()) unpin()
+      followScroll(slot.scope, element)
       return
     }
     stopWatchingSlot()
@@ -103,13 +105,9 @@ export function createAutoSticky(signal: AbortSignal): { refresh(): void } {
     watchSlot({
       element,
       signal: scope.signal,
-      onAway: () => {
-        away = true
-        pinWhenReady(scope, element)
-      },
-      onReturn: () => {
-        away = false
-        growBack()
+      onScroll: (scrolledPast) => {
+        scrolled = scrolledPast
+        followScroll(scope, element)
       },
     })
   }

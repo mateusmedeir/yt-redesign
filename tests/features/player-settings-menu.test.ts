@@ -40,11 +40,6 @@ const MORE_VIEW = [
 
 let controller: AbortController
 
-class SilentIntersectionObserver {
-  observe() {}
-  disconnect() {}
-}
-
 const mount = () =>
   stickyPlayer.mount({ signal: controller.signal, route: 'watch' })
 
@@ -62,7 +57,6 @@ const stored = async () =>
   (await fakeBrowser.storage.local.get('autoStickyPlayer'))['autoStickyPlayer']
 
 beforeEach(() => {
-  vi.stubGlobal('IntersectionObserver', SilentIntersectionObserver)
   history.replaceState({}, '', '/watch?v=0e3GPea1Tyg')
   document.body.innerHTML = fixture('en')
   controller = new AbortController()
@@ -70,7 +64,6 @@ beforeEach(() => {
 
 afterEach(() => {
   controller.abort()
-  vi.unstubAllGlobals()
 })
 
 describe('player settings menu', () => {

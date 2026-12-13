@@ -32,47 +32,30 @@ const THEATER_MARKS = [
   'theater-video:VIDEO',
 ]
 
-let observers: FakeIntersectionObserver[] = []
+const MASTHEAD = 56
+const SLOT_TOP = 80
+const COMPACT_AT = SLOT_TOP - MASTHEAD + PLAYER_HEIGHT - 262
+
 let controller: AbortController
-let reducedMotion = false
+let scrollY = 0
+let frames: FrameRequestCallback[] = []
 
-interface FakeEntry {
-  isIntersecting: boolean
-  boundingClientRect: { top: number }
+function nextFrame() {
+  frames.splice(0).forEach((frame) => frame(0))
 }
 
-class FakeIntersectionObserver {
-  targets: Element[] = []
-  constructor(
-    private callback: (entries: FakeEntry[]) => void,
-    readonly options: IntersectionObserverInit,
-  ) {
-    observers.push(this)
-  }
-  observe(target: Element) {
-    this.targets.push(target)
-  }
-  disconnect() {
-    this.targets = []
-  }
-  emit(entry: FakeEntry) {
-    this.callback([entry])
-  }
+function scrollTo(y: number) {
+  scrollY = y
+  window.dispatchEvent(new Event('scroll'))
+  nextFrame()
 }
 
-const watching = () => observers.filter((observer) => observer.targets.length)
-const scrollDown = () =>
-  watching()
-    .at(-1)!
-    .emit({ isIntersecting: false, boundingClientRect: { top: 0 } })
-const scrollToTop = () =>
-  watching()
-    .at(-1)!
-    .emit({ isIntersecting: true, boundingClientRect: { top: 80 } })
+const scrollDown = () => scrollTo(COMPACT_AT + 100)
+const scrollToTop = () => scrollTo(0)
 
 const box = (element: HTMLElement) => ({
   height: element.style.getPropertyValue('--ytr-sticky-box-height'),
-  gap: element.style.getPropertyValue('--ytr-sticky-gap'),
+  gap: (element.nextElementSibling as HTMLElement).style.height,
 })
 
 const mount = () =>
@@ -81,7 +64,7 @@ const mount = () =>
 async function mountEnabled() {
   await fakeBrowser.storage.local.set({ autoStickyPlayer: true })
   mount()
-  await vi.waitFor(() => expect(watching()).toHaveLength(1), WAIT)
+  await vi.waitFor(() => expect(slot()).not.toBeNull(), WAIT)
 }
 
 function navigate(path: string) {
@@ -106,11 +89,19 @@ function freshWatchPage() {
 }
 
 beforeEach(() => {
-  observers = []
-  reducedMotion = false
-  vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
-  vi.spyOn(window, 'matchMedia').mockImplementation(
-    () => ({ matches: reducedMotion }) as MediaQueryList,
+  scrollY = 0
+  frames = []
+  vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) =>
+    frames.push(frame),
+  )
+  vi.stubGlobal('cancelAnimationFrame', () => void frames.splice(0))
+  const rect = HTMLElement.prototype.getBoundingClientRect
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: HTMLElement) {
+      return this.hasAttribute('data-ytr-sticky-slot')
+        ? ({ top: SLOT_TOP - scrollY } as DOMRect)
+        : rect.call(this)
+    },
   )
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(
     PLAYER_HEIGHT,
@@ -122,18 +113,15 @@ beforeEach(() => {
 
 afterEach(() => {
   controller.abort()
-  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
-
-const fakeTimeouts = () =>
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 
 describe('sticky on scroll', () => {
   it('leaves the player alone while the preference is off', () => {
     mount()
+    window.dispatchEvent(new Event('scroll'))
 
-    expect(watching()).toEqual([])
+    expect(frames).toEqual([])
     expect(slot()).toBeNull()
   })
 
@@ -155,75 +143,78 @@ describe('sticky on scroll', () => {
     expect(mount()).toBe(false)
   })
 
-  it('watches the original top of the player under the masthead', async () => {
+  it.each([
+    [0, null],
+    [24, null],
+    [25, { height: '559px', gap: '1px' }],
+    [124, { height: '460px', gap: '100px' }],
+    [COMPACT_AT, { height: '262px', gap: '298px' }],
+    [2000, { height: '262px', gap: '298px' }],
+  ])('at scroll position %i sizes the player to %j', async (y, expected) => {
+    await mountEnabled()
+
+    scrollTo(y)
+
+    expect(marks()).toEqual(expected ? NORMAL_MARKS : [])
+    if (expected) expect(box($('#player'))).toEqual(expected)
+  })
+
+  it('reserves the lost height without touching the margin of the player', async () => {
+    await mountEnabled()
+
+    scrollTo(124)
+
+    const spacer = $('#player').nextElementSibling!
+    expect(spacer.hasAttribute('data-ytr-sticky-spacer')).toBe(true)
+    expect($('#player').style.marginBottom).toBe('')
+  })
+
+  it('grows with the scroll on the way up and releases at the top', async () => {
+    await mountEnabled()
+    const before = $('ytd-watch-flexy').innerHTML
+    scrollDown()
+
+    scrollTo(124)
+    expect(box($('#player'))).toEqual({ height: '460px', gap: '100px' })
+
+    scrollToTop()
+    expect(marks()).toEqual([])
+    expect($('ytd-watch-flexy').innerHTML).toBe(before)
+  })
+
+  it('pins at once on a page that is already scrolled', async () => {
+    scrollY = 124
+
+    await mountEnabled()
+
+    expect(box($('#player'))).toEqual({ height: '460px', gap: '100px' })
+  })
+
+  it('measures under the masthead', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(64)
     document.body.insertAdjacentHTML(
       'afterbegin',
       '<ytd-masthead id="masthead"></ytd-masthead>',
     )
-
     await mountEnabled()
 
-    expect(watching()[0]!.options.rootMargin).toBe('-64px 0px 0px 0px')
-    expect(slot().nextElementSibling).toBe($('ytd-watch-flexy #player'))
-  })
-
-  it('shrinks to the compact height as the top scrolls away, keeping the flow height', async () => {
-    await mountEnabled()
-
-    scrollDown()
-
-    expect(marks()).toEqual(NORMAL_MARKS)
-    expect(box($('#player'))).toEqual({ height: '262px', gap: '298px' })
-  })
-
-  it('ignores a slot that is below the viewport', async () => {
-    await mountEnabled()
-
-    watching()[0]!.emit({
-      isIntersecting: false,
-      boundingClientRect: { top: 900 },
-    })
-
+    scrollTo(SLOT_TOP - 64)
     expect(marks()).toEqual([])
-  })
-
-  it('grows back before releasing the player at the top', async () => {
-    await mountEnabled()
-    const before = $('ytd-watch-flexy').innerHTML
-    scrollDown()
-    fakeTimeouts()
-
-    scrollToTop()
+    scrollTo(SLOT_TOP - 63)
     expect(marks()).toEqual(NORMAL_MARKS)
-    expect(box($('#player'))).toEqual({ height: '560px', gap: '0px' })
-
-    vi.advanceTimersByTime(300)
-    expect(marks()).toEqual([])
-    expect($('ytd-watch-flexy').innerHTML).toBe(before)
   })
 
-  it('shrinks again when the page scrolls down during the grow', async () => {
+  it('updates once per frame however many scroll events arrive', async () => {
     await mountEnabled()
-    scrollDown()
-    fakeTimeouts()
 
-    scrollToTop()
-    scrollDown()
-    vi.advanceTimersByTime(300)
+    scrollY = 124
+    window.dispatchEvent(new Event('scroll'))
+    scrollY = 224
+    window.dispatchEvent(new Event('scroll'))
 
-    expect(marks()).toEqual(NORMAL_MARKS)
-    expect(box($('#player')).height).toBe('262px')
-  })
-
-  it('releases at once with reduced motion', async () => {
-    reducedMotion = true
-    await mountEnabled()
-    scrollDown()
-
-    scrollToTop()
-
-    expect(marks()).toEqual([])
+    expect(frames).toHaveLength(1)
+    nextFrame()
+    expect(box($('#player')).height).toBe('360px')
   })
 
   it('changes nothing when a part of the player is missing, and pins once it arrives', async () => {
@@ -293,7 +284,6 @@ describe('sticky on scroll', () => {
   })
 
   it('asks YouTube to resize the video again only after a resize while pinned', async () => {
-    reducedMotion = true
     await mountEnabled()
     const resized = vi.fn()
     window.addEventListener('resize', resized, { signal: controller.signal })
@@ -318,24 +308,24 @@ describe('sticky on scroll', () => {
       scrollDown()
 
       $(target).setAttribute(attribute, '')
-      await vi.waitFor(() => expect(watching()).toEqual([]), WAIT)
+      await vi.waitFor(() => expect(slot()).toBeNull(), WAIT)
       expect(marks()).toEqual([])
 
       $(target).removeAttribute(attribute)
-      await vi.waitFor(() => expect(watching()).toHaveLength(1), WAIT)
+      await vi.waitFor(() => expect(slot()).not.toBeNull(), WAIT)
       scrollDown()
       expect(marks()).toEqual(NORMAL_MARKS)
     },
   )
 
-  it('releases and observes afresh on the next video', async () => {
+  it('starts over on the next video', async () => {
     await mountEnabled()
     scrollDown()
+    scrollY = 0
 
     navigate('/watch?v=second')
 
     expect(marks()).toEqual([])
-    expect(watching()).toHaveLength(1)
     expect(document.querySelectorAll('[data-ytr-sticky-slot]')).toHaveLength(1)
   })
 
@@ -372,7 +362,6 @@ describe('sticky on scroll', () => {
     navigate('/')
 
     expect(marks()).toEqual([])
-    expect(watching()).toEqual([])
     expect(slot()).toBeNull()
   })
 
@@ -381,11 +370,10 @@ describe('sticky on scroll', () => {
     await mountEnabled()
     mount()
     scrollDown()
-    expect(watching()).toHaveLength(1)
+    expect(document.querySelectorAll('[data-ytr-sticky-slot]')).toHaveLength(1)
 
     controller.abort()
 
-    expect(watching()).toEqual([])
     expect(document.body.innerHTML).toBe(before)
   })
 

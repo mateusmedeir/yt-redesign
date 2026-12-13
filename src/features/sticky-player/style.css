@@ -1,6 +1,5 @@
 :root {
     --ytr-sticky-box-height: auto;
-    --ytr-sticky-gap: 0px;
     --ytr-settings-icon: none;
     --ytr-settings-chevron: none;
 }
@@ -18,7 +17,6 @@
     max-height: var(--ytr-sticky-box-height) !important;
     background-color: black;
     z-index: 500;
-    margin-bottom: var(--ytr-sticky-gap);
 }
 
 [data-ytr-sticky="theater-player"] {
@@ -46,29 +44,14 @@
     object-fit: contain;
 }
 
-[data-ytr-sticky] {
-    transition-property: height, min-height, max-height, padding-top, margin-bottom;
-    transition-duration: 300ms;
-    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-[data-ytr-sticky="wrapper"],
-[data-ytr-sticky="theater-player"],
-[data-ytr-sticky-instant],
-[data-ytr-sticky-instant] * {
-    transition: none !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    [data-ytr-sticky] {
-        transition: none !important;
-    }
-}
-
 /* The ambient glow is scaled past the player box. */
 [data-ytr-sticky="player"] #cinematics,
 [data-ytr-sticky="theater-wrapper"] #cinematics {
     visibility: hidden !important;
+}
+
+[data-ytr-sticky-spacer] {
+    flex: none;
 }
 
 [data-ytr-sticky-slot] {
