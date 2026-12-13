@@ -169,7 +169,7 @@ export const SELECTORS = {
   'router.subscriptionsPage': ['ytd-browse[page-subtype="subscriptions"]'],
   'router.collectionsPage': ['ytd-browse[page-subtype="subscriptions-channels"]', 'ytd-browse'],
   'collections.page': ['ytd-browse[page-subtype="subscriptions-channels"]'],
-  'collections.headerContainer': ['#header #page-header-container', '.ytd-page-manager #header #page-header-container'],
+  'collections.headerContainer': ['#header #page-header-container'],
   'collections.primaryContainer': ['#primary'],
   'collections.channelCard': ['#grid-container.ytd-expanded-shelf-contents-renderer ytd-channel-renderer', 'ytd-channel-renderer'],
   'collections.channelName': ['#info #text-container #text'],
