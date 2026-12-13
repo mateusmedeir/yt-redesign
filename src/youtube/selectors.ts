@@ -164,6 +164,7 @@ export const SELECTORS = {
     '.ytp-settings-menu .ytp-panel:not(:has(.ytp-panel-header)) .ytp-panel-menu[role="menu"]',
   ],
   'player.settingsMenuItem': ['.ytp-menuitem'],
+  'player.settingsMenuIcon': ['.ytp-menuitem-icon'],
   'player.settingsSubmenuHeader': ['.ytp-panel-header'],
   // Labels are translated and rows move; the icon paths are the same in every language.
   'player.settingsSleepTimerItem': ['.ytp-menuitem:has(path[d^="M12.33 1.00"])'],

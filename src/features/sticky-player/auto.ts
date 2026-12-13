@@ -3,17 +3,14 @@ import {
   watchAutoStickyPlayer,
   writeAutoStickyPlayer,
 } from '../../storage/auto-sticky-player'
+import { icons } from '../../utils/assets'
 import { observeUntil } from '../../utils/observe'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q } from '../../youtube/selectors'
-import {
-  isFullBleed,
-  isFullscreen,
-  isWatchPage,
-  LAYOUT_ATTRIBUTES,
-} from './layout'
+import { isWatchPage } from '../../youtube/watch-page'
+import { addSettingsSwitch } from '../player-settings-menu'
+import { isFullBleed, isFullscreen, LAYOUT_ATTRIBUTES } from './layout'
 import { createPin, type Pin } from './pin'
-import { mountSettingsMenu, type SettingsMenu } from './settings-menu'
 import { watchSlot } from './slot-watcher'
 
 const MINIPLAYER_ACTIVE = 'miniplayer-is-active'
@@ -31,7 +28,6 @@ export function createAutoSticky(signal: AbortSignal): { refresh(): void } {
   let pin: Pin | null = null
   let stopWaiting: (() => void) | null = null
   let slot: Watched | null = null
-  let menu: (Watched & { settings: SettingsMenu }) | null = null
   let layout: (Watched & { app: Element | null }) | null = null
 
   function unpin(): void {
@@ -131,24 +127,6 @@ export function createAutoSticky(signal: AbortSignal): { refresh(): void } {
     layout = { scope, element: watchPage, app }
   }
 
-  function syncMenu(): void {
-    const moviePlayer = isWatchPage()
-      ? q('player.moviePlayer', document, PROBE)
-      : null
-    if (menu?.element !== moviePlayer) {
-      menu?.scope.dispose()
-      menu = null
-    }
-    if (!moviePlayer) return
-
-    if (!menu) {
-      const scope = createScope(signal)
-      const settings = mountSettingsMenu(moviePlayer, toggle, scope.signal)
-      menu = { scope, element: moviePlayer, settings }
-    }
-    menu.settings.show(enabled)
-  }
-
   function refresh(): void {
     if (signal.aborted) return
     if (url !== location.href) {
@@ -156,13 +134,13 @@ export function createAutoSticky(signal: AbortSignal): { refresh(): void } {
       stopWatchingSlot()
     }
     syncLayoutObserver()
-    syncMenu()
     syncSlot()
   }
 
   function setEnabled(next: boolean): void {
     if (next === enabled) return
     enabled = next
+    menuSwitch.show(enabled)
     refresh()
   }
 
@@ -171,6 +149,18 @@ export function createAutoSticky(signal: AbortSignal): { refresh(): void } {
     setEnabled(!enabled)
     void writeAutoStickyPlayer(enabled)
   }
+
+  const menuSwitch = addSettingsSwitch(
+    {
+      hook: 'data-ytr-auto-sticky',
+      label: 'stickyOnScroll',
+      icon: icons.settingsSticky,
+      order: 12,
+      onToggle: toggle,
+    },
+    signal,
+  )
+  menuSwitch.show(enabled)
 
   watchAutoStickyPlayer((next) => {
     chosen = true

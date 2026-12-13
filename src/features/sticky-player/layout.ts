@@ -4,10 +4,6 @@ const FULL_BLEED_LAYOUTS = [THEATER_LAYOUT, 'full-bleed-player']
 
 export const LAYOUT_ATTRIBUTES = [...FULL_BLEED_LAYOUTS, SUSPENDING_LAYOUT]
 
-export function isWatchPage(): boolean {
-  return location.pathname === '/watch'
-}
-
 export function isTheater(watchPage: Element): boolean {
   return watchPage.hasAttribute(THEATER_LAYOUT)
 }

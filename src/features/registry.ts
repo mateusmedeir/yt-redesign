@@ -1,6 +1,7 @@
 import collections from './collections'
 import comments from './comments'
 import header from './header'
+import playerSettingsMenu from './player-settings-menu'
 import searchFilters from './search-filters'
 import sidebar from './sidebar'
 import stickyPlayer from './sticky-player'
@@ -17,6 +18,7 @@ export const features: readonly Feature[] = [
   searchFilters,
   watchTabs,
   stickyPlayer,
+  playerSettingsMenu,
   watchMenu,
   comments,
   subscriptions,

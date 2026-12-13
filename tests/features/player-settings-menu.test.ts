@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from 'wxt/testing/fake-browser'
 
+import playerSettingsMenu from '../../src/features/player-settings-menu'
 import stickyPlayer from '../../src/features/sticky-player'
 import { readFixture } from '../page'
 import { WAIT } from '../wait'
@@ -40,8 +41,14 @@ const MORE_VIEW = [
 
 let controller: AbortController
 
-const mount = () =>
-  stickyPlayer.mount({ signal: controller.signal, route: 'watch' })
+const context = () => ({
+  signal: controller.signal,
+  route: 'watch' as const,
+})
+const mount = () => {
+  stickyPlayer.mount(context())
+  playerSettingsMenu.mount(context())
+}
 
 function press(target: Element, key: string, type = 'keydown') {
   const event = new KeyboardEvent(type, {
@@ -64,6 +71,7 @@ beforeEach(() => {
 
 afterEach(() => {
   controller.abort()
+  document.documentElement.removeAttribute('lang')
 })
 
 describe('player settings menu', () => {
@@ -79,6 +87,63 @@ describe('player settings menu', () => {
       expect(sticky().tabIndex).toBe(-1)
     },
   )
+
+  it.each([
+    ['pt-BR', ['Mais opções', 'Voltar', 'Fixar ao rolar']],
+    ['de-DE', ['More options', 'Back', 'Sticky on scroll']],
+  ])('labels its rows for a %s page', (language, labels) => {
+    document.documentElement.lang = language
+
+    mount()
+
+    expect(
+      [more(), back(), sticky()].map((row) => row.textContent),
+    ).toEqual(labels)
+    expect(
+      [more(), back(), sticky()].map((row) => row.getAttribute('aria-label')),
+    ).toEqual(labels)
+  })
+
+  it.each([
+    ['Alt', 'altKey'],
+    ['Control', 'ctrlKey'],
+    ['Meta', 'metaKey'],
+    ['Shift', 'shiftKey'],
+    ['an IME composition', 'isComposing'],
+  ])('leaves keys pressed with %s to the browser', (_name, flag) => {
+    mount()
+    more().click()
+
+    const events = ['ArrowLeft', 'Enter'].map((key) => {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        [flag]: true,
+        bubbles: true,
+        cancelable: true,
+      })
+      sticky().dispatchEvent(event)
+      return event
+    })
+
+    expect(events.map((event) => event.defaultPrevented)).toEqual([
+      false,
+      false,
+    ])
+    expect(visibleNames()).toEqual(MORE_VIEW)
+    expect(sticky().getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('works without the sticky feature and takes its row when it mounts later', () => {
+    playerSettingsMenu.mount(context())
+
+    expect(visibleNames()).toEqual(MAIN_VIEW)
+    expect(sticky()).toBeNull()
+
+    stickyPlayer.mount(context())
+
+    expect(visibleNames()).toEqual(MAIN_VIEW)
+    expect(sticky().hidden).toBe(true)
+  })
 
   it('lists the other items and Sticky on scroll under More options', () => {
     mount()
@@ -208,10 +273,29 @@ describe('player settings menu', () => {
       '<div class="ytp-panel-header"><button></button></div><div class="ytp-panel-menu" role="menu"></div>'
     panel.replaceWith(submenu)
     submenu.querySelector('button')!.focus()
+    await Promise.resolve()
 
     submenu.replaceWith(panel)
 
     await vi.waitFor(() => expect(document.activeElement).toBe(speed), WAIT)
+  })
+
+  it('returns to the row that opened a submenu when YouTube focuses another', async () => {
+    mount()
+    more().click()
+    const quality = visibleRows().at(-1)!
+    quality.click()
+    const panel = $('.ytp-panel')
+    const submenu = panel.cloneNode(false) as HTMLElement
+    submenu.innerHTML =
+      '<div class="ytp-panel-header"></div><div class="ytp-panel-menu" role="menu"></div>'
+    panel.replaceWith(submenu)
+    await Promise.resolve()
+
+    submenu.replaceWith(panel)
+    visibleRows()[1]!.focus()
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(quality), WAIT)
   })
 
   it.each([

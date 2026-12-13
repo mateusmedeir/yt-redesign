@@ -1,7 +1,8 @@
+import { translate, type MessageKey } from '../../i18n'
 import { icons } from '../../utils/assets'
+import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q, qAll, type SelectorKey } from '../../youtube/selectors'
 
-const STICKY_ROW = 'data-ytr-auto-sticky'
 const MORE_ROW = 'data-ytr-settings-more'
 const BACK_ROW = 'data-ytr-settings-back'
 const DIVIDER = 'data-ytr-settings-divider'
@@ -11,7 +12,6 @@ const VIEW = 'data-ytr-settings-view'
 const ICON = 'data-ytr-settings-icon'
 const ICON_URL = '--ytr-settings-icon'
 const CHEVRON_URL = '--ytr-settings-chevron'
-const STICKY_LABEL = 'Sticky on scroll'
 const ACTIVATION_KEYS = ['Enter', ' ']
 const RECOGNISED_MAIN_ITEMS = 2
 const FIRST_UNRANKED = 20
@@ -70,8 +70,50 @@ const NATIVE_ITEMS: readonly NativeItem[] = [
   },
 ]
 
-export interface SettingsMenu {
-  show(checked: boolean): void
+export interface SettingsSwitch {
+  hook: string
+  label: MessageKey
+  icon: () => string
+  order: number
+  onToggle(): void
+}
+
+const switchRows = new Set<HTMLElement>()
+const switchListeners = new Set<() => void>()
+
+function notifySwitchListeners(): void {
+  switchListeners.forEach((listener) => listener())
+}
+
+export function addSettingsSwitch(
+  { hook, label, icon, order, onToggle }: SettingsSwitch,
+  signal: AbortSignal,
+): { show(checked: boolean): void } {
+  const row = createRow(
+    hook,
+    'menuitemcheckbox',
+    translate(label),
+    icon,
+    order,
+    createDiv('ytp-menuitem-toggle-checkbox'),
+  )
+  row.addEventListener('click', onToggle, { signal })
+  if (!signal.aborted) {
+    switchRows.add(row)
+    signal.addEventListener(
+      'abort',
+      () => {
+        switchRows.delete(row)
+        row.remove()
+        notifySwitchListeners()
+      },
+      { once: true },
+    )
+    notifySwitchListeners()
+  }
+  return {
+    show: (checked) => row.setAttribute('aria-checked', String(checked)),
+  }
 }
 
 function createDiv(
@@ -87,6 +129,12 @@ function createDiv(
 function setIcon(element: HTMLElement, icon: () => string): void {
   element.setAttribute(ICON, '')
   element.style.setProperty(ICON_URL, `url("${icon()}")`)
+}
+
+function removeIcon(element: HTMLElement): void {
+  element.removeAttribute(ICON)
+  element.style.removeProperty(ICON_URL)
+  if (element.getAttribute('style') === '') element.removeAttribute('style')
 }
 
 function createRow(
@@ -116,29 +164,31 @@ function createRow(
 }
 
 function createRows() {
-  const sticky = createRow(
-    STICKY_ROW,
-    'menuitemcheckbox',
-    STICKY_LABEL,
-    icons.settingsSticky,
-    12,
-    createDiv('ytp-menuitem-toggle-checkbox'),
-  )
   const more = createRow(
     MORE_ROW,
     'menuitem',
-    'More options',
+    translate('moreOptions'),
     icons.settingsMore,
     0,
   )
   more.setAttribute('aria-haspopup', 'true')
   more.append(createDiv('ytp-menuitem-content'))
-  const back = createRow(BACK_ROW, 'menuitem', 'Back', icons.settingsBack, 0)
-  const divider = createDiv('ytr-settings-divider')
+  const back = createRow(
+    BACK_ROW,
+    'menuitem',
+    translate('back'),
+    icons.settingsBack,
+    0,
+  )
+  const divider = document.createElement('div')
   divider.setAttribute(DIVIDER, '')
   divider.setAttribute('role', 'separator')
   divider.style.order = '1'
-  return { sticky, more, back, divider }
+  return { more, back, divider }
+}
+
+function hasModifier(event: KeyboardEvent): boolean {
+  return event.ctrlKey || event.metaKey || event.altKey || event.shiftKey
 }
 
 function findRows(list: Element): HTMLElement[] {
@@ -146,9 +196,11 @@ function findRows(list: Element): HTMLElement[] {
 }
 
 function findNativeRows(list: Element): HTMLElement[] {
-  const ours = [STICKY_ROW, MORE_ROW, BACK_ROW]
   return findRows(list).filter(
-    (row) => !ours.some((hook) => row.hasAttribute(hook)),
+    (row) =>
+      !row.hasAttribute(MORE_ROW) &&
+      !row.hasAttribute(BACK_ROW) &&
+      !switchRows.has(row),
   )
 }
 
@@ -166,30 +218,29 @@ function restoreNativeRows(list: Element): void {
       row.style.removeProperty('order')
       if (row.getAttribute('style') === '') row.removeAttribute('style')
       setRowHidden(row, false)
-      row.removeAttribute('hidden')
-      const iconCell = row.querySelector<HTMLElement>(`[${ICON}]`)
-      iconCell?.removeAttribute(ICON)
-      iconCell?.removeAttribute('style')
+      const iconCell = q<HTMLElement>('player.settingsMenuIcon', row, PROBE)
+      if (iconCell?.hasAttribute(ICON)) removeIcon(iconCell)
     })
 }
 
 export function mountSettingsMenu(
   moviePlayer: Element,
-  toggle: () => void,
   signal: AbortSignal,
-): SettingsMenu {
+): void {
   const rows = createRows()
   let view: View = 'main'
   let menu: HTMLElement | null = null
   let list: Element | null = null
   let opener: HTMLElement | null = null
+  let submenuShown = false
+  let menuScope: Scope | null = null
 
   function applyView(): void {
     if (!menu || !list?.hasAttribute(LIST)) return
     menu.setAttribute(VIEW, view)
     setRowHidden(rows.more, view !== 'main')
     setRowHidden(rows.back, view !== 'more')
-    setRowHidden(rows.sticky, view !== 'more')
+    switchRows.forEach((row) => setRowHidden(row, view !== 'more'))
     findNativeRows(list).forEach((row) =>
       setRowHidden(row, row.getAttribute(GROUP) !== view),
     )
@@ -207,8 +258,8 @@ export function mountSettingsMenu(
     rows.more.remove()
     rows.back.remove()
     rows.divider.remove()
-    setRowHidden(rows.sticky, false)
-    append(container, rows.sticky)
+    switchRows.forEach((row) => setRowHidden(row, false))
+    append(container, ...switchRows)
   }
 
   function organise(container: Element): void {
@@ -227,11 +278,11 @@ export function mountSettingsMenu(
       const item = known.get(row)
       row.setAttribute(GROUP, item?.view ?? 'more')
       row.style.order = String(item?.order ?? FIRST_UNRANKED + index)
-      const iconCell = row.querySelector<HTMLElement>('.ytp-menuitem-icon')
+      const iconCell = q<HTMLElement>('player.settingsMenuIcon', row, PROBE)
       if (item && iconCell) setIcon(iconCell, item.icon)
     })
     container.setAttribute(LIST, '')
-    append(container, rows.more, rows.back, rows.divider, rows.sticky)
+    append(container, rows.more, rows.back, rows.divider, ...switchRows)
     applyView()
     redirectHiddenFocus(document.activeElement)
   }
@@ -263,7 +314,7 @@ export function mountSettingsMenu(
 
   function findAction(row: HTMLElement, key: string): (() => void) | null {
     const activates = ACTIVATION_KEYS.includes(key)
-    if (row === rows.sticky && activates) return toggle
+    if (switchRows.has(row) && activates) return () => row.click()
     if (!list?.hasAttribute(LIST)) return null
 
     if (row === rows.more && (activates || key === 'ArrowRight'))
@@ -278,13 +329,15 @@ export function mountSettingsMenu(
 
   // Capture phase: the player reads these keys as its own shortcuts.
   function onKey(event: Event): void {
-    const { key, repeat, type, target } = event as KeyboardEvent
+    const keyboard = event as KeyboardEvent
+    if (hasModifier(keyboard) || keyboard.isComposing) return
+    const { key, repeat, type, target } = keyboard
     if (!(target instanceof HTMLElement) || !list?.contains(target)) return
     const action = findAction(target, key)
     const ownKeyUp =
       type === 'keyup' &&
       ACTIVATION_KEYS.includes(key) &&
-      target === rows.sticky
+      switchRows.has(target)
     if (!action && !ownKeyUp) return
 
     event.preventDefault()
@@ -293,22 +346,29 @@ export function mountSettingsMenu(
       action?.()
   }
 
-  rows.sticky.addEventListener('click', toggle, { signal })
   rows.more.addEventListener('click', () => setView('more'), { signal })
   rows.back.addEventListener('click', () => setView('main'), { signal })
 
   function rememberOpener(event: Event): void {
-    const row = (event.target as Element).closest<HTMLElement>(
-      '[aria-haspopup="true"]',
+    const row = findRows(list!).find((item) =>
+      item.contains(event.target as Node),
     )
-    if (row && row !== rows.more && list?.contains(row)) opener = row
+    if (!row || row === rows.more) return
+    if (row.getAttribute('aria-haspopup') !== 'true') return
+    opener = row
+    submenuShown = false
   }
 
-  // Back from a submenu, YouTube focuses a row that may be hidden, and focus is lost.
   function restoreFocus(): void {
-    if (!opener || document.activeElement !== document.body) return
-    if (q('player.settingsSubmenuHeader', menu!, PROBE)) return
-    if (opener.isConnected && !opener.hidden) opener.focus()
+    if (!opener) return
+    if (q('player.settingsSubmenuHeader', menu!, PROBE)) {
+      submenuShown = true
+      return
+    }
+    if (!submenuShown) return
+    const focused = document.activeElement
+    const focusStayed = focused === document.body || menu!.contains(focused)
+    if (focusStayed && opener.isConnected && !opener.hidden) opener.focus()
     opener = null
   }
 
@@ -336,20 +396,31 @@ export function mountSettingsMenu(
   })
   const player = new MutationObserver(sync)
 
-  function watchMenu(next: HTMLElement): void {
-    menu = next
-    menu.style.setProperty(CHEVRON_URL, `url("${icons.settingsChevron()}")`)
+  function releaseMenu(): void {
+    menuScope?.dispose()
+    menuScope = null
     contents.disconnect()
     visibility.disconnect()
+    menu?.removeAttribute(VIEW)
+    menu?.style.removeProperty(CHEVRON_URL)
+    if (menu?.getAttribute('style') === '') menu.removeAttribute('style')
+  }
+
+  function watchMenu(next: HTMLElement): void {
+    releaseMenu()
+    menu = next
+    menuScope = createScope(signal)
+    const listening = { capture: true, signal: menuScope.signal }
+    menu.style.setProperty(CHEVRON_URL, `url("${icons.settingsChevron()}")`)
     contents.observe(menu, { childList: true, subtree: true })
     visibility.observe(menu, { attributeFilter: ['style'] })
-    menu.addEventListener('keydown', onKey, { capture: true, signal })
-    menu.addEventListener('keyup', onKey, { capture: true, signal })
-    menu.addEventListener('click', rememberOpener, { capture: true, signal })
+    menu.addEventListener('keydown', onKey, listening)
+    menu.addEventListener('keyup', onKey, listening)
+    menu.addEventListener('click', rememberOpener, listening)
     menu.addEventListener(
       'focusin',
       (event) => redirectHiddenFocus(event.target),
-      { signal },
+      { signal: menuScope.signal },
     )
   }
 
@@ -364,24 +435,18 @@ export function mountSettingsMenu(
   }
 
   player.observe(moviePlayer, { childList: true })
+  switchListeners.add(sync)
   signal.addEventListener(
     'abort',
     () => {
+      switchListeners.delete(sync)
       player.disconnect()
-      contents.disconnect()
-      visibility.disconnect()
       if (list) restoreNativeRows(list)
       Object.values(rows).forEach((row) => row.remove())
-      menu?.removeAttribute(VIEW)
-      menu?.style.removeProperty(CHEVRON_URL)
-      if (menu?.getAttribute('style') === '') menu.removeAttribute('style')
+      switchRows.forEach((row) => row.remove())
+      releaseMenu()
     },
     { once: true },
   )
   sync()
-
-  return {
-    show: (checked) =>
-      rows.sticky.setAttribute('aria-checked', String(checked)),
-  }
 }
