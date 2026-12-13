@@ -206,7 +206,7 @@ describe('selector metadata', () => {
   })
 
   it.each([
-    ['home/2026-11-28-logged-in.html', 'all' as const, ['aside']],
+    ['home/2026-11-28-logged-in.html', 'all' as const, ['aside', 'router']],
     ['home/2026-11-29-masthead-logged-in.html', 'all' as const, ['header']],
     ['watch/2026-11-28.html', 'watch' as const, ['comments', 'watchTabs']],
     ['watch/2026-11-29-logged-in.html', 'watch' as const, ['watch']],
@@ -214,9 +214,13 @@ describe('selector metadata', () => {
     [
       'subscriptions/2026-11-28.html',
       'subscriptions' as const,
-      ['subscriptions'],
+      ['subscriptions', 'router'],
     ],
-    ['channels/2026-11-28.html', 'collections' as const, ['collections']],
+    [
+      'channels/2026-11-28.html',
+      'collections' as const,
+      ['collections', 'router'],
+    ],
   ])('resolves every required key of %s through its parents', (name, route, areas) => {
     document.body.innerHTML = readFixture(name)
 
@@ -232,5 +236,11 @@ describe('matches()', () => {
 
     expect(matches('comments.thread', thread!)).toBe(true)
     expect(matches('comments.thread', other!)).toBe(false)
+  })
+
+  it('accepts an element only a later entry selects', () => {
+    const video = document.createElement('video')
+
+    expect(matches('player.video', video)).toBe(true)
   })
 })
