@@ -65,6 +65,7 @@ describe('feature registry', () => {
       [
         'watch-tabs:watch',
         'sticky-player:watch',
+        'player-settings-menu:watch',
         'watch-menu:watch',
         'comments:watch',
       ],

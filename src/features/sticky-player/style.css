@@ -1,65 +1,59 @@
 :root {
-    --ytr-sticky-player-height: 262px;
+    --ytr-sticky-box-height: auto;
 }
 
 [data-ytr-sticky="wrapper"] {
     height: 100%;
 }
 
-[data-ytr-sticky="player"] {
+[data-ytr-sticky="player"],
+[data-ytr-sticky="theater-wrapper"] {
     position: sticky !important;
     top: var(--ytd-masthead-height, 56px);
-    height: var(--ytr-sticky-player-height);
+    height: var(--ytr-sticky-box-height) !important;
+    min-height: var(--ytr-sticky-box-height) !important;
+    max-height: var(--ytr-sticky-box-height) !important;
     background-color: black;
     z-index: 500;
 }
 
+[data-ytr-sticky="theater-player"] {
+    height: 100%;
+}
+
 [data-ytr-sticky="container"] {
-    height: var(--ytr-sticky-player-height);
+    height: var(--ytr-sticky-box-height);
 }
 
 [data-ytr-sticky="container-inner"] {
-    padding-top: var(--ytr-sticky-player-height) !important;
+    padding-top: var(--ytr-sticky-box-height) !important;
 }
 
 /* YouTube sizes the video with inline styles. */
-[data-ytr-sticky="video"] {
+[data-ytr-sticky="video"],
+[data-ytr-sticky="theater-video"] {
     top: 0 !important;
     left: 0 !important;
     right: 0 !important;
     margin-inline: auto !important;
     width: auto !important;
     max-width: 100% !important;
-    height: var(--ytr-sticky-player-height) !important;
+    height: var(--ytr-sticky-box-height) !important;
     object-fit: contain;
 }
 
-#movie_player .ytr-sticky-player {
-    display: inline-flex;
-    justify-content: center;
-    align-items: center;
+/* The ambient glow is scaled past the player box. */
+[data-ytr-sticky="player"] #cinematics,
+[data-ytr-sticky="theater-wrapper"] #cinematics {
+    visibility: hidden !important;
 }
 
-.ytr-sticky-player__icon {
-    width: 22px;
-    height: auto;
+[data-ytr-sticky-spacer] {
+    flex: none;
+}
+
+[data-ytr-sticky-slot] {
+    height: 1px;
+    margin-bottom: -1px;
     pointer-events: none;
-}
-
-/* YouTube hides the ::after of every pressed player button. */
-#movie_player .ytr-sticky-player[aria-pressed="true"]::after {
-    content: "";
-    display: block;
-    position: absolute;
-    top: auto;
-    bottom: 6px;
-    left: calc(50% - 9px);
-    width: 18px;
-    height: 2px;
-    border-radius: 2px;
-    background-color: var(--yt-accent-color);
-}
-
-#movie_player.ytp-fullscreen .ytr-sticky-player {
-    display: none;
 }

@@ -1,693 +1,399 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeBrowser } from 'wxt/testing/fake-browser'
 
-import stickyPlayer, {
-  enterStickyPlayer,
-  exitStickyPlayer,
-  isStickyPlayerOn,
-} from '../../src/features/sticky-player'
-import { icons } from '../../src/utils/assets'
+import stickyPlayer from '../../src/features/sticky-player'
 import { readFixture } from '../page'
 import { WAIT } from '../wait'
 
-const FIXTURE = readFixture('watch/2026-11-29-player.html')
+const FIXTURE = readFixture('watch/2026-12-13-player.html')
+const STYLES = readFileSync('src/features/sticky-player/style.css', 'utf8')
+const PLAYER_HEIGHT = 560
 
 const $ = <E extends Element = HTMLElement>(selector: string) =>
   document.querySelector<E & HTMLElement>(selector)!
-const $$ = (selector: string) =>
-  Array.from(document.querySelectorAll<HTMLElement>(selector))
-
-const button = () => $<HTMLButtonElement>('[data-ytr-sticky-player]')
-const buttons = () => $$('[data-ytr-sticky-player]')
 const marks = () =>
-  $$('[data-ytr-sticky]').map(
-    (element) => `${element.dataset.ytrSticky}:${element.id || element.tagName}`,
+  Array.from(document.querySelectorAll<HTMLElement>('[data-ytr-sticky]')).map(
+    (element) =>
+      `${element.dataset.ytrSticky}:${element.id || element.tagName}`,
   )
+const slot = () => $('[data-ytr-sticky-slot]')
 
-const STICKY_MARKS = [
+const NORMAL_MARKS = [
   'wrapper:primary-inner',
   'player:player',
   'container-inner:player-container-inner',
   'container:player-container',
   'video:VIDEO',
 ]
+const THEATER_MARKS = [
+  'theater-wrapper:full-bleed-container',
+  'theater-player:movie_player',
+  'theater-video:VIDEO',
+]
+
+const MASTHEAD = 56
+const SLOT_TOP = 80
+const COMPACT_AT = SLOT_TOP - MASTHEAD + PLAYER_HEIGHT - 262
 
 let controller: AbortController
+let scrollY = 0
+let frames: FrameRequestCallback[] = []
+
+function nextFrame() {
+  frames.splice(0).forEach((frame) => frame(0))
+}
+
+function scrollTo(y: number) {
+  scrollY = y
+  window.dispatchEvent(new Event('scroll'))
+  nextFrame()
+}
+
+const scrollDown = () => scrollTo(COMPACT_AT + 100)
+const scrollToTop = () => scrollTo(0)
+
+const box = (element: HTMLElement) => ({
+  height: element.style.getPropertyValue('--ytr-sticky-box-height'),
+  gap: (element.nextElementSibling as HTMLElement).style.height,
+})
 
 const mount = () =>
   stickyPlayer.mount({ signal: controller.signal, route: 'watch' })
 
-function press(
-  init: KeyboardEventInit = {},
-  target: EventTarget = document.body,
-) {
-  target.dispatchEvent(
-    new KeyboardEvent('keydown', {
-      key: 's',
-      code: 'KeyS',
-      bubbles: true,
-      ...init,
-    }),
-  )
+async function mountEnabled() {
+  await fakeBrowser.storage.local.set({ autoStickyPlayer: true })
+  mount()
+  await vi.waitFor(() => expect(slot()).not.toBeNull(), WAIT)
 }
-
-function fakeTheaterMode() {
-  const watchPage = $('ytd-watch-flexy')
-  const container = $('#player-container')
-  const home = $('#player-container-inner')
-  const fullBleed = document.createElement('div')
-  fullBleed.id = 'full-bleed-container'
-  watchPage.prepend(fullBleed)
-
-  const turnOn = () => {
-    watchPage.setAttribute('theater', '')
-    fullBleed.append(container)
-  }
-  const turnOff = () => {
-    watchPage.removeAttribute('theater')
-    queueMicrotask(() => home.append(container))
-  }
-  $('.ytp-size-button').addEventListener('click', () => {
-    queueMicrotask(() =>
-      watchPage.hasAttribute('theater') ? turnOff() : turnOn(),
-    )
-  })
-  return { turnOn }
-}
-
-async function observersToRun() {
-  let notified = false
-  const sentinel = new MutationObserver(() => {
-    notified = true
-  })
-  sentinel.observe(document.body, { attributes: true })
-  document.body.toggleAttribute('data-sentinel')
-  await vi.waitFor(() => expect(notified).toBe(true), WAIT)
-  sentinel.disconnect()
-  document.body.removeAttribute('data-sentinel')
-}
-
-beforeEach(() => {
-  history.replaceState({}, '', '/watch?v=jNQXAC9IVRw')
-  document.body.innerHTML = FIXTURE
-  controller = new AbortController()
-})
-
-afterEach(() => {
-  vi.useRealTimers()
-  controller.abort()
-  exitStickyPlayer()
-})
-
-describe('sticky player button', () => {
-  it('sits immediately before the Theater button, not at the end of the controls', () => {
-    expect(mount()).toBe(true)
-
-    expect(button().parentElement).toBe($('.ytp-right-controls-right'))
-    expect(button().nextElementSibling).toBe($('.ytp-size-button'))
-    expect(button().type).toBe('button')
-    expect(button().getAttribute('aria-pressed')).toBe('false')
-    expect(button().querySelector('img')!.src).toBe(icons.stickyPlayer())
-  })
-
-  it('falls back to before the Fullscreen button without a Theater button', () => {
-    $('.ytp-size-button').remove()
-    mount()
-
-    expect(button().nextElementSibling).toBe($('.ytp-fullscreen-button'))
-  })
-
-  it('inserts nothing without the right controls', () => {
-    $('.ytp-right-controls').remove()
-
-    expect(mount()).toBe(true)
-    expect(buttons()).toEqual([])
-  })
-
-  it('reports not ready without a player', () => {
-    $('#movie_player').remove()
-
-    expect(mount()).toBe(false)
-    expect(buttons()).toEqual([])
-  })
-
-  it('inserts the button once the controls are rendered', async () => {
-    const controls = $('.ytp-right-controls')
-    const chrome = controls.parentElement!
-    controls.remove()
-    mount()
-
-    chrome.append(controls)
-
-    await vi.waitFor(() => expect(buttons()).toHaveLength(1), WAIT)
-  })
-
-  it('stops waiting for the controls after an abort', async () => {
-    const controls = $('.ytp-right-controls')
-    const chrome = controls.parentElement!
-    controls.remove()
-    mount()
-
-    controller.abort()
-    chrome.append(controls)
-    await observersToRun()
-
-    expect(buttons()).toEqual([])
-  })
-
-  it('stays single and toggles once per action when mounted twice', () => {
-    mount()
-    mount()
-
-    expect(buttons()).toHaveLength(1)
-    button().click()
-    expect(isStickyPlayerOn()).toBe(true)
-    press()
-    expect(isStickyPlayerOn()).toBe(false)
-  })
-})
-
-describe('sticky player state', () => {
-  it('marks the player elements on click and reverts them on the next one', () => {
-    mount()
-    const before = document.body.innerHTML
-
-    button().click()
-    expect(marks()).toEqual(STICKY_MARKS)
-    expect(button().getAttribute('aria-pressed')).toBe('true')
-
-    button().click()
-    expect(document.body.innerHTML).toBe(before)
-  })
-
-  it('changes nothing when a part of the player is missing', () => {
-    $('video').remove()
-    mount()
-    const before = document.body.innerHTML
-
-    button().click()
-
-    expect(document.body.innerHTML).toBe(before)
-    expect(isStickyPlayerOn()).toBe(false)
-  })
-
-  it('leaves Theater mode before turning on', async () => {
-    fakeTheaterMode().turnOn()
-    mount()
-
-    button().click()
-
-    await vi.waitFor(() => expect(marks()).toEqual(STICKY_MARKS), WAIT)
-    expect($('ytd-watch-flexy').hasAttribute('theater')).toBe(false)
-    expect(button().getAttribute('aria-pressed')).toBe('true')
-  })
-
-  it('can be cancelled while Theater mode is still closing', async () => {
-    fakeTheaterMode().turnOn()
-    mount()
-
-    press()
-    press()
-    await vi.waitFor(() =>
-      expect($('#player').contains($('#player-container'))).toBe(true),
-      WAIT,
-    )
-    await observersToRun()
-
-    expect(marks()).toEqual([])
-  })
-
-  it('gives up when YouTube ignores the request to leave Theater mode', () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    $('ytd-watch-flexy').setAttribute('theater', '')
-    mount()
-
-    press()
-    expect(isStickyPlayerOn()).toBe(true)
-    vi.advanceTimersByTime(2000)
-
-    expect(isStickyPlayerOn()).toBe(false)
-    expect(marks()).toEqual([])
-  })
-
-  it('does not turn on later when fullscreen interrupts the wait for Theater mode', async () => {
-    const theater = fakeTheaterMode()
-    theater.turnOn()
-    mount()
-
-    press()
-    $('ytd-watch-flexy').setAttribute('fullscreen', '')
-    await vi.waitFor(() => expect(isStickyPlayerOn()).toBe(false), WAIT)
-    $('ytd-watch-flexy').removeAttribute('fullscreen')
-    await observersToRun()
-
-    expect(marks()).toEqual([])
-    expect(isStickyPlayerOn()).toBe(false)
-  })
-
-  it.each(['theater', 'fullscreen'])(
-    'turns off when YouTube switches to %s, even for moved elements',
-    async (layout) => {
-      mount()
-      button().click()
-      const container = $('#player-container')
-
-      document.body.append(container)
-      $('ytd-watch-flexy').setAttribute(layout, '')
-
-      await vi.waitFor(() => expect(marks()).toEqual([]), WAIT)
-      expect(button().getAttribute('aria-pressed')).toBe('false')
-    },
-  )
-
-  it('does not turn on in fullscreen', () => {
-    $('ytd-watch-flexy').setAttribute('fullscreen', '')
-    mount()
-
-    enterStickyPlayer()
-
-    expect(marks()).toEqual([])
-  })
-
-  it.each([
-    ['/', []],
-    ['/watch?v=second', STICKY_MARKS],
-  ])('after navigating to %s leaves the marks %j', (path, expected) => {
-    mount()
-    button().click()
-
-    history.pushState({}, '', path)
-    document.dispatchEvent(new Event('yt-navigate-finish'))
-
-    expect(marks()).toEqual(expected)
-  })
-})
 
 function navigate(path: string) {
   history.pushState({}, '', path)
   document.dispatchEvent(new Event('yt-navigate-finish'))
 }
 
-function restampPlayer(prepare: (fresh: Element) => void = () => {}) {
-  const template = document.createElement('template')
-  template.innerHTML = FIXTURE
-  const fresh = template.content.querySelector('ytd-watch-flexy')!
-  prepare(fresh)
-  const stale = $('ytd-watch-flexy')
-  stale.replaceWith(fresh)
-  return { stale, fresh }
+function enterTheater() {
+  $('ytd-watch-flexy').setAttribute('theater', '')
+  $('#player-full-bleed-container').append($('#player-container'))
 }
 
-const markedIn = (root: Element) =>
-  root.querySelectorAll('[data-ytr-sticky]').length
+function leaveTheater() {
+  $('ytd-watch-flexy').removeAttribute('theater')
+  $('#player-container-inner').append($('#player-container'))
+}
 
-const pressedStates = () =>
-  buttons().map((element) => element.getAttribute('aria-pressed'))
+function freshWatchPage() {
+  const template = document.createElement('template')
+  template.innerHTML = FIXTURE
+  return template.content.querySelector('ytd-watch-flexy')!
+}
 
-describe('sticky player on a restamped watch page', () => {
-  it.each([
-    ['the router mounts again', () => void mount()],
-    [
-      'the navigation finishes after the mount',
-      () => void document.dispatchEvent(new Event('yt-navigate-finish')),
-    ],
-  ])('moves to the new player when %s', async (_title, revalidate) => {
+beforeEach(() => {
+  scrollY = 0
+  frames = []
+  vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) =>
+    frames.push(frame),
+  )
+  vi.stubGlobal('cancelAnimationFrame', () => void frames.splice(0))
+  const rect = HTMLElement.prototype.getBoundingClientRect
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: HTMLElement) {
+      return this.hasAttribute('data-ytr-sticky-slot')
+        ? ({ top: SLOT_TOP - scrollY } as DOMRect)
+        : rect.call(this)
+    },
+  )
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(
+    PLAYER_HEIGHT,
+  )
+  history.replaceState({}, '', '/watch?v=jNQXAC9IVRw')
+  document.body.innerHTML = FIXTURE
+  controller = new AbortController()
+})
+
+afterEach(() => {
+  controller.abort()
+  vi.unstubAllGlobals()
+})
+
+describe('sticky on scroll', () => {
+  it('leaves the player alone while the preference is off', () => {
     mount()
-    button().click()
-    history.pushState({}, '', '/watch?v=second')
+    window.dispatchEvent(new Event('scroll'))
 
-    const { stale, fresh } = restampPlayer()
-    revalidate()
-
-    expect(markedIn(stale)).toBe(0)
-    expect(marks()).toEqual(STICKY_MARKS)
-    expect(isStickyPlayerOn()).toBe(true)
-
-    fresh.setAttribute('theater', '')
-    await vi.waitFor(() => expect(marks()).toEqual([]), WAIT)
+    expect(frames).toEqual([])
+    expect(slot()).toBeNull()
   })
 
-  it('shows one pressed button on the new player, which turns it off in one click', () => {
-    mount()
-    button().click()
-    history.pushState({}, '', '/watch?v=second')
-    restampPlayer()
+  it('adds no button to the player controls and ignores the s key', async () => {
+    const controls = $('.ytp-right-controls').innerHTML
+    await mountEnabled()
 
-    mount()
-
-    expect(pressedStates()).toEqual(['true'])
-    button().click()
-    expect(marks()).toEqual([])
-    expect(pressedStates()).toEqual(['false'])
-  })
-
-  it('ends cleanly when the new player is in Theater mode', () => {
-    mount()
-    button().click()
-    history.pushState({}, '', '/watch?v=second')
-
-    const { stale } = restampPlayer((fresh) =>
-      fresh.setAttribute('theater', ''),
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { code: 'KeyS', key: 's', bubbles: true }),
     )
-    mount()
 
-    expect(markedIn(stale)).toBe(0)
+    expect($('.ytp-right-controls').innerHTML).toBe(controls)
     expect(marks()).toEqual([])
-    expect(isStickyPlayerOn()).toBe(false)
-    expect(pressedStates()).toEqual(['false'])
   })
 
-  it('waits for the video of the new player instead of dropping sticky', async () => {
-    mount()
-    button().click()
-    history.pushState({}, '', '/watch?v=second')
-    let video: Element
-    let videoParent: Element
+  it('reports not ready without a player', () => {
+    $('#movie_player').remove()
 
-    const { stale } = restampPlayer((fresh) => {
-      video = fresh.querySelector('video')!
-      videoParent = video.parentElement!
-      video.remove()
-    })
-    mount()
-
-    expect(markedIn(stale)).toBe(0)
-    expect(marks()).toEqual([])
-    expect(pressedStates()).toEqual(['false'])
-
-    videoParent!.append(video!)
-    await vi.waitFor(() => expect(marks()).toEqual(STICKY_MARKS), WAIT)
-    expect(pressedStates()).toEqual(['true'])
+    expect(mount()).toBe(false)
   })
 
-  it('keeps sticky wanted while a part of the same player is briefly missing', async () => {
-    mount()
-    button().click()
+  it.each([
+    [0, null],
+    [24, null],
+    [25, { height: '559px', gap: '1px' }],
+    [124, { height: '460px', gap: '100px' }],
+    [COMPACT_AT, { height: '262px', gap: '298px' }],
+    [2000, { height: '262px', gap: '298px' }],
+  ])('at scroll position %i sizes the player to %j', async (y, expected) => {
+    await mountEnabled()
+
+    scrollTo(y)
+
+    expect(marks()).toEqual(expected ? NORMAL_MARKS : [])
+    if (expected) expect(box($('#player'))).toEqual(expected)
+  })
+
+  it('reserves the lost height without touching the margin of the player', async () => {
+    await mountEnabled()
+
+    scrollTo(124)
+
+    const spacer = $('#player').nextElementSibling!
+    expect(spacer.hasAttribute('data-ytr-sticky-spacer')).toBe(true)
+    expect($('#player').style.marginBottom).toBe('')
+  })
+
+  it('grows with the scroll on the way up and releases at the top', async () => {
+    await mountEnabled()
+    const before = $('ytd-watch-flexy').innerHTML
+    scrollDown()
+
+    scrollTo(124)
+    expect(box($('#player'))).toEqual({ height: '460px', gap: '100px' })
+
+    scrollToTop()
+    expect(marks()).toEqual([])
+    expect($('ytd-watch-flexy').innerHTML).toBe(before)
+  })
+
+  it('pins at once on a page that is already scrolled', async () => {
+    scrollY = 124
+
+    await mountEnabled()
+
+    expect(box($('#player'))).toEqual({ height: '460px', gap: '100px' })
+  })
+
+  it('measures under the masthead', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(64)
+    document.body.insertAdjacentHTML(
+      'afterbegin',
+      '<ytd-masthead id="masthead"></ytd-masthead>',
+    )
+    await mountEnabled()
+
+    scrollTo(SLOT_TOP - 64)
+    expect(marks()).toEqual([])
+    scrollTo(SLOT_TOP - 63)
+    expect(marks()).toEqual(NORMAL_MARKS)
+  })
+
+  it('updates once per frame however many scroll events arrive', async () => {
+    await mountEnabled()
+
+    scrollY = 124
+    window.dispatchEvent(new Event('scroll'))
+    scrollY = 224
+    window.dispatchEvent(new Event('scroll'))
+
+    expect(frames).toHaveLength(1)
+    nextFrame()
+    expect(box($('#player')).height).toBe('360px')
+  })
+
+  it('changes nothing when a part of the player is missing, and pins once it arrives', async () => {
+    await mountEnabled()
     const video = $('video')
-    const videoParent = video.parentElement!
-
+    const parent = video.parentElement!
     video.remove()
-    navigate('/watch?v=second')
-    expect(marks()).toEqual([])
-    expect(isStickyPlayerOn()).toBe(true)
 
-    videoParent.append(video)
-    await vi.waitFor(() => expect(marks()).toEqual(STICKY_MARKS), WAIT)
-    expect(pressedStates()).toEqual(['true'])
+    scrollDown()
+    expect(marks()).toEqual([])
+
+    parent.append(video)
+    await vi.waitFor(() => expect(marks()).toEqual(NORMAL_MARKS), WAIT)
   })
 
-  it('follows a replaced video element', () => {
-    mount()
-    button().click()
-    const stale = $('video')
+  it.each([
+    [124, { height: '460px', gap: '100px' }],
+    [2000, { height: '262px', gap: '298px' }],
+  ])(
+    'at scroll position %i sizes the Theater player like the Normal one',
+    async (y, expected) => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1332)
+      enterTheater()
+      await mountEnabled()
 
+      scrollTo(y)
+
+      expect(marks()).toEqual(THEATER_MARKS)
+      expect(box($('#full-bleed-container'))).toEqual(expected)
+    },
+  )
+
+  it('keeps the natural height in a narrow layout without Theater', async () => {
+    $('ytd-watch-flexy').setAttribute('full-bleed-player', '')
+    $('#player-full-bleed-container').append($('#player-container'))
+    await mountEnabled()
+
+    scrollDown()
+
+    expect(marks()).toEqual(THEATER_MARKS)
+    expect(box($('#full-bleed-container'))).toEqual({
+      height: `${PLAYER_HEIGHT}px`,
+      gap: '0px',
+    })
+  })
+
+  it('moves between the Normal and Theater boxes while pinned', async () => {
+    await mountEnabled()
+    scrollDown()
+
+    enterTheater()
+    await vi.waitFor(
+      () => expect(slot().nextElementSibling).toBe($('#full-bleed-container')),
+      WAIT,
+    )
+    scrollDown()
+    expect(marks()).toEqual(THEATER_MARKS)
+
+    leaveTheater()
+    await vi.waitFor(
+      () => expect(slot().nextElementSibling).toBe($('#player')),
+      WAIT,
+    )
+    scrollDown()
+    expect(marks()).toEqual(NORMAL_MARKS)
+  })
+
+  it('asks YouTube to resize the video again only after a resize while pinned', async () => {
+    await mountEnabled()
+    const resized = vi.fn()
+    window.addEventListener('resize', resized, { signal: controller.signal })
+    scrollDown()
+    scrollToTop()
+    expect(resized).not.toHaveBeenCalled()
+
+    scrollDown()
+    window.dispatchEvent(new Event('resize'))
+    scrollToTop()
+
+    expect(resized).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['fullscreen', 'ytd-watch-flexy', 'fullscreen'],
+    ['the miniplayer', 'ytd-app', 'miniplayer-is-active'],
+  ])(
+    'suspends in %s and reevaluates afterwards',
+    async (_name, target, attribute) => {
+      await mountEnabled()
+      scrollDown()
+
+      $(target).setAttribute(attribute, '')
+      await vi.waitFor(() => expect(slot()).toBeNull(), WAIT)
+      expect(marks()).toEqual([])
+
+      $(target).removeAttribute(attribute)
+      await vi.waitFor(() => expect(slot()).not.toBeNull(), WAIT)
+      scrollDown()
+      expect(marks()).toEqual(NORMAL_MARKS)
+    },
+  )
+
+  it('starts over on the next video', async () => {
+    await mountEnabled()
+    scrollDown()
+    scrollY = 0
+
+    navigate('/watch?v=second')
+
+    expect(marks()).toEqual([])
+    expect(document.querySelectorAll('[data-ytr-sticky-slot]')).toHaveLength(1)
+  })
+
+  it('moves to the new player after YouTube replaces the page', async () => {
+    await mountEnabled()
+    scrollDown()
+    const stale = $('ytd-watch-flexy')
+
+    stale.replaceWith(freshWatchPage())
+    mount()
+    scrollDown()
+
+    expect(stale.querySelectorAll('[data-ytr-sticky]')).toHaveLength(0)
+    expect(marks()).toEqual(NORMAL_MARKS)
+  })
+
+  it('follows a replaced video element', async () => {
+    await mountEnabled()
+    scrollDown()
+    const stale = $('video')
     stale.replaceWith(stale.cloneNode())
     $('video').removeAttribute('data-ytr-sticky')
+
     mount()
 
     expect(stale.hasAttribute('data-ytr-sticky')).toBe(false)
-    expect(marks()).toEqual(STICKY_MARKS)
+    expect(marks()).toEqual(NORMAL_MARKS)
   })
 
-  it('drops a pending Theater exit that belongs to the old player', async () => {
-    fakeTheaterMode().turnOn()
-    mount()
-    press()
-
-    restampPlayer()
-    mount()
-    await observersToRun()
-
-    expect(isStickyPlayerOn()).toBe(false)
-    expect(marks()).toEqual([])
-  })
-})
-
-describe('sticky player when only the controls are replaced', () => {
-  const controlsGroup = () => $('.ytp-right-controls')
-
-  function freshControls() {
-    const fresh = controlsGroup().cloneNode(true) as HTMLElement
-    fresh.querySelector('[data-ytr-sticky-player]')?.remove()
-    return fresh
-  }
-
-  function expectOnePressedButtonAndCurrentMarks() {
-    expect(pressedStates()).toEqual(['true'])
-    expect(button().nextElementSibling).toBe($('.ytp-size-button'))
-    expect(marks()).toEqual(STICKY_MARKS)
-    button().click()
-    expect(marks()).toEqual([])
-  }
-
-  it('keeps one pressed button when they are swapped after the mount and the navigation then finishes', () => {
-    mount()
-    history.pushState({}, '', '/watch?v=second')
-    mount()
-    button().click()
-
-    controlsGroup().replaceWith(freshControls())
-    document.dispatchEvent(new Event('yt-navigate-finish'))
-
-    expectOnePressedButtonAndCurrentMarks()
-  })
-
-  it('places the button when the new controls arrive after the navigation finished', async () => {
-    mount()
-    button().click()
-    const fresh = freshControls()
-    const chrome = controlsGroup().parentElement!
-    controlsGroup().remove()
-    document.dispatchEvent(new Event('yt-navigate-finish'))
-
-    chrome.append(fresh)
-
-    await vi.waitFor(() => expect(buttons()).toHaveLength(1), WAIT)
-    expectOnePressedButtonAndCurrentMarks()
-  })
-
-  it.each([
-    ['the controls group', '.ytp-right-controls'],
-    ['a parent of the controls', '.ytp-chrome-bottom'],
-  ])(
-    'restores the button when %s is replaced while waiting for Theater',
-    async (_title, selector) => {
-      const theater = $('.ytp-size-button')
-      theater.remove()
-      mount()
-      button().click()
-      const stale = $(selector)
-      const fresh = stale.cloneNode(true) as HTMLElement
-      fresh.querySelector('[data-ytr-sticky-player]')!.remove()
-
-      stale.replaceWith(fresh)
-
-      await vi.waitFor(() => expect(buttons()).toHaveLength(1), WAIT)
-      $('.ytp-fullscreen-button').before(theater)
-      await vi.waitFor(() =>
-        expect(button().nextElementSibling).toBe(theater),
-      WAIT,
-    )
-      expectOnePressedButtonAndCurrentMarks()
-    },
-  )
-
-  it('catches a Theater button added after an empty controls group replaced another', async () => {
-    const theater = $('.ytp-size-button')
-    const empty = controlsGroup().cloneNode(false) as HTMLElement
-    controlsGroup().replaceWith(empty)
-    mount()
-    const replacement = empty.cloneNode(false) as HTMLElement
-
-    empty.replaceWith(replacement)
-    await observersToRun()
-    replacement.append(theater)
-
-    await vi.waitFor(() => expect(buttons()).toHaveLength(1), WAIT)
-    expect(button().nextElementSibling).toBe(theater)
-  })
-
-  it('still promotes the button after controls that were rendered late', async () => {
-    const controls = controlsGroup()
-    const chrome = controls.parentElement!
-    const theater = $('.ytp-size-button')
-    theater.remove()
-    controls.remove()
-    mount()
-
-    chrome.append(controls)
-    await vi.waitFor(() => expect(buttons()).toHaveLength(1), WAIT)
-    $('.ytp-fullscreen-button').before(theater)
-
-    await vi.waitFor(
-      () => expect(button().nextElementSibling).toBe(theater),
-      WAIT,
-    )
-  })
-})
-
-describe('sticky player button placement', () => {
-  function removeTheaterButton() {
-    const theater = $('.ytp-size-button')
-    theater.remove()
-    return theater
-  }
-
-  it('moves before Theater when Theater is rendered after the fallback', async () => {
-    const theater = removeTheaterButton()
-    mount()
-    const placed = button()
-
-    placed.before(theater)
-
-    await vi.waitFor(
-      () => expect(placed.nextElementSibling).toBe(theater),
-      WAIT,
-    )
-    expect(buttons()).toEqual([placed])
-  })
-
-  it('moves the same button to the Theater group instead of adding one', () => {
-    const theater = removeTheaterButton()
-    mount()
-    const placed = button()
-    const otherGroup = document.createElement('div')
-    $('.ytp-right-controls').append(otherGroup)
-    otherGroup.append(theater)
-
-    mount()
-
-    expect(buttons()).toEqual([placed])
-    expect(placed.nextElementSibling).toBe(theater)
-    placed.click()
-    expect(marks()).toEqual(STICKY_MARKS)
-  })
-
-  it('ignores the controls of another player', async () => {
-    const controls = $('.ytp-right-controls')
-    const chrome = controls.parentElement!
-    controls.remove()
-    document.body.insertAdjacentHTML(
-      'beforeend',
-      '<div class="html5-video-player"><button class="ytp-size-button"></button></div>',
-    )
-
-    mount()
-    expect(buttons()).toEqual([])
-
-    chrome.append(controls)
-    await vi.waitFor(() => expect(buttons()).toHaveLength(1), WAIT)
-    expect($('#movie_player').contains(button())).toBe(true)
-  })
-
-  it('stops waiting for the controls after leaving the watch page', async () => {
-    const controls = $('.ytp-right-controls')
-    const chrome = controls.parentElement!
-    controls.remove()
-    mount()
+  it('releases the player and stops observing outside the watch page', async () => {
+    await mountEnabled()
+    scrollDown()
 
     navigate('/')
-    chrome.append(controls)
-    await observersToRun()
-
-    expect(buttons()).toEqual([])
-  })
-})
-
-describe('sticky player shortcut', () => {
-  it('toggles on the watch page', () => {
-    mount()
-
-    press()
-    expect(marks()).toEqual(STICKY_MARKS)
-    press()
-    expect(marks()).toEqual([])
-  })
-
-  it.each([
-    ['Caps Lock', { key: 'S' }],
-    ['a Cyrillic layout', { key: 'ы' }],
-  ])('toggles with %s, since it matches the physical key', (_title, init) => {
-    mount()
-
-    press(init)
-
-    expect(marks()).toEqual(STICKY_MARKS)
-  })
-
-  it('ignores another physical key that types an s', () => {
-    mount()
-
-    press({ key: 's', code: 'Semicolon' })
 
     expect(marks()).toEqual([])
+    expect(slot()).toBeNull()
   })
 
-  it.each(['ctrlKey', 'metaKey', 'altKey', 'shiftKey', 'isComposing', 'repeat'])(
-    'is ignored with %s',
-    (flag) => {
-      mount()
-
-      press({ [flag]: true })
-
-      expect(marks()).toEqual([])
-    },
-  )
-
-  it.each([
-    '<input>',
-    '<textarea></textarea>',
-    '<select></select>',
-    '<div contenteditable="true"></div>',
-  ])('is ignored when typed in %s', (html) => {
-    mount()
-    document.body.insertAdjacentHTML('beforeend', html)
-
-    press({}, document.body.lastElementChild!)
-
-    expect(marks()).toEqual([])
-  })
-
-  it('is ignored outside the watch page', () => {
-    mount()
-    history.pushState({}, '', '/results?search_query=a')
-
-    press()
-
-    expect(marks()).toEqual([])
-  })
-
-  it('does not throw without #player', () => {
-    mount()
-    $('#player').remove()
-
-    expect(() => press()).not.toThrow()
-    expect(isStickyPlayerOn()).toBe(false)
-  })
-
-  it('is not registered before the feature mounts', () => {
-    press()
-
-    expect(marks()).toEqual([])
-  })
-})
-
-describe('sticky player abort', () => {
-  it('removes the button, reverts the player and unbinds the shortcut', () => {
+  it('is mounted once and restores the page on abort', async () => {
     const before = document.body.innerHTML
+    await mountEnabled()
     mount()
-    button().click()
+    scrollDown()
+    expect(document.querySelectorAll('[data-ytr-sticky-slot]')).toHaveLength(1)
 
     controller.abort()
-    press()
 
     expect(document.body.innerHTML).toBe(before)
-    expect(isStickyPlayerOn()).toBe(false)
   })
 
-  it('does not mount with an aborted signal', () => {
-    controller.abort()
+  it.each([
+    ['Normal', () => {}, '#cinematics'],
+    ['Theater', enterTheater, '#full-bleed-container #cinematics'],
+  ])(
+    'hides the ambient glow while pinned in %s',
+    async (_name, prepare, glow) => {
+      const style = document.createElement('style')
+      style.textContent = STYLES
+      document.head.append(style)
+      prepare()
+      if (!document.querySelector(glow)) {
+        $('#cinematics-full-bleed-container').append($('#cinematics'))
+      }
+      await mountEnabled()
 
-    expect(mount()).toBe(false)
-    expect(buttons()).toEqual([])
-  })
+      scrollDown()
+      expect(getComputedStyle($(glow)).visibility).toBe('hidden')
+      style.remove()
+    },
+  )
 })
