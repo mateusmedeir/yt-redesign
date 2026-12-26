@@ -418,15 +418,11 @@ describe('comments feature on the watch fixture', () => {
         countWrites++
       },
     })
-    let passTriggered = false
-    const passWatcher = new MutationObserver(() => {
-      passTriggered = true
-    })
-    passWatcher.observe(threadList(), { childList: true })
-
-    threadList().appendChild(document.createElement('div'))
-    await vi.waitFor(() => expect(passTriggered).toBe(true), WAIT)
-    passWatcher.disconnect()
+    await afterMutations(
+      threadList(),
+      () => threadList().appendChild(document.createElement('div')),
+      { childList: true },
+    )
 
     expect(countWrites).toBe(0)
   })

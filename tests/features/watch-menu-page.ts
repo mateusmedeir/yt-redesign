@@ -1,4 +1,3 @@
-
 import watchMenu from '../../src/features/watch-menu'
 import { readFixture, loadPage, parseHtml } from '../page'
 import { afterMutations } from '../wait'
