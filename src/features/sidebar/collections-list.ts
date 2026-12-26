@@ -2,29 +2,36 @@ import { pageState, triggerObserver } from '../../utils/page-state'
 import { readStoredCollections } from '../collections/state'
 import { createEndpoint } from './endpoint'
 
+interface CollectionsListOptions {
+  role?: 'menuitem'
+  onSelect?: () => void
+}
+
 export function insertAsideCollectionsContent(
   collectionsContent: Element,
   signal?: AbortSignal,
-): void {
-  const collectionsList = readStoredCollections()
+  options: CollectionsListOptions = {},
+): number {
+  const names = Object.keys(readStoredCollections() ?? {})
 
-  if (collectionsList) {
-    Object.keys(collectionsList).forEach((key) => {
-      const collectionButton = createEndpoint(
-        '/feed/subscriptions',
-        key,
-        null,
-        null,
-        () => {
-          pageState.selectedCollection = key
-          pageState.url = null
-          triggerObserver()
-        },
-        true,
-        signal,
-      )
+  names.forEach((key) => {
+    const collectionButton = createEndpoint(
+      '/feed/subscriptions',
+      key,
+      null,
+      null,
+      () => {
+        options.onSelect?.()
+        pageState.selectedCollection = key
+        pageState.url = null
+        triggerObserver()
+      },
+      true,
+      signal,
+    )
+    if (options.role) collectionButton.setAttribute('role', options.role)
 
-      collectionsContent.appendChild(collectionButton)
-    })
-  }
+    collectionsContent.appendChild(collectionButton)
+  })
+  return names.length
 }

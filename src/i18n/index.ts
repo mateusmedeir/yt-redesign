@@ -3,11 +3,19 @@ const CATALOG = {
     moreOptions: 'More options',
     back: 'Back',
     stickyOnScroll: 'Sticky on scroll',
+    collections: 'Collections',
+    showCollections: 'Show collections',
+    noCollectionsYet: 'No collections yet',
+    manageCollections: 'Manage collections',
   },
   pt: {
     moreOptions: 'Mais opções',
     back: 'Voltar',
     stickyOnScroll: 'Fixar ao rolar',
+    collections: 'Coleções',
+    showCollections: 'Mostrar coleções',
+    noCollectionsYet: 'Nenhuma coleção ainda',
+    manageCollections: 'Gerenciar coleções',
   },
 } as const
 

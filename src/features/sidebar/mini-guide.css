@@ -1,0 +1,57 @@
+:root {
+  --ytr-mini-guide-item-width: 48px;
+  --ytr-mini-guide-item-height: 40px;
+  --ytr-mini-guide-icon-size: 24px;
+}
+
+.ytr-mini-guide-entry {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--ytr-mini-guide-item-width, 48px);
+  height: var(--ytr-mini-guide-item-height, 40px);
+  margin-bottom: 2px;
+  border-radius: var(--ytr-sidebar-item-radius, 10px);
+}
+
+.ytr-mini-guide-entry .ytr-endpoint {
+  position: relative;
+  isolation: isolate;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: inherit;
+}
+
+.ytr-mini-guide-entry .ytr-endpoint__text {
+  display: none;
+}
+
+.ytr-mini-guide-entry .ytr-endpoint__icon,
+.ytr-mini-guide-entry .ytr-endpoint__a-icon {
+  width: var(--ytr-mini-guide-icon-size, 24px);
+  height: var(--ytr-mini-guide-icon-size, 24px);
+}
+
+.ytr-mini-guide-entry.ytr-flyout-anchor--open .ytr-endpoint:not(.ytr-endpoint--active),
+.ytr-mini-guide-entry .ytr-endpoint:focus-visible {
+  background-color: var(--yt-spec-endpoint-background);
+}
+
+.ytr-mini-guide-entry .ytr-endpoint:focus-visible,
+.ytr-mini-guide-entry:has(.ytr-mini-guide-entry__trigger:focus-visible) .ytr-endpoint {
+  outline: 2px solid var(--yt-spec-text-primary);
+  outline-offset: -2px;
+}
+
+.ytr-mini-guide-entry__trigger {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

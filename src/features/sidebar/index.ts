@@ -35,6 +35,7 @@ import {
   updateEndpointsState,
 } from './endpoint'
 import { openCollectionsTab } from './handoff'
+import { mountMiniGuide } from './mini-guide'
 
 type SectionName =
   | 'primary'
@@ -467,6 +468,8 @@ function createSession(drawer: Element, mountSignal: AbortSignal): Session {
 
 function mountSidebar({ signal }: FeatureContext): boolean {
   if (signal.aborted) return false
+
+  mountMiniGuide(signal)
 
   const drawer = q('aside.drawer', document, PROBE)
   if (!drawer) return false
