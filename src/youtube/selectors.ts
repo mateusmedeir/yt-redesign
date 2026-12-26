@@ -19,10 +19,7 @@ export const SELECTORS = {
     'ytd-guide-section-renderer > #items > *',
     'ytd-guide-section-renderer #items > *',
   ],
-  'aside.foxSections': [
-    'ytd-guide-renderer[fox-layout] #sections',
-    'ytd-guide-renderer #sections:has(> ytd-guide-section-renderer:only-child > #items > * a#endpoint[href="/feed/subscriptions"])',
-  ],
+  'aside.foxSections': ['ytd-guide-renderer[fox-layout] #sections'],
   'aside.entry': ['ytd-guide-entry-renderer'],
   'aside.entryLink': [
     'ytd-guide-entry-renderer a#endpoint',

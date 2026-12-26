@@ -867,3 +867,232 @@ describe('sidebar, degraded', () => {
     expect($$('a[collection]')).toHaveLength(0)
   })
 })
+
+describe('sidebar, fox layout', () => {
+  const guideItems = () =>
+    Array.from(
+      $('#sections #items').children,
+      (child) =>
+        (child as HTMLElement).dataset.ytrCollapsible ??
+        child.querySelector('a')!.title,
+    )
+  const subscriptionsItem = () =>
+    link('/feed/subscriptions').closest('#items > *')!
+
+  const FOX_FIXTURES: Record<Auth, DocumentFragment> = {
+    'logged-in': parseFixture('home/2026-12-26-logged-in.html'),
+    'logged-out': parseFixture('home/2026-12-26-logged-out.html'),
+  }
+
+  function loadFox(auth: Auth): void {
+    loadPage(FOX_FIXTURES[auth])
+  }
+
+  describe('signed in', () => {
+    beforeEach(() => {
+      loadFox('logged-in')
+    })
+
+    it('inserts Collections before Subscriptions and keeps the order YouTube ships', async () => {
+      await mounted()
+
+      expect(guideItems()).toEqual([
+        'Home',
+        'Shorts',
+        'You',
+        'collections',
+        'Subscriptions',
+        'More',
+      ])
+      expect(headerOf('collections').textContent).toBe('Collections')
+      expect(collapsible('collections').nextElementSibling).toBe(
+        subscriptionsItem(),
+      )
+    })
+
+    it('leaves the native sections visible and unmarked, channels included', async () => {
+      await mounted()
+
+      $$('#sections #items > :not([data-ytr-collapsible])').forEach((item) => {
+        expect(hidden(item)).toBe(false)
+        expect(item.hasAttribute('data-ytr-section')).toBe(false)
+      })
+      expect(container().hasAttribute('data-ytr-sidebar')).toBe(false)
+      expect($$('[data-ytr-hidden]')).toHaveLength(0)
+      expect($$('a[href^="/@channel-"]')).toHaveLength(7)
+      expect($$('[data-ytr-collapsible]')).toEqual([collapsible('collections')])
+    })
+
+    it('anchors on the link, whatever element holds it', async () => {
+      const plain = document.createElement('ytd-guide-entry-renderer')
+      const subscriptionsLink = link('/feed/subscriptions')
+      subscriptionsItem().replaceWith(plain)
+      plain.append(subscriptionsLink)
+
+      await mounted()
+
+      expect(collapsible('collections').nextElementSibling).toBe(plain)
+    })
+
+    it('toggles Collections and stores its state', async () => {
+      await mounted()
+
+      chevron('collections').click()
+
+      expect(isOpen('collections')).toBe(true)
+      await vi.waitFor(
+        async () =>
+          expect((await readSidebarCollapsibles()).collections).toBe(true),
+        WAIT,
+      )
+    })
+
+    it('is idempotent: same DOM, one Collections', async () => {
+      await mounted()
+      const html = document.body.innerHTML
+
+      mount()
+      mount()
+      await untilEarlierStorageReadsResolve()
+
+      expect(document.body.innerHTML).toBe(html)
+      expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(1)
+    })
+
+    it('builds Collections again when YouTube drops it from the guide', async () => {
+      await mounted()
+      const dropped = collapsible('collections')
+
+      await afterEarlierObserversRan(container(), () => dropped.remove())
+
+      await vi.waitFor(
+        () => expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(1),
+        WAIT,
+      )
+      expect(collapsible('collections')).not.toBe(dropped)
+      expect(collapsible('collections').nextElementSibling).toBe(
+        subscriptionsItem(),
+      )
+    })
+
+    it('builds Collections again when YouTube moves Subscriptions away from it', async () => {
+      await mounted()
+      const stale = collapsible('collections')
+
+      await afterEarlierObserversRan(container(), () =>
+        subscriptionsItem().after(stale),
+      )
+
+      await vi.waitFor(
+        () => expect(collapsible('collections')).not.toBe(stale),
+        WAIT,
+      )
+      expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(1)
+      expect(collapsible('collections').nextElementSibling).toBe(
+        subscriptionsItem(),
+      )
+    })
+
+    it('resets the collection filter when the native Subscriptions link is clicked', async () => {
+      await mounted()
+      pageState.url = location.href
+      link('/feed/subscriptions').addEventListener('click', (event) =>
+        event.preventDefault(),
+      )
+
+      link('/feed/subscriptions').click()
+
+      expect(pageState.url).toBeNull()
+      expect(document.querySelector('#trigger-observer')).not.toBeNull()
+    })
+
+    it.each([
+      ['ctrl', { ctrlKey: true }],
+      ['meta', { metaKey: true }],
+      ['shift', { shiftKey: true }],
+      ['middle', { button: 1 }],
+    ])('keeps the collection filter on a %s click of the native Subscriptions link', async (_, init) => {
+      await mounted()
+      pageState.url = location.href
+      link('/feed/subscriptions').addEventListener('click', (event) =>
+        event.preventDefault(),
+      )
+
+      link('/feed/subscriptions').dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, ...init }),
+      )
+
+      expect(pageState.url).toBe(location.href)
+    })
+
+    it('stops listening to the native Subscriptions link on abort', async () => {
+      await mounted()
+      controller.abort()
+      pageState.url = location.href
+      link('/feed/subscriptions').addEventListener('click', (event) =>
+        event.preventDefault(),
+      )
+
+      link('/feed/subscriptions').click()
+
+      expect(pageState.url).toBe(location.href)
+    })
+
+    it('restores the page on abort and mounts again afterwards', async () => {
+      const original = document.body.innerHTML
+      await mounted()
+
+      controller.abort()
+
+      expect(document.body.innerHTML).toBe(original)
+      controller = new AbortController()
+      await mounted()
+      expect(guideItems()).toContain('collections')
+    })
+
+    it('adds nothing without the Subscriptions link', async () => {
+      link('/feed/subscriptions').removeAttribute('href')
+      const html = document.body.innerHTML
+
+      mount()
+      await untilEarlierStorageReadsResolve()
+
+      expect(mount()).toBe(true)
+      expect(document.body.innerHTML).toBe(html)
+    })
+  })
+
+  describe('a classic guide still rendering', () => {
+    it('builds exactly one Collections and marks the sections once the rest arrives', async () => {
+      loadFixture('logged-in')
+      const rest = $$('#sections > ytd-guide-section-renderer').slice(1)
+      rest.forEach((item) => item.remove())
+
+      await mounted()
+      expect($$('[data-ytr-collapsible]')).toHaveLength(0)
+      await afterEarlierObserversRan(container(), () =>
+        container().append(...rest),
+      )
+
+      await vi.waitFor(
+        () => expect($$('[data-ytr-collapsible]')).toHaveLength(3),
+        WAIT,
+      )
+      expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(1)
+      expect(container().hasAttribute('data-ytr-sidebar')).toBe(true)
+    })
+  })
+
+  describe('signed out', () => {
+    it('adds nothing and leaves YouTube untouched', async () => {
+      loadFox('logged-out')
+      const html = document.body.innerHTML
+
+      mount()
+      await untilEarlierStorageReadsResolve()
+
+      expect(mount()).toBe(true)
+      expect(document.body.innerHTML).toBe(html)
+    })
+  })
+})

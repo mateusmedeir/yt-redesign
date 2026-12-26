@@ -174,13 +174,6 @@ describe('selector map', () => {
     expect(matches('aside.foxSections', q('aside.sectionsContainer')!)).toBe(fox)
   })
 
-  it('tells the fox layout by its single section when the fox-layout attribute is gone', () => {
-    load('2026-12-26-logged-in')
-    document.querySelector('ytd-guide-renderer')!.removeAttribute('fox-layout')
-
-    expect(matches('aside.foxSections', q('aside.sectionsContainer')!)).toBe(true)
-  })
-
   const insertedOnFocus: SelectorKey = 'header.searchInnerIcon'
 
   it.each([

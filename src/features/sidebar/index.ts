@@ -11,6 +11,7 @@ import {
 } from '../../storage/sidebar'
 import { icons } from '../../utils/assets'
 import { logger } from '../../utils/logger'
+import { pageState, triggerObserver } from '../../utils/page-state'
 import { observeUntil } from '../../utils/observe'
 import {
   createScope,
@@ -18,10 +19,21 @@ import {
   type Scope,
   setScopedAttribute,
 } from '../../utils/scope'
-import { PROBE, q, qAll, type QueryOptions } from '../../youtube/selectors'
+import { type Placement, placeElement } from '../../youtube/placement'
+import {
+  matches,
+  PROBE,
+  q,
+  qAll,
+  type QueryOptions,
+} from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
 import { insertAsideCollectionsContent } from './collections-list'
-import { createEndpoint, updateEndpointsState } from './endpoint'
+import {
+  createEndpoint,
+  isPlainLeftClick,
+  updateEndpointsState,
+} from './endpoint'
 import { openCollectionsTab } from './handoff'
 
 type SectionName =
@@ -31,6 +43,12 @@ type SectionName =
   | 'explore'
   | 'more'
   | 'report'
+
+export const COLLECTIONS_PLACEMENT: Placement = {
+  find: 'aside.subscriptionsLink',
+  climbTo: 'aside.guideItem',
+  position: 'before',
+}
 
 interface Part {
   scope: Scope
@@ -45,6 +63,8 @@ interface Session extends Scope {
   container: Element | null
   explore: Part | null
   subscriptions: (Part & { items: Element }) | null
+  collections: (Part & { collapsible: HTMLElement }) | null
+  layoutMark: Scope | null
 }
 
 let current: Session | null = null
@@ -70,14 +90,12 @@ function sectionTitle(section: Element): string {
   return q('aside.sectionTitle', section, PROBE)?.textContent?.trim() ?? ''
 }
 
-function insert(
+function buildCollapsible(
   session: Session,
   scope: Scope,
   name: SidebarCollapsibleName,
   header: HTMLElement,
   content: Node,
-  parent: Element,
-  before: ChildNode | null = null,
 ): HTMLElement {
   const collapsible = createCollapsible(header, content, {
     open: session.open![name],
@@ -88,8 +106,21 @@ function insert(
     },
   })
   collapsible.dataset.ytrCollapsible = name
-  parent.insertBefore(collapsible, before)
   scope.cleanups.push(() => collapsible.remove())
+  return collapsible
+}
+
+function insert(
+  session: Session,
+  scope: Scope,
+  name: SidebarCollapsibleName,
+  header: HTMLElement,
+  content: Node,
+  parent: Element,
+  before: ChildNode | null = null,
+): HTMLElement {
+  const collapsible = buildCollapsible(session, scope, name, header, content)
+  parent.insertBefore(collapsible, before)
   return collapsible
 }
 
@@ -176,6 +207,25 @@ function hideSubscriptionsHeader(scope: Scope, items: Element): void {
     .forEach((header) => setScopedAttribute(scope, header, 'data-ytr-hidden'))
 }
 
+function createCollectionsHeader(signal: AbortSignal): HTMLElement {
+  return createEndpoint(
+    '/feed/channels',
+    'Collections',
+    icons.collections(),
+    icons.collectionsActive(),
+    openCollectionsTab,
+    false,
+    signal,
+  )
+}
+
+function createCollectionsContent(signal: AbortSignal): HTMLElement {
+  const content = document.createElement('div')
+  content.classList.add('yt-collections__content')
+  insertAsideCollectionsContent(content, signal)
+  return content
+}
+
 function buildSubscriptions(
   session: Session,
   section: Element,
@@ -191,25 +241,13 @@ function buildSubscriptions(
 
   const scope = createScope(session.signal)
   const { signal } = scope
-  const collectionsContent = document.createElement('div')
-  collectionsContent.classList.add('yt-collections__content')
-  insertAsideCollectionsContent(collectionsContent, signal)
-
   setScopedAttribute(scope, section, 'data-ytr-section', 'subscriptions')
   const collections = insert(
     session,
     scope,
     'collections',
-    createEndpoint(
-      '/feed/channels',
-      'Collections',
-      icons.collections(),
-      icons.collectionsActive(),
-      openCollectionsTab,
-      false,
-      signal,
-    ),
-    collectionsContent,
+    createCollectionsHeader(signal),
+    createCollectionsContent(signal),
     section,
   )
 
@@ -265,7 +303,101 @@ function markSections(session: Session, sections: Element[]): void {
     })
 }
 
+function isFoxGuide(container: Element): boolean {
+  return matches('aside.foxSections', container)
+}
+
+function isBeforeSubscriptions(collapsible: Element): boolean {
+  const next = collapsible.nextElementSibling
+  return (
+    !!next &&
+    matches('aside.guideItem', next) &&
+    !!q('aside.subscriptionsLink', next, PROBE)
+  )
+}
+
+function buildFoxCollections(
+  session: Session,
+  container: Element,
+): Session['collections'] {
+  const subscriptionsLink = q('aside.subscriptionsLink', container, PROBE)
+  if (!subscriptionsLink || !q('aside.youLink', container, PROBE)) return null
+
+  const scope = createScope(session.signal)
+  const collapsible = buildCollapsible(
+    session,
+    scope,
+    'collections',
+    createCollectionsHeader(scope.signal),
+    createCollectionsContent(scope.signal),
+  )
+  if (!placeElement(collapsible, COLLECTIONS_PLACEMENT, container)) {
+    scope.dispose()
+    return null
+  }
+  subscriptionsLink.addEventListener(
+    'click',
+    (event) => {
+      if (!isPlainLeftClick(event)) return
+      pageState.url = null
+      triggerObserver()
+    },
+    { signal: scope.signal },
+  )
+  return {
+    scope,
+    mustStayInGuide: [collapsible, subscriptionsLink],
+    built: true,
+    collapsible,
+  }
+}
+
+function syncFoxCollections(
+  session: Session,
+  container: Element,
+): { addedEndpoints: boolean } {
+  session.collections = keepIfIntact(session.collections, container)
+  if (session.collections && !isBeforeSubscriptions(session.collections.collapsible)) {
+    session.collections.scope.dispose()
+    session.collections = null
+  }
+  if (session.collections) return { addedEndpoints: false }
+
+  session.collections = buildFoxCollections(session, container)
+  return { addedEndpoints: !!session.collections }
+}
+
+function syncLayoutMark(
+  session: Session,
+  container: Element,
+  fox: boolean,
+): void {
+  if (fox) {
+    session.layoutMark?.dispose()
+    session.layoutMark = null
+  } else if (!session.layoutMark) {
+    session.layoutMark = createScope(session.signal)
+    setScopedAttribute(session.layoutMark, container, 'data-ytr-sidebar')
+  }
+}
+
+function dropParts(...parts: (Part | null)[]): void {
+  parts.forEach((part) => part?.scope.dispose())
+}
+
 function reconcile(session: Session, container: Element) {
+  const fox = isFoxGuide(container)
+  syncLayoutMark(session, container, fox)
+
+  if (fox) {
+    dropParts(session.explore, session.subscriptions)
+    session.explore = null
+    session.subscriptions = null
+    return syncFoxCollections(session, container)
+  }
+
+  dropParts(session.collections)
+  session.collections = null
   const sections = qAll('aside.section', container, PROBE)
   syncExplore(session, container, sections)
   markSections(session, sections)
@@ -294,7 +426,6 @@ function build(session: Session, options: QueryOptions): boolean {
     return false
   }
 
-  setScopedAttribute(session, container, 'data-ytr-sidebar')
   session.container = container
   reconcile(session, container)
   keepInSync(session, container)
@@ -326,6 +457,8 @@ function createSession(drawer: Element, mountSignal: AbortSignal): Session {
     container: null,
     explore: null,
     subscriptions: null,
+    collections: null,
+    layoutMark: null,
   }
 }
 
