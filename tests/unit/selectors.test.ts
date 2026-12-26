@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setDebug } from '../../src/utils/logger'
 import {
-  resolveRoot,
+  resolveRoots,
   SELECTOR_META,
   type SelectorMeta,
   type SelectorRoute,
@@ -152,10 +152,8 @@ const sharesRoute = (child: SelectorMeta, parent: SelectorMeta) =>
   child.routes.includes('all') ||
   child.routes.some((route) => parent.routes.includes(route))
 
-const resolves = (key: SelectorKey) => {
-  const root = resolveRoot(key)
-  return !!root && !!q(key, root, PROBE)
-}
+const resolves = (key: SelectorKey) =>
+  resolveRoots(key).some((scope) => q(key, scope, PROBE) !== null)
 
 const requiredMisses = (route: SelectorRoute, areas: string[]) =>
   ALL_KEYS.filter(
@@ -187,22 +185,37 @@ describe('selector metadata', () => {
     expect(broken).toEqual([])
   })
 
-  it('resolveRoot() returns the given root for a key without parent', () => {
-    expect(resolveRoot('comments.section')).toBe(document)
+  it('resolveRoots() returns the given root for a key without parent', () => {
+    expect(resolveRoots('comments.section')).toEqual([document])
   })
 
-  it('resolveRoot() walks the parent chain down to the closest parent', () => {
+  it('resolveRoots() walks the parent chain down to every closest parent', () => {
     document.body.innerHTML = readFixture('watch/2026-11-28.html')
 
-    const toolbar = resolveRoot('comments.likeButton') as Element
-    const owner = toolbar.closest('#comment-container')!.parentElement!
+    const toolbars = resolveRoots('comments.likeButton') as Element[]
 
-    expect(toolbar.id).toBe('toolbar')
-    expect(matches('comments.thread', owner)).toBe(true)
+    expect(toolbars.length).toBeGreaterThan(1)
+    toolbars.forEach((toolbar) => {
+      expect(toolbar.id).toBe('toolbar')
+      expect(
+        matches('comments.thread', toolbar.closest('#comment-container')!.parentElement!),
+      ).toBe(true)
+    })
   })
 
-  it('resolveRoot() returns null when a parent is missing', () => {
-    expect(resolveRoot('comments.likeButton')).toBeNull()
+  it('resolveRoots() is empty when a parent is missing', () => {
+    expect(resolveRoots('comments.likeButton')).toEqual([])
+  })
+
+  it('resolves a key under any of several parents, not only the first', () => {
+    document.body.innerHTML = `
+      <ytd-comments id="comments">
+        <ytd-comment-thread-renderer id="empty"></ytd-comment-thread-renderer>
+        <ytd-comment-thread-renderer id="full"><div id="comment-container"><div id="toolbar"></div></div></ytd-comment-thread-renderer>
+      </ytd-comments>`
+
+    expect(resolveRoots('comments.threadToolbar')).toHaveLength(2)
+    expect(resolves('comments.threadToolbar')).toBe(true)
   })
 
   it.each([

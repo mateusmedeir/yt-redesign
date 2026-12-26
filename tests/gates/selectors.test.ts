@@ -2,76 +2,30 @@
 import { ESLint } from 'eslint'
 import { describe, expect, it } from 'vitest'
 
-const RULE = 'ytr/no-inline-youtube-selector'
+const RULE = 'ytr/no-raw-dom-query'
 
-const FORBIDDEN = [
+const BANNED = [
   "document.querySelector('#foo')",
-  "document.querySelectorAll('ytd-foo')",
-  "document['querySelector']('#foo')",
+  "el.querySelectorAll('.ytr-own')",
+  "el.closest('.yt-foo')",
+  "el.matches('input')",
   "document.getElementById('secondary-inner')",
-  "document.getElementById('ytr-own')",
   "document.getElementsByClassName('ytp-live')",
   "document.getElementsByTagName('video')",
-  "el.closest('.yt-foo')",
-  "el.matches('ytd-comment-thread-renderer')",
-  "el?.querySelector('.foo')",
-  "el.querySelector('p')",
-  "el.querySelector('input')",
-  "el.closest('input, textarea')",
-  "el.matches('input, .foo')",
-  "el.querySelector('.ytr-own, ytd-foo')",
-  "el.querySelector('.yt-results-filters-other')",
-  'declare const selector: string; el.querySelector(selector)',
-  'declare const id: string; el.querySelector(`#${id}`)',
-  'declare const hook: string; el.querySelector(`[${hook}]`)',
-  "const HOOK = 'data-other'; el.querySelector(`[${HOOK}]`)",
-  "const SELECTOR = 'ytd-foo'; el.querySelector(SELECTOR)",
-  "let selector = '.ytr-own'; el.querySelector(selector)",
-  "el.querySelector('.ytr-own ytd-foo')",
-  "el.querySelector('.yt-watch-comment #toolbar')",
-  "el.querySelector('.yt-watch-commentary')",
-  'declare const sel: string; el.querySelector(`.ytr-x ${sel}`)',
-  'declare const sel: string; el.querySelector(`.ytr-x[value=${sel}]`)',
-  "el.querySelector('[data-ytr-hook] + input')",
-  "el.querySelector('[data-ytr-hook]>#toolbar')",
-  "el.querySelector('.ytr-own .foo')",
-  "el.querySelector('.ytr-own:has(ytd-foo)')",
-  "el.querySelector('.ytr-own:not(#secondary)')",
-  "el.querySelector('.ytr-own:is(.ytr-other, .foo)')",
-  "el.querySelector(':scope > input')",
-  "el.querySelector('.ytr-own:nth-child(n):has(ytd-foo)')",
-  "el.querySelector('.ytr-own:nth-child(1 of ytd-foo)')",
-  'el.querySelector(\'.ytr-own [id="secondary"]\')',
-  'el.querySelector(\'.yt-watch-comment [id="toolbar"]\')',
-  'el.querySelector(\'[class~="ytd-foo"]\')',
-  'document[`querySelector`](\'#foo\')',
-  "document.getElementsByName('search_query')",
   "document.getElementsByTagNameNS('*', 'ytd-browse')",
-  "const SELECTOR = 'ytd-foo' as const; el.querySelector(SELECTOR)",
+  "document.getElementsByName('search_query')",
+  "el?.querySelector('.foo')",
+  "document['querySelector']('#foo')",
+  "document[`querySelector`]('#foo')",
+  'declare const selector: string; el.querySelector(selector)',
 ]
 
 const ALLOWED = [
-  "el.querySelector('.ytr-own')",
-  "el.querySelector('#ytr-own')",
-  "el.querySelector('[data-ytr-hook]')",
-  "el.querySelectorAll('a.ytr-endpoint')",
-  'declare const tab: string; el.querySelector(`.ytr-tabs input[value="${tab}"]`)',
-  "const HOOKS = { icon: 'data-ytr-icon' } as const; el.querySelector(`[${HOOKS.icon}]`)",
-  "const BUTTON = 'data-ytr-button'; el.querySelectorAll(`[${BUTTON}]`)",
-  "el.matches('input, textarea, select')",
-  "el.querySelector('.yt-collections__content')",
-  "el.querySelector('.yt-collection__header-manage button')",
-  "el.closest('.yt-watch-comment__expander')?.closest('.yt-watch-comment')",
-  "el.querySelectorAll('.yt-watch-tabs__option input')",
-  "el.querySelector('.yt-results-filters')",
-  "el.querySelector('.secondary__tabs')",
-  "el.querySelector('.ytr-tabs > input:checked:not(.ytr-off)')",
-  "el.querySelector(':scope > .ytr-own')",
-  "el.querySelector('.ytr-own:not(.ytr-a):not(.ytr-b)')",
-  "el.querySelector('.ytr-own:nth-child(2n+1)')",
-  "const HOOK = 'data-ytr-a' as const; el.querySelector(`[${HOOK}]`)",
-  "const HOOKS = { a: 'data-ytr-a' } satisfies object; el.querySelector(`[${HOOKS.a}]`)",
   "q('comments.section'); qAll('comments.thread', el); matches('comments.thread', el)",
+  "queryOwn('ytr-own', el); queryOwnAll('ytr-own', el); findClosestOwn(el, 'ytr-own')",
+  "queryHook('data-ytr-hook', el); queryHookAll('data-ytr-hook'); findClosestHook(el, 'data-ytr-hook')",
+  "el.matchesAll('x'); el.queryAll('x')",
+  "const matches = 1; matches + 1",
 ]
 
 const eslint = new ESLint({ ruleFilter: ({ ruleId }) => ruleId === RULE })
@@ -100,32 +54,33 @@ async function snippetsWhere(
   return snippets.filter((_, index) => lines.has(index + 1) === reported)
 }
 
-describe('inline YouTube selector gate (ESLint)', () => {
-  it('reports every inline YouTube query in src/features/', async () => {
-    expect(
-      await snippetsWhere(FORBIDDEN, 'src/features/a.ts', false),
-    ).toEqual([])
+describe('raw DOM query gate (ESLint)', () => {
+  it.each([
+    'src/features/a.ts',
+    'src/features/sidebar/a.ts',
+    'src/entrypoints/a.ts',
+    'src/entrypoints/youtube.content/a.ts',
+  ])('reports every raw DOM query in %s', async (filePath) => {
+    expect(await snippetsWhere(BANNED, filePath, false)).toEqual([])
   })
 
-  it.each(['src/entrypoints/a.ts', 'src/features/a.js'])(
-    'applies to %s',
-    async (filePath) => {
-      const query = "document.querySelector('#foo')"
+  it('applies to JavaScript files too', async () => {
+    const query = "document.querySelector('#foo')"
 
-      expect(await snippetsWhere([query], filePath, false)).toEqual([])
-    },
-  )
+    expect(await snippetsWhere([query], 'src/features/a.js', false)).toEqual([])
+  })
 
-  it('accepts own elements, legacy own classes and map helpers', async () => {
+  it('accepts the map, own-node and hook helpers', async () => {
     expect(await snippetsWhere(ALLOWED, 'src/features/a.ts', true)).toEqual([])
   })
 
   it.each([
     'src/youtube/selectors.ts',
+    'src/utils/dom.ts',
+    'src/utils/hooks.ts',
     'src/components/a.ts',
-    'src/utils/a.ts',
   ])('leaves %s alone', async (filePath) => {
-    expect(await snippetsWhere(FORBIDDEN, filePath, true)).toEqual([])
+    expect(await snippetsWhere(BANNED, filePath, true)).toEqual([])
   })
 
   it('cannot be silenced by an inline comment', async () => {
