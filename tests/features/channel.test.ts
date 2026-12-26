@@ -45,26 +45,19 @@ describe('channel hooks', () => {
     expect(channel.routes).toEqual(['channel'])
   })
 
-  it.each(Object.entries(HOOKS))('marks the %s', (hook, selector) => {
+  it('marks each header and tab element, and every tab bar, once', () => {
     expect(mount()).toBe(true)
 
-    const marked = hooked(hook)
-    expect(marked).toHaveLength(1)
-    expect(marked[0]!.matches(selector)).toBe(true)
-  })
+    const unmatched = Object.entries(HOOKS).filter(([hook, selector]) => {
+      const marked = hooked(hook)
+      return marked.length !== 1 || !marked[0]!.matches(selector)
+    })
+    expect(unmatched).toEqual([])
 
-  it('marks every tab bar of the tab group', () => {
-    mount()
-
-    const bars = hooked('tab-bar')
     const group = hooked('tab-group')[0]!
+    const bars = hooked('tab-bar')
     expect(bars.length).toBeGreaterThan(1)
     bars.forEach((bar) => expect(group.contains(bar)).toBe(true))
-  })
-
-  it('marks the actions as the child of the headline info', () => {
-    mount()
-
     expect(hooked('actions')[0]!.parentElement).toBe(hooked('headline-info')[0])
   })
 
