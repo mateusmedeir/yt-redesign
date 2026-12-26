@@ -115,6 +115,19 @@ export const SELECTOR_META = {
   'watchTabs.secondaryInner': { routes: ['watch'], auth: 'public', required: true },
   'watchTabs.liveBadge': { routes: ['watch'], auth: 'public', required: false },
   'searchFilters.container': { routes: ['results'], auth: 'public', required: true },
+  'channel.browse': { routes: ['channel'], auth: 'public', required: true },
+  'channel.header': { routes: ['channel'], auth: 'public', required: true, parent: 'channel.browse' },
+  'channel.pageHeader': { routes: ['channel'], auth: 'public', required: true, parent: 'channel.header' },
+  'channel.avatar': { routes: ['channel'], auth: 'public', required: true, parent: 'channel.pageHeader' },
+  'channel.headlineInfo': { routes: ['channel'], auth: 'public', required: true, parent: 'channel.pageHeader' },
+  'channel.title': { routes: ['channel'], auth: 'public', required: true, parent: 'channel.headlineInfo' },
+  'channel.description': { routes: ['channel'], auth: 'public', required: false, parent: 'channel.headlineInfo' },
+  'channel.attribution': { routes: ['channel'], auth: 'public', required: false, parent: 'channel.headlineInfo' },
+  'channel.actions': { routes: ['channel'], auth: 'public', required: true, parent: 'channel.headlineInfo' },
+  'channel.tabGroup': { routes: ['channel'], auth: 'public', required: true, parent: 'channel.browse' },
+  'channel.tabSlider': { routes: ['channel'], auth: 'public', required: true, parent: 'channel.tabGroup' },
+  'channel.tabBar': { routes: ['channel'], auth: 'public', required: true, parent: 'channel.tabGroup' },
+  'channel.searchTab': { routes: ['channel'], auth: 'public', required: false, parent: 'channel.tabGroup' },
 } as const satisfies Record<SelectorKey, SelectorMeta>
 
 function parentOf(key: SelectorKey): SelectorKey | undefined {
