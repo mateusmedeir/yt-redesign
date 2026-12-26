@@ -1,9 +1,7 @@
 type LegacyOwnClass =
   | `yt-collections__${string}`
-  | `yt-collection__${string}`
   | 'yt-watch-comment'
   | `yt-watch-comment__${string}`
-  | `yt-watch-tabs__${string}`
   | 'yt-results-filters'
   | 'secondary__tabs'
 

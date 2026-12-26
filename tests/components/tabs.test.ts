@@ -23,7 +23,7 @@ describe('selectTab', () => {
     expect(two!.checked).toBe(true)
   })
 
-  it('selects a value that needs escaping', () => {
+  it('selects a value containing quotes or brackets', () => {
     const root = document.createElement('div')
     root.append(
       createTabs({

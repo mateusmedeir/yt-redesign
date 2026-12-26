@@ -1,5 +1,5 @@
 const MESSAGE =
-  'Do not call raw DOM query methods here. Use q()/qAll()/matches() for YouTube, queryOwn()/findClosestOwn() for own nodes, or queryHook()/findClosestHook() for data-ytr-* hooks.'
+  'Do not call raw DOM query methods here. Use q()/qAll()/matches() for YouTube, queryOwn()/findClosestOwn() for own nodes, or queryHook()/queryHookAll() for data-ytr-* hooks.'
 
 const BANNED_METHODS = new Set([
   'querySelector',
