@@ -97,11 +97,9 @@ function buildCollapsible(
   name: SidebarCollapsibleName,
   header: HTMLAnchorElement | HTMLButtonElement,
   content: Node,
-  variant?: 'native',
 ): HTMLElement {
   const collapsible = createCollapsible(header, content, {
     open: session.open![name],
-    variant,
     signal: scope.signal,
     onToggle: (open) => {
       session.open = { ...session.open!, [name]: open }
@@ -333,7 +331,6 @@ function buildFoxCollections(
     'collections',
     createCollectionsHeader(scope.signal),
     createCollectionsContent(scope.signal),
-    'native',
   )
   if (!placeElement(collapsible, COLLECTIONS_PLACEMENT, container)) {
     scope.dispose()

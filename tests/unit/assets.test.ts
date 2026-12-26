@@ -12,7 +12,6 @@ const ICON_FILES: Record<keyof typeof icons, string> = {
   arrowDown: 'arrow-down-icon.svg',
   calendar: 'calendar-icon.svg',
   check: 'check-icon.svg',
-  chevronUp: 'chevron-up-icon.svg',
   collections: 'collections-icon.svg',
   collectionsActive: 'collections-a-icon.svg',
   comments: 'comments-icon.svg',

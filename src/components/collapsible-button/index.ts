@@ -1,13 +1,11 @@
 import { createEndpoint, fillEndpoint } from '../../features/sidebar/endpoint'
 import { icons } from '../../utils/assets'
 import { notifyRouteRefresh } from '../../utils/page-state'
-import { enableLightTouch } from '../light-touch'
 
 const TOGGLE_HEADER_CLASS = 'ytr-endpoint--toggle'
 
 export interface CollapsibleOptions {
   open?: boolean
-  variant?: 'native'
   signal?: AbortSignal
   onToggle?: (open: boolean) => void
 }
@@ -19,62 +17,18 @@ function createChevron(): HTMLImageElement {
   return chevronIcon
 }
 
-type NativeHeader = HTMLAnchorElement | HTMLButtonElement
-
-function createNativeHeader(
-  header: NativeHeader,
-  toggles: HTMLElement[],
-): HTMLElement[] {
-  const chevron = document.createElement('img')
-  chevron.src = icons.chevronUp()
-  chevron.alt = ''
-  chevron.classList.add('ytr-collapsible__chevron')
-
-  if (!(header instanceof HTMLAnchorElement)) {
-    header.appendChild(chevron)
-    toggles.push(header)
-    return [header]
-  }
-
-  const trigger = document.createElement('button')
-  trigger.type = 'button'
-  trigger.classList.add('ytr-collapsible__chevron-button')
-  trigger.setAttribute('aria-label', header.textContent ?? '')
-  trigger.appendChild(chevron)
-  toggles.push(trigger)
-  return [header, trigger]
-}
-
 export function createCollapsible(
   header: HTMLElement,
   content: Node | null,
-  options?: CollapsibleOptions & { variant?: undefined },
-): HTMLDivElement
-export function createCollapsible(
-  header: NativeHeader,
-  content: Node | null,
-  options: CollapsibleOptions,
-): HTMLDivElement
-export function createCollapsible(
-  header: HTMLElement,
-  content: Node | null,
-  { open = false, variant, signal, onToggle }: CollapsibleOptions = {},
+  { open = false, signal, onToggle }: CollapsibleOptions = {},
 ): HTMLDivElement {
   const wrapper = document.createElement('div')
   wrapper.classList.add('ytr-collapsible')
 
-  const native = variant === 'native'
   const toggles: HTMLElement[] = []
   const headerRow = document.createElement('div')
   headerRow.classList.add('ytr-collapsible__header')
-
-  if (native) {
-    wrapper.classList.add('ytr-collapsible--native')
-    enableLightTouch(wrapper, signal)
-    headerRow.append(...createNativeHeader(header as NativeHeader, toggles))
-  } else {
-    headerRow.append(...createLegacyHeader(header, toggles))
-  }
+  headerRow.append(...createHeaderParts(header, toggles))
 
   const contentWrapper = document.createElement('div')
   contentWrapper.classList.add('ytr-collapsible__content')
@@ -105,7 +59,7 @@ export function createCollapsible(
   return wrapper
 }
 
-function createLegacyHeader(
+function createHeaderParts(
   header: HTMLElement,
   toggles: HTMLElement[],
 ): HTMLElement[] {

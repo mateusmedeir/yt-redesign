@@ -1,7 +1,6 @@
 import arrowDown from '../assets/icons/arrow-down-icon.svg?raw'
 import calendar from '../assets/icons/calendar-icon.svg?raw'
 import check from '../assets/icons/check-icon.svg?raw'
-import chevronUp from '../assets/icons/chevron-up-icon.svg?raw'
 import collectionsActive from '../assets/icons/collections-a-icon.svg?raw'
 import collections from '../assets/icons/collections-icon.svg?raw'
 import comments from '../assets/icons/comments-icon.svg?raw'
@@ -35,7 +34,6 @@ export const icons = {
   arrowDown: dataUrl(arrowDown),
   calendar: dataUrl(calendar),
   check: dataUrl(check),
-  chevronUp: dataUrl(chevronUp),
   collections: dataUrl(collections),
   collectionsActive: dataUrl(collectionsActive),
   comments: dataUrl(comments),

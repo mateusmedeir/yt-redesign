@@ -932,22 +932,22 @@ describe('sidebar, fox layout', () => {
       expect(collapsible('collections').nextElementSibling).toBe(plain)
     })
 
-    it('splits the native-style Collections row: link on icon and label, chevron button toggles', async () => {
+    it('builds the extension Collections row: link title, divider, chevron button', async () => {
       await mounted()
       const row = headerOf('collections')
       const wrapper = collapsible('collections')
       const trigger = wrapper.querySelector<HTMLButtonElement>(
-        '.ytr-collapsible__chevron-button',
+        '.ytr-collapsible__toggle',
       )!
 
-      expect(wrapper.classList).toContain('ytr-collapsible--native')
+      expect(row.parentElement?.className).toBe('ytr-collapsible__title')
+      expect(wrapper.querySelector('.ytr-collapsible__divider')).not.toBeNull()
       expect(row.tagName).toBe('A')
       expect(row.getAttribute('href')).toBe('/feed/channels')
       expect(row.hasAttribute('aria-expanded')).toBe(false)
       expect(trigger.getAttribute('type')).toBe('button')
       expect(trigger.getAttribute('aria-label')).toBe('Collections')
       expect(trigger.getAttribute('aria-expanded')).toBe('false')
-      expect(wrapper.querySelector('.ytr-collapsible__divider')).toBeNull()
 
       trigger.click()
       expect(trigger.getAttribute('aria-expanded')).toBe('true')
@@ -968,7 +968,7 @@ describe('sidebar, fox layout', () => {
       await mounted()
 
       collapsible('collections')
-        .querySelector<HTMLButtonElement>('.ytr-collapsible__chevron-button')!
+        .querySelector<HTMLButtonElement>('.ytr-collapsible__toggle')!
         .click()
 
       expect(isOpen('collections')).toBe(true)

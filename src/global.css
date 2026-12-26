@@ -25,6 +25,9 @@
     --ytr-text-value: rgba(255, 255, 255, 0.7);
     --ytr-switch-off-color: #e6e0e9;
     --ytr-sidebar-item-radius: 10px;
+    --ytr-collapsible-header-gap: 8px;
+    --ytr-collapsible-divider-height: 28px;
+    --ytr-collapsible-toggle-size: 40px;
 
     --ytr-background-color: #F1F1F1;
     --ytr-background-color-inverse: #0f0f0f;

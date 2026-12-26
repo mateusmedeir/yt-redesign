@@ -110,7 +110,7 @@ describe('collapsible', () => {
   const row = (wrapper: HTMLElement) =>
     wrapper.querySelector<HTMLElement>('.ytr-collapsible__header')!
 
-  it('keeps the legacy design: title, divider, then a chevron toggle, aria-expanded on the toggle and the toggle header only', () => {
+  it('builds the extension design: title, divider, then a chevron toggle, aria-expanded on the toggle and the toggle header only', () => {
     const header = createCollapsibleToggle({ title: 'Explore' })
     const wrapper = createCollapsible(header, content())
     const toggle = wrapper.querySelector<HTMLButtonElement>(
@@ -122,8 +122,6 @@ describe('collapsible', () => {
       'ytr-collapsible__divider',
       'ytr-collapsible__toggle',
     ])
-    expect(wrapper.classList).not.toContain('ytr-collapsible--native')
-    expect(wrapper.querySelector('.ytr-collapsible__chevron-button')).toBeNull()
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     expect(header.getAttribute('aria-expanded')).toBe('false')
 
@@ -143,36 +141,17 @@ describe('collapsible', () => {
     expect(wrapper.classList).not.toContain('ytr-collapsible--open')
   })
 
-  it('makes the whole native row the toggle when the header has no link', () => {
-    const header = createCollapsibleToggle({ title: 'Explore' })
-    const wrapper = createCollapsible(header, content(), { variant: 'native' })
-
-    expect(wrapper.classList).toContain('ytr-collapsible--native')
-    expect(Array.from(row(wrapper).children)).toEqual([header])
-    expect(header.querySelector('.ytr-collapsible__chevron')).not.toBeNull()
-    expect(header.getAttribute('aria-expanded')).toBe('false')
-
-    header.click()
-    expect(header.getAttribute('aria-expanded')).toBe('true')
-    expect(wrapper.classList).toContain('ytr-collapsible--open')
-  })
-
-  it('splits the native row into the link and a chevron button when the header is a link', () => {
+  it('toggles from the chevron button next to a link header and reports the new state', () => {
     const header = document.createElement('a')
     header.textContent = 'Collections'
     const onToggle = vi.fn()
-    const wrapper = createCollapsible(header, content(), {
-      variant: 'native',
-      onToggle,
-    })
+    const wrapper = createCollapsible(header, content(), { onToggle })
     const trigger = wrapper.querySelector<HTMLButtonElement>(
-      '.ytr-collapsible__chevron-button',
+      '.ytr-collapsible__toggle',
     )!
 
-    expect(Array.from(row(wrapper).children)).toEqual([header, trigger])
     expect(trigger.getAttribute('type')).toBe('button')
     expect(trigger.getAttribute('aria-label')).toBe('Collections')
-    expect(header.hasAttribute('aria-expanded')).toBe(false)
 
     header.click()
     expect(onToggle).not.toHaveBeenCalled()
