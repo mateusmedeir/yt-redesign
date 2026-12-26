@@ -153,48 +153,85 @@ describe('parity router', () => {
     expect(pageState.url).toBeNull()
   })
 
-  it('keeps retrying while the previous page is shown and mounts the channel once it is', async () => {
-    navigationEvent('yt-navigate-start')
-    visit('/@YouTube')
-    await render(HOME_PAGE + CHANNEL_PAGE)
+  const settle = () => vi.advanceTimersByTimeAsync(1100)
 
-    expect(mounts).toEqual([])
-    expect(pageState.url).toBeNull()
+  describe('with YouTube navigation events', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
 
-    await render(
-      '<ytd-browse page-subtype="home" hidden></ytd-browse><ytd-browse page-subtype="channels"></ytd-browse>',
-    )
+    afterEach(() => {
+      vi.useRealTimers()
+    })
 
-    expect(mounts).toEqual(['channel:channel'])
-    expect(pageState.url).toBe(CHANNEL_URL)
-  })
+    it('keeps retrying while the previous page is shown and mounts the channel once it is', async () => {
+      navigationEvent('yt-navigate-start')
+      visit('/@YouTube')
+      document.querySelector('#page-manager')!.innerHTML = HOME_PAGE + CHANNEL_PAGE
+      await vi.advanceTimersByTimeAsync(10)
 
-  it('concludes a channel URL with no channel page only after YouTube finished navigating', async () => {
-    navigationEvent('yt-navigate-start')
-    visit('/@YouTube/live')
-    await render(HOME_PAGE)
-    await mutate()
+      expect(mounts).toEqual([])
+      expect(pageState.url).toBeNull()
 
-    expect(pageState.url).toBeNull()
+      document.querySelector('#page-manager')!.innerHTML =
+        '<ytd-browse page-subtype="home" hidden></ytd-browse><ytd-browse page-subtype="channels"></ytd-browse>'
+      await vi.advanceTimersByTimeAsync(10)
 
-    navigationEvent('yt-navigate-finish')
+      expect(mounts).toEqual(['channel:channel'])
+      expect(pageState.url).toBe(CHANNEL_URL)
+    })
 
-    expect(mounts).toEqual([])
-    expect(pageState.url).toBe('https://www.youtube.com/@YouTube/live')
-  })
+    it('still mounts the channel when YouTube shows it after yt-navigate-finish', async () => {
+      navigationEvent('yt-navigate-start')
+      visit('/@YouTube')
+      document.querySelector('#page-manager')!.innerHTML = HOME_PAGE + CHANNEL_PAGE
+      await vi.advanceTimersByTimeAsync(10)
+      navigationEvent('yt-navigate-finish')
+      await vi.advanceTimersByTimeAsync(100)
 
-  it('ignores a finish that belongs to another URL', async () => {
-    navigationEvent('yt-navigate-start')
-    visit('/@YouTube')
-    await render(HOME_PAGE)
-    navigationEvent('yt-navigate-finish')
-    expect(pageState.url).toBe(CHANNEL_URL)
+      expect(mounts).toEqual([])
+      expect(pageState.url).toBeNull()
 
-    navigationEvent('yt-navigate-start')
-    visit('/@LofiGirl/live')
-    await mutate()
+      document.querySelector('#page-manager')!.innerHTML =
+        '<ytd-browse page-subtype="home" hidden></ytd-browse><ytd-browse page-subtype="channels"></ytd-browse>'
+      await settle()
 
-    expect(pageState.url).toBe(CHANNEL_URL)
+      expect(mounts).toEqual(['channel:channel'])
+      expect(pageState.url).toBe(CHANNEL_URL)
+    })
+
+    it('concludes a channel URL with no channel page only after YouTube finished navigating and settled', async () => {
+      navigationEvent('yt-navigate-start')
+      visit('/@YouTube/live')
+      document.querySelector('#page-manager')!.innerHTML = HOME_PAGE
+      await vi.advanceTimersByTimeAsync(10)
+      expect(pageState.url).toBeNull()
+
+      navigationEvent('yt-navigate-finish')
+      await vi.advanceTimersByTimeAsync(100)
+      expect(pageState.url).toBeNull()
+
+      await settle()
+
+      expect(mounts).toEqual([])
+      expect(pageState.url).toBe('https://www.youtube.com/@YouTube/live')
+    })
+
+    it('ignores a finish that belongs to another URL', async () => {
+      navigationEvent('yt-navigate-start')
+      visit('/@YouTube')
+      document.querySelector('#page-manager')!.innerHTML = HOME_PAGE
+      navigationEvent('yt-navigate-finish')
+      await settle()
+      expect(pageState.url).toBe(CHANNEL_URL)
+
+      navigationEvent('yt-navigate-start')
+      visit('/@LofiGirl/live')
+      document.querySelector('#page-manager')!.innerHTML = HOME_PAGE + ' '
+      await settle()
+
+      expect(pageState.url).toBe(CHANNEL_URL)
+    })
   })
 
   it('waits for the page element before mounting', async () => {

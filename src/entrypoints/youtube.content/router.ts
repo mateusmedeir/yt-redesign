@@ -10,6 +10,8 @@ import { pageState } from '../../utils/page-state'
 import { isChannelPath } from '../../youtube/routes'
 import { PROBE, q, type SelectorKey } from '../../youtube/selectors'
 
+const SETTLE_AFTER_FINISH_MS = 1000
+
 const inPath =
   (path: string) =>
   (url: string): boolean =>
@@ -62,10 +64,11 @@ export function startRouter(
     )
 
   let navigating = false
-  let finishedUrl: string | null = null
+  let settledUrl: string | null = null
+  let settleTimer: ReturnType<typeof setTimeout> | undefined
 
   const isSettled = (url: string, pageManager: Element): boolean =>
-    finishedUrl === url ||
+    settledUrl === url ||
     (!navigating && q('router.activePage', pageManager, PROBE) !== null)
 
   function handleNavigation(): void {
@@ -129,26 +132,39 @@ export function startRouter(
 
   observer.observe(document.body, { childList: true, subtree: true })
 
+  const handleSafely = (): void => {
+    try {
+      handleNavigation()
+    } catch (error) {
+      warnOncePerError(error)
+    }
+  }
+
   window.addEventListener(
     'yt-navigate-start',
     () => {
       navigating = true
-      finishedUrl = null
+      settledUrl = null
+      clearTimeout(settleTimer)
     },
     { signal },
   )
   window.addEventListener(
     'yt-navigate-finish',
     () => {
-      finishedUrl = location.href
-      try {
-        handleNavigation()
-      } catch (error) {
-        warnOncePerError(error)
-      }
+      const url = location.href
+      clearTimeout(settleTimer)
+      settleTimer = setTimeout(() => {
+        settledUrl = url
+        handleSafely()
+      }, SETTLE_AFTER_FINISH_MS)
+      handleSafely()
     },
     { signal },
   )
+  signal.addEventListener('abort', () => clearTimeout(settleTimer), {
+    once: true,
+  })
 
   return () => observer.disconnect()
 }
