@@ -1,4 +1,4 @@
-import { PROBE, q, type SelectorKey } from './selectors'
+import { PROBE, qAll, type SelectorKey } from './selectors'
 
 export type SelectorRoute =
   | 'all'
@@ -131,15 +131,16 @@ function ancestorsOf(key: SelectorKey): SelectorKey[] | null {
   return chain
 }
 
-export function resolveRoot(
+export function resolveRoots(
   key: SelectorKey,
   root: ParentNode = document,
-): ParentNode | null {
+): ParentNode[] {
   const ancestors = ancestorsOf(key)
-  if (!ancestors) return null
+  if (!ancestors) return []
 
-  return ancestors.reduce<ParentNode | null>(
-    (scope, ancestor) => scope && q(ancestor, scope, PROBE),
-    root,
+  return ancestors.reduce<ParentNode[]>(
+    (scopes, ancestor) =>
+      scopes.flatMap((scope) => qAll(ancestor, scope, PROBE)),
+    [root],
   )
 }

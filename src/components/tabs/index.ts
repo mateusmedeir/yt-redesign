@@ -5,6 +5,13 @@ export interface TabOption {
   onClick?: (event: MouseEvent) => void
 }
 
+export function selectTab(root: ParentNode, value: string): void {
+  const input = root.querySelector<HTMLInputElement>(
+    `.ytr-tabs input[value="${CSS.escape(value)}"]`,
+  )
+  if (input) input.checked = true
+}
+
 export function createTabs({
   name,
   options,

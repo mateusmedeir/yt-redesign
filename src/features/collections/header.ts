@@ -1,8 +1,9 @@
 import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
-import { createTabs } from '../../components/tabs'
+import { createTabs, selectTab } from '../../components/tabs'
 import { takeCollectionsPageHandoff } from '../../storage/handoff'
 import { icons } from '../../utils/assets'
+import { queryOwn } from '../../utils/dom'
 import { PROBE, q } from '../../youtube/selectors'
 import { createCollectionForm } from './form'
 import { openCollectionEditor, upsertCollectionCallback } from './list'
@@ -11,6 +12,7 @@ import { collectionsState, saveCollections } from './state'
 function createAddButton(dialog: HTMLDialogElement): HTMLButtonElement {
   return createButton({
     text: 'Create Collection',
+    className: 'ytr-collections__add-button',
     icon: icons.collections(),
     textSize: 'small',
     onclick: () => {
@@ -65,10 +67,7 @@ function createAddSection(signal?: AbortSignal): HTMLDivElement {
 }
 
 function checkTab(header: Element, tab: 'channels' | 'collections'): void {
-  const input = header.querySelector<HTMLInputElement>(
-    `.ytr-tabs input[value="${tab}"]`,
-  )
-  if (input) input.checked = true
+  selectTab(header, tab)
 }
 
 function applyHandoff(page: Element, header: Element): void {
@@ -90,9 +89,7 @@ export function collectionsPageHeader(
   const header = q('collections.headerContainer', wrapper, PROBE)
   if (!header) return false
 
-  const existingHeader = header.querySelector(
-    '.ytr-channel-collections__header',
-  )
+  const existingHeader = queryOwn('ytr-channel-collections__header', header)
   if (existingHeader) {
     checkTab(existingHeader, 'channels')
     applyHandoff(wrapper, existingHeader)

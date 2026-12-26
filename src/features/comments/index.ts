@@ -1,4 +1,5 @@
 import { icons } from '../../utils/assets'
+import { findClosestOwn, queryOwn, queryOwnAll } from '../../utils/dom'
 import { matches, PROBE, q, qAll } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
 import { parseReplyCount } from './parse'
@@ -132,8 +133,11 @@ function createReplyButtons({ replyButton }: CommentControls): HTMLDivElement {
 }
 
 function syncRepliesPill(comment: Element): void {
-  const pill = findToolbar(comment)?.querySelector('.yt-watch-comment__expander')
-  const pillCount = pill?.querySelector('.ytr-watch-comment__expander-count')
+  const toolbar = findToolbar(comment)
+  if (!toolbar) return
+
+  const pill = queryOwn('yt-watch-comment__expander', toolbar)
+  const pillCount = pill && queryOwn('ytr-watch-comment__expander-count', pill)
   if (!pill || !pillCount) return
 
   const repliesExpander = findRepliesExpander(comment)
@@ -149,9 +153,8 @@ function syncRepliesPill(comment: Element): void {
 function toggleReplies({ target }: Event): void {
   if (!(target instanceof Element)) return
 
-  const comment = target
-    .closest('.yt-watch-comment__expander')
-    ?.closest('.yt-watch-comment')
+  const expander = findClosestOwn(target, 'yt-watch-comment__expander')
+  const comment = expander && findClosestOwn(expander, 'yt-watch-comment')
   const repliesExpander = comment && findRepliesExpander(comment)
   if (!repliesExpander) return
 
@@ -190,7 +193,7 @@ function decorateComments(commentsWrapper: Element): void {
     .filter((comment) => !comment.classList.contains('yt-watch-comment'))
     .forEach(decorateComment)
 
-  commentsWrapper.querySelectorAll('.yt-watch-comment').forEach(syncRepliesPill)
+  queryOwnAll('yt-watch-comment', commentsWrapper).forEach(syncRepliesPill)
 }
 
 const observedWrappers = new WeakSet<Element>()

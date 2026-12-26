@@ -3,7 +3,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 
 import noExternalUrl from './eslint-rules/no-external-url.js'
-import noInlineYoutubeSelector from './eslint-rules/no-inline-youtube-selector.js'
+import noRawDomQuery from './eslint-rules/no-raw-dom-query.js'
 
 // Network gate: the extension makes no request unless the user turns it on, and
 // only src/remote/ may use the network. It reads the syntax tree, so a URL that
@@ -106,9 +106,9 @@ export default defineConfig(
     ],
     plugins: {
       ytr: {
-        rules: { 'no-inline-youtube-selector': noInlineYoutubeSelector },
+        rules: { 'no-raw-dom-query': noRawDomQuery },
       },
     },
-    rules: { 'ytr/no-inline-youtube-selector': 'error' },
+    rules: { 'ytr/no-raw-dom-query': 'error' },
   },
 )

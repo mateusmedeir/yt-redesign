@@ -1,5 +1,6 @@
 import { createButton } from '../../components/button'
 import { writeCollectionsPageHandoff } from '../../storage/handoff'
+import { queryOwn } from '../../utils/dom'
 import { pageState } from '../../utils/page-state'
 import { PROBE, q } from '../../youtube/selectors'
 import { redirectToEndpoint } from '../sidebar/endpoint'
@@ -70,15 +71,9 @@ function reuseSubscriptionsHeader(
   titleSpan: Element
   titleText: Element
 } | null {
-  const titleSpan = existingHeader.querySelector(
-    '.ytr-subscriptions__title-span',
-  )
-  const titleText = existingHeader.querySelector(
-    '.ytr-subscriptions__title-text',
-  )
-  const manageButton = existingHeader.querySelector(
-    '.ytr-subscriptions__manage-collection',
-  )
+  const titleSpan = queryOwn('ytr-subscriptions__title-span', existingHeader)
+  const titleText = queryOwn('ytr-subscriptions__title-text', existingHeader)
+  const manageButton = queryOwn('ytr-subscriptions__manage-collection', existingHeader)
   if (!titleSpan || !titleText || !manageButton) return null
 
   manageButton.replaceWith(createManageCollectionButton(selectedCollection))
@@ -94,7 +89,7 @@ export function subscriptionsPageHeader(): boolean {
   // A matched descendant of ytd-browse always has a parent element.
   const parent = wrapper.parentElement!
 
-  const existingHeader = parent.querySelector('.ytr-subscriptions__header')
+  const existingHeader = queryOwn('ytr-subscriptions__header', parent)
   const reused = existingHeader
     ? reuseSubscriptionsHeader(existingHeader, selectedCollection)
     : null

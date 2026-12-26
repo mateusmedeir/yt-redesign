@@ -1,3 +1,4 @@
+import { queryOwn, queryOwnAll } from '../../utils/dom'
 import { logger } from '../../utils/logger'
 import { PROBE, q } from '../../youtube/selectors'
 import { defineFeature } from '../types'
@@ -32,6 +33,7 @@ function createTabOptions(): HTMLUListElement {
 
     const tabOptionInput = document.createElement('input')
     tabOptionInput.type = 'radio'
+    tabOptionInput.classList.add('ytr-watch-tabs__input')
     tabOptionInput.name = watchTabs.name
     tabOptionInput.value = option.value
     Object.assign(tabOptionInput, { 'data-label': option.label })
@@ -56,10 +58,11 @@ function selectDefaultTab(): void {
 }
 
 function findTabInputs(secondaryTabs: Element): HTMLInputElement[] | null {
-  const inputs = secondaryTabs.querySelectorAll<HTMLInputElement>(
-    '.yt-watch-tabs__option input',
+  const inputs = queryOwnAll<HTMLInputElement>(
+    'ytr-watch-tabs__input',
+    secondaryTabs,
   )
-  return inputs.length >= watchTabs.options.length ? Array.from(inputs) : null
+  return inputs.length >= watchTabs.options.length ? inputs : null
 }
 
 function updateTabs(tabInputs: HTMLInputElement[]): boolean {
@@ -88,7 +91,7 @@ function createWatchTabs(
 }
 
 function mountWatchTabs(): boolean {
-  const secondaryTabs = document.querySelector('.secondary__tabs')
+  const secondaryTabs = queryOwn('secondary__tabs')
   if (secondaryTabs) {
     const tabInputs = findTabInputs(secondaryTabs)
     if (tabInputs) return updateTabs(tabInputs)

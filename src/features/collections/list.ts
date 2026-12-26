@@ -1,6 +1,7 @@
 import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
 import { icons } from '../../utils/assets'
+import { queryOwn, queryOwnAll } from '../../utils/dom'
 import { replaceEntry } from '../../utils/object'
 import { PROBE, q } from '../../youtube/selectors'
 import { insertAsideCollectionsContent } from '../sidebar/collections-list'
@@ -24,9 +25,7 @@ export function upsertCollectionCallback(): void {
     collectionsPageList(wrapper, true)
   }
 
-  const asideCollectionContent = document.querySelector(
-    '.ytr-collapsible__content .yt-collections__content',
-  )
+  const asideCollectionContent = queryOwn('yt-collections__content')
   if (asideCollectionContent) {
     asideCollectionContent.replaceChildren()
     insertAsideCollectionsContent(asideCollectionContent)
@@ -38,9 +37,10 @@ function manageButtonOf(
   scope: ParentNode,
   name: string,
 ): HTMLElement | null | undefined {
-  return Array.from(scope.querySelectorAll('.yt-collections__collection'))
-    .find((collection) => collection.getAttribute('collection-name') === name)
-    ?.querySelector<HTMLElement>('.yt-collection__header-manage button')
+  const collection = queryOwnAll('yt-collections__collection', scope).find(
+    (candidate) => candidate.getAttribute('collection-name') === name,
+  )
+  return collection && queryOwn<HTMLElement>('ytr-collection__manage-button', collection)
 }
 
 function focusCollectionControl(name: string | undefined): void {
@@ -48,7 +48,7 @@ function focusCollectionControl(name: string | undefined): void {
     name === undefined ? null : manageButtonOf(document, name)
   const control =
     manageButton ??
-    document.querySelector<HTMLElement>('.yt-collections__add-wrapper button')
+    queryOwn<HTMLElement>('ytr-collections__add-button')
   control?.focus()
 }
 
@@ -161,6 +161,7 @@ function createListItem(
 
   const collectionHeaderManageButton = createButton({
     text: 'Manage Collection',
+    className: 'ytr-collection__manage-button',
     textSize: 'small',
     onclick: (event) => {
       event.stopPropagation()
@@ -264,9 +265,7 @@ export function collectionsPageList(
   const { collections } = collectionsState
   if (!collections) return true
 
-  const existingCollections = wrapper.querySelector(
-    '.yt-collections__collections',
-  )
+  const existingCollections = queryOwn('yt-collections__collections', wrapper)
   if (existingCollections && !isUpdate) return true
 
   const container = q('collections.primaryContainer', wrapper, PROBE)

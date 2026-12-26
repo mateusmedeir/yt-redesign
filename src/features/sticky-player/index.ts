@@ -1,4 +1,6 @@
 import { icons } from '../../utils/assets'
+import { isEditableTarget } from '../../utils/dom'
+import { queryHookAll } from '../../utils/hooks'
 import { hasAddedNodes, observeAncestors, observeUntil } from '../../utils/observe'
 import { PROBE, q } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
@@ -32,8 +34,8 @@ function hasLayoutWithoutSticky(watchPage: Element): boolean {
   return LAYOUTS_WITHOUT_STICKY.some((name) => watchPage.hasAttribute(name))
 }
 
-function stickyButtons(): NodeListOf<HTMLButtonElement> {
-  return document.querySelectorAll(`[${BUTTON}]`)
+function stickyButtons(): HTMLButtonElement[] {
+  return queryHookAll<HTMLButtonElement>(BUTTON)
 }
 
 function isPending(current: StickySession): boolean {
@@ -293,15 +295,10 @@ function reconcile(mount: Mount): void {
   }
 }
 
-function isEditable(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  return target.isContentEditable || target.matches('input, textarea, select')
-}
-
 function onShortcut(event: KeyboardEvent): void {
   if (event.code !== 'KeyS') return
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-  if (event.isComposing || event.repeat || isEditable(event.target)) return
+  if (event.isComposing || event.repeat || isEditableTarget(event.target)) return
   if (!isWatchPage()) return
   toggleStickyPlayer()
 }
