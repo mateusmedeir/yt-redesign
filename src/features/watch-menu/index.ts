@@ -9,7 +9,6 @@ import {
   hasAddedNodes,
   observeAncestors,
   observeMutations,
-  observeUntil,
 } from '../../utils/observe'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q, qAll } from '../../youtube/selectors'
@@ -159,14 +158,13 @@ function recoverWhenStamped(
 ): void {
   const scope = createScope(mountSignal)
   recovery = scope
-  observeUntil(
-    (observer) =>
-      observer.observe(metadata, { childList: true, subtree: true }),
+  observeMutations(
+    metadata,
+    { childList: true, subtree: true },
     (records) => {
-      if (!hasAddedNodes(records)) return false
+      if (!hasAddedNodes(records)) return
       const anchors = anchorsIn(metadata)
       if (anchors) startSession(anchors, mountSignal)
-      return false
     },
     scope.signal,
   )

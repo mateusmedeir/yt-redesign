@@ -47,6 +47,18 @@ describe('createScope', () => {
     expect(scope.signal.aborted).toBe(true)
   })
 
+  it('does not run cleanups pushed after it was aborted by its parent', () => {
+    const parent = new AbortController()
+    parent.abort()
+    const scope = createScope(parent.signal)
+    const reverted: string[] = []
+
+    scope.cleanups.push(() => reverted.push('late'))
+    scope.dispose()
+
+    expect(reverted).toEqual([])
+  })
+
   it('disposes without aborting its parent', () => {
     const parent = new AbortController()
     const scope = createScope(parent.signal)

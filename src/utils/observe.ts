@@ -2,20 +2,6 @@ export function hasAddedNodes(records: readonly MutationRecord[]): boolean {
   return records.some((record) => record.addedNodes.length > 0)
 }
 
-export function observeMutations(
-  target: Node,
-  options: MutationObserverInit,
-  onMutation: MutationCallback,
-  signal: AbortSignal,
-): MutationObserver {
-  const observer = new MutationObserver(onMutation)
-  if (signal.aborted) return observer
-
-  observer.observe(target, options)
-  signal.addEventListener('abort', () => observer.disconnect(), { once: true })
-  return observer
-}
-
 export function observeAncestors(
   observer: MutationObserver,
   node: Element,
@@ -46,4 +32,20 @@ export function observeUntil(
   attach(observer)
   signal.addEventListener('abort', stop)
   return stop
+}
+
+export function observeMutations(
+  target: Node,
+  options: MutationObserverInit,
+  onMutation: (records: MutationRecord[]) => void,
+  signal: AbortSignal,
+): void {
+  observeUntil(
+    (observer) => observer.observe(target, options),
+    (records) => {
+      onMutation(records)
+      return false
+    },
+    signal,
+  )
 }

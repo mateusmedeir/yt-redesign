@@ -1,6 +1,7 @@
 import { icons } from '../../utils/assets'
 import { removeStyleProperty } from '../../utils/dom'
 import { setHook } from '../../utils/hooks'
+import { observeMutations } from '../../utils/observe'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q } from '../../youtube/selectors'
 import {
@@ -133,11 +134,12 @@ export function mountSettingsMenu(
     opener = null
   }
 
-  const contents = new MutationObserver(() => {
+  function onContentsChange(): void {
     sync()
     restoreFocus()
-  })
-  const visibility = new MutationObserver(() => {
+  }
+
+  function onVisibilityChange(): void {
     if (menu?.style.display === 'none') {
       opener = null
       if (view === 'main') return
@@ -154,14 +156,11 @@ export function mountSettingsMenu(
     ) {
       visibleRows(list)[0]?.focus()
     }
-  })
-  const player = new MutationObserver(sync)
+  }
 
   function releaseMenu(): void {
     menuScope?.dispose()
     menuScope = null
-    contents.disconnect()
-    visibility.disconnect()
     menu?.removeAttribute(VIEW)
     if (menu) removeStyleProperty(menu, CHEVRON_URL)
     list = null
@@ -175,8 +174,18 @@ export function mountSettingsMenu(
     menuScope = createScope(signal)
     const listening = { capture: true, signal: menuScope.signal }
     menu.style.setProperty(CHEVRON_URL, `url("${icons.settingsChevron()}")`)
-    contents.observe(menu, { childList: true, subtree: true })
-    visibility.observe(menu, { attributeFilter: ['style'] })
+    observeMutations(
+      menu,
+      { childList: true, subtree: true },
+      onContentsChange,
+      menuScope.signal,
+    )
+    observeMutations(
+      menu,
+      { attributeFilter: ['style'] },
+      onVisibilityChange,
+      menuScope.signal,
+    )
     menu.addEventListener('keydown', onKey, listening)
     menu.addEventListener('keyup', onKey, listening)
     menu.addEventListener('click', rememberOpener, listening)
@@ -197,13 +206,12 @@ export function mountSettingsMenu(
     organise(current)
   }
 
-  player.observe(moviePlayer, { childList: true })
+  observeMutations(moviePlayer, { childList: true }, sync, signal)
   const unsubscribeFromSwitches = subscribeToSwitches(sync)
   signal.addEventListener(
     'abort',
     () => {
       unsubscribeFromSwitches()
-      player.disconnect()
       if (list) restoreNativeRows(list)
       Object.values(rows).forEach((row) => row.remove())
       getSwitchRows().forEach((row) => row.remove())
