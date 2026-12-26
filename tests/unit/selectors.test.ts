@@ -26,6 +26,17 @@ const unresolved = (area: string) =>
     .filter((key) => key.startsWith(area))
     .filter((key) => !q(key, document, PROBE))
 
+const playerMenuOnly: SelectorKey[] = [
+  'player.settingsSubmenuHeader',
+  'player.settingsSleepTimerItem',
+  'player.settingsSubtitlesItem',
+  'player.settingsSpeedItem',
+  'player.settingsQualityItem',
+  'player.settingsAudioTrackItem',
+  'player.settingsAnnotationsItem',
+  'player.settingsAmbientItem',
+]
+
 describe('selector map', () => {
   let warn: ReturnType<typeof vi.spyOn>
   let debug: ReturnType<typeof vi.spyOn>
@@ -145,16 +156,15 @@ describe('selector map', () => {
     },
   )
 
-  it.each(['2026-12-13-player', '2026-12-13-theater'])(
-    'every player.* key resolves on the %s fixture',
-    (name) => {
+  it.each([
+    ['2026-12-13-player', playerMenuOnly],
+    ['2026-12-13-theater', playerMenuOnly],
+  ])(
+    'every player.* key resolves on the %s fixture, except the menu rows it does not open',
+    (name, absent) => {
       document.body.innerHTML = readFixture(`watch/${name}.html`)
 
-      const menuOnly = unresolved('player.settings').filter((key) =>
-        /(Item|SubmenuHeader)$/.test(key),
-      )
-
-      expect(unresolved('player.')).toEqual(menuOnly)
+      expect(unresolved('player.')).toEqual(absent)
     },
   )
 
@@ -275,6 +285,62 @@ describe('selector metadata', () => {
 
     expect(requiredMisses(route, areas)).toEqual([])
   })
+
+  it.each([
+    [
+      'watch/2026-11-29-player.html',
+      [
+        'player.app',
+        'player.theaterFullBleed',
+        'player.cinematics',
+        'player.settingsSubmenuHeader',
+        'player.settingsAudioTrackItem',
+        'player.settingsAmbientItem',
+      ],
+    ],
+    ['watch/2026-12-13-player.html', playerMenuOnly],
+    ['watch/2026-12-13-theater.html', ['player.container', ...playerMenuOnly]],
+    [
+      'watch/2026-12-13-settings-menu-en.html',
+      [
+        'player.app',
+        'player.watchPage',
+        'player.primaryInner',
+        'player.host',
+        'player.theaterFullBleed',
+        'player.container',
+        'player.containerInner',
+        'player.video',
+        'player.cinematics',
+        'player.settingsSubmenuHeader',
+      ],
+    ],
+    [
+      'watch/2026-12-13-settings-menu-pt.html',
+      [
+        'player.app',
+        'player.watchPage',
+        'player.primaryInner',
+        'player.host',
+        'player.theaterFullBleed',
+        'player.container',
+        'player.containerInner',
+        'player.video',
+        'player.cinematics',
+        'player.settingsSubmenuHeader',
+        'player.settingsAnnotationsItem',
+      ],
+    ],
+  ] as [string, SelectorKey[]][])(
+    'resolves every player.* key of %s through its parents, except the expected',
+    (name, absent) => {
+      document.body.innerHTML = readFixture(name)
+
+      expect(
+        ALL_KEYS.filter((key) => key.startsWith('player.') && !resolves(key)),
+      ).toEqual(absent)
+    },
+  )
 })
 
 describe('matches()', () => {
