@@ -44,6 +44,15 @@
   outline-offset: -2px;
 }
 
+[data-ytr-fox-mini-entry],
+[data-ytr-fox-mini-entry-link] {
+  border-radius: var(--ytr-sidebar-item-radius, 10px) !important;
+}
+
+[data-ytr-fox-mini-entry-decoration] {
+  display: none !important;
+}
+
 .ytr-mini-guide-entry__trigger {
   position: absolute;
   width: 1px;

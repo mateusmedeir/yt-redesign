@@ -4,6 +4,7 @@ import sidebar from '../../src/features/sidebar'
 import { updateEndpointsState } from '../../src/features/sidebar/endpoint'
 import { takeCollectionsPageHandoff } from '../../src/storage/handoff'
 import { pageState } from '../../src/utils/page-state'
+import { cloneWithoutHooks, collectHookNames } from '../hooks'
 import { loadPage, parseFixture } from '../page'
 import { WAIT } from '../wait'
 
@@ -129,7 +130,32 @@ describe('mini guide Collections entry', () => {
     await Promise.resolve()
 
     expect(ours()).toHaveLength(0)
+    expect(cloneWithoutHooks(rail).outerHTML).toBe(markup)
+  })
+
+  it('hooks the native fox rail entries and drops every hook on abort', async () => {
+    loadPage(MINI_GUIDE)
+    const rail = $('ytd-mini-guide-renderer')
+    const markup = rail.outerHTML
+    mount()
+    await Promise.resolve()
+
+    expect(document.querySelector('.ytr-light')).toBeNull()
+    expect(rail.hasAttribute('data-ytr-fox-mini-guide')).toBe(true)
+    expect(collectHookNames('data-ytr-fox-mini-entry', rail)).not.toHaveLength(0)
+
+    controller.abort()
+
+    expect(collectHookNames('data-ytr-fox', rail)).toEqual([])
     expect(rail.outerHTML).toBe(markup)
+  })
+
+  it('leaves the classic mini guide without hooks', async () => {
+    loadPage(CLASSIC)
+    mount()
+    await Promise.resolve()
+
+    expect(collectHookNames('data-ytr-fox')).toEqual([])
   })
 })
 

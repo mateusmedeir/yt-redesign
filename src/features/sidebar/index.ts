@@ -35,6 +35,7 @@ import {
   updateEndpointsState,
 } from './endpoint'
 import { openCollectionsTab } from './handoff'
+import { hookFoxSidebar, unhookFoxSidebar } from './native-hooks'
 import { mountMiniGuide } from './mini-guide'
 
 type SectionName =
@@ -66,6 +67,7 @@ interface Session extends Scope {
   subscriptions: (Part & { items: Element }) | null
   collections: (Part & { collapsible: HTMLElement }) | null
   layoutMark: Scope | null
+  foxHooks: Scope | null
 }
 
 let current: Session | null = null
@@ -381,6 +383,23 @@ function syncLayoutMark(
   }
 }
 
+function syncFoxHooks(
+  session: Session,
+  container: Element,
+  fox: boolean,
+): void {
+  if (!fox) {
+    session.foxHooks?.dispose()
+    session.foxHooks = null
+    return
+  }
+  if (!session.foxHooks) {
+    session.foxHooks = createScope(session.signal)
+    session.foxHooks.cleanups.push(() => unhookFoxSidebar(container))
+  }
+  hookFoxSidebar(container)
+}
+
 function dropParts(...parts: (Part | null)[]): void {
   parts.forEach((part) => part?.scope.dispose())
 }
@@ -388,6 +407,7 @@ function dropParts(...parts: (Part | null)[]): void {
 function reconcile(session: Session, container: Element) {
   const fox = isFoxGuide(container)
   syncLayoutMark(session, container, fox)
+  syncFoxHooks(session, container, fox)
 
   if (fox) {
     dropParts(session.explore, session.subscriptions)
@@ -459,6 +479,7 @@ function createSession(drawer: Element, mountSignal: AbortSignal): Session {
     subscriptions: null,
     collections: null,
     layoutMark: null,
+    foxHooks: null,
   }
 }
 

@@ -117,11 +117,18 @@ describe('selector map', () => {
   })
 
   const foxOnly: SelectorKey[] = ['aside.foxSections']
-  const signedInOnly: SelectorKey[] = ['aside.collapsibleSection']
+  const foxLayers: SelectorKey[] = ['aside.entryLayers']
+  const signedInOnly: SelectorKey[] = [
+    'aside.collapsibleSection',
+    'aside.collapsibleHeader',
+    'aside.collapsibleHeaderEntry',
+    'aside.collapsibleToggle',
+    'aside.collapsibleItems',
+  ]
 
   it.each([
-    ['logged-in', foxOnly],
-    ['logged-out', [...foxOnly, ...signedInOnly]],
+    ['logged-in', [...foxOnly, ...foxLayers, 'aside.entryRim']],
+    ['logged-out', [...foxOnly, ...signedInOnly, ...foxLayers]],
   ])(
     'every aside.* key resolves on the %s fixture, except the expected',
     (name, absent) => {

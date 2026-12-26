@@ -80,7 +80,30 @@ export const SELECTORS = {
     'ytd-guide-entry-renderer a.yt-simple-endpoint[href="/reporthistory"]',
   ],
   'aside.collapsibleSection': ['ytd-guide-collapsible-section-entry-renderer'],
+  'aside.collapsibleHeader': [
+    'ytd-guide-collapsible-section-entry-renderer > #header',
+  ],
+  'aside.collapsibleHeaderEntry': [
+    'ytd-guide-collapsible-section-entry-renderer > #header > ytd-guide-entry-renderer#header-entry',
+    'ytd-guide-collapsible-section-entry-renderer #header-entry',
+  ],
+  'aside.collapsibleToggle': [
+    'ytd-guide-collapsible-section-entry-renderer > #header > button#expander-collapser-button',
+    'ytd-guide-collapsible-section-entry-renderer #expander-collapser-button',
+  ],
+  'aside.collapsibleItems': [
+    'ytd-guide-collapsible-section-entry-renderer #section-items-wrapper > #section-items',
+    'ytd-guide-collapsible-section-entry-renderer > #section-items',
+  ],
   'aside.collapsibleEntry': ['ytd-guide-collapsible-entry-renderer'],
+  'aside.entryContent': ['ytd-guide-entry-renderer > a > tp-yt-paper-item'],
+  'aside.entryLayers': ['ytd-guide-entry-renderer #interaction-layers'],
+  'aside.entryRim': ['ytd-guide-entry-renderer #brand-rim'],
+  'aside.miniGuideEntry': ['ytd-mini-guide-entry-renderer'],
+  'aside.miniGuideEntryFeedback': [
+    'ytd-mini-guide-entry-renderer yt-light-touch-feedback-shape',
+  ],
+  'aside.miniGuideEntryRim': ['ytd-mini-guide-entry-renderer #brand-rim'],
   'aside.expanderLink': [
     'ytd-guide-collapsible-entry-renderer #expander-item a#endpoint',
   ],

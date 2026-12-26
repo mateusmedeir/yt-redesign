@@ -10,6 +10,7 @@ import {
   writeSidebarCollapsible,
 } from '../../src/storage/sidebar'
 import { pageState } from '../../src/utils/page-state'
+import { cloneWithoutHooks, collectHookNames } from '../hooks'
 import { loadPage, parseFixture, readSource } from '../page'
 import { afterMutations, WAIT } from '../wait'
 
@@ -1090,7 +1091,102 @@ describe('sidebar, fox layout', () => {
       await untilEarlierStorageReadsResolve()
 
       expect(mount()).toBe(true)
-      expect(document.body.innerHTML).toBe(html)
+      expect(cloneWithoutHooks(document.body).innerHTML).toBe(html)
+    })
+
+    describe('native collapsibles', () => {
+      const PART_HOOKS = [
+        'data-ytr-native-collapsible-header',
+        'data-ytr-native-collapsible-entry',
+        'data-ytr-native-collapsible-toggle',
+        'data-ytr-native-collapsible-items',
+      ]
+      const natives = () => $$('[data-ytr-native-collapsible]')
+      const hookedParts = (native: Element) =>
+        PART_HOOKS.filter((hook) => native.querySelector(`[${hook}]`))
+
+      it('hooks every part of You, Subscriptions and More, and Show more', async () => {
+        await mounted()
+
+        expect(container().hasAttribute('data-ytr-fox-sidebar')).toBe(true)
+        expect(natives()).toHaveLength(3)
+        natives().forEach((native) =>
+          expect(hookedParts(native)).toEqual(PART_HOOKS),
+        )
+        expect($$('[data-ytr-native-collapsible-expander]')).toHaveLength(1)
+        expect($$('ytd-guide-entry-renderer[data-ytr-fox-entry]').length).toBe(
+          $$('ytd-guide-entry-renderer').length,
+        )
+      })
+
+      it('leaves the native toggle and link to YouTube', async () => {
+        await mounted()
+        const toggle = $('[data-ytr-native-collapsible-toggle]')
+        const nativeHandler = vi.fn()
+        toggle.addEventListener('click', nativeHandler)
+
+        toggle.click()
+
+        expect(nativeHandler).toHaveBeenCalledTimes(1)
+        expect(toggle.getAttribute('aria-expanded')).toBe('false')
+
+        const youLink = link('/feed/you')
+        const linkHandler = vi.fn((event: Event) => event.preventDefault())
+        youLink.addEventListener('click', linkHandler)
+        youLink.click()
+        expect(linkHandler).toHaveBeenCalledTimes(1)
+      })
+
+      it('hooks nothing on a collapsible that is missing a part, while its siblings stay hooked', async () => {
+        $('#expander-collapser-button').remove()
+
+        await mounted()
+
+        expect(natives()).toHaveLength(2)
+        const broken = $$('ytd-guide-collapsible-section-entry-renderer').find(
+          (native) => !native.hasAttribute('data-ytr-native-collapsible'),
+        )!
+        expect(collectHookNames('data-ytr-', broken)).toEqual([])
+      })
+
+      it('hooks nothing on a collapsible whose toggle is hidden', async () => {
+        $('#expander-collapser-button').setAttribute('hidden', '')
+
+        await mounted()
+
+        expect(natives()).toHaveLength(2)
+        const hiddenToggle = $('#expander-collapser-button')
+        expect(
+          collectHookNames('data-ytr-', hiddenToggle.parentElement!),
+        ).toEqual([])
+      })
+
+      it('drops the hooks of a collapsible that breaks after being hooked, keeping its siblings', async () => {
+        await mounted()
+        expect(natives()).toHaveLength(3)
+        const toggle = natives()[0]!.querySelector('[data-ytr-native-collapsible-toggle]')!
+        const broken = natives()[0]!
+
+        await afterEarlierObserversRan(container(), () => {
+          toggle.setAttribute('hidden', '')
+          document.body.append(document.createElement('div'))
+          broken.append(document.createElement('div'))
+        })
+
+        await vi.waitFor(() => expect(natives()).toHaveLength(2), WAIT)
+        expect(collectHookNames('data-ytr-native', broken)).toEqual([])
+        expect(broken.hasAttribute('data-ytr-native-collapsible')).toBe(false)
+      })
+
+      it('hooks a collapsible YouTube renders later', async () => {
+        await mounted()
+        const more = natives()[2]!
+        const late = cloneWithoutHooks(more)
+
+        await afterEarlierObserversRan(container(), () => more.after(late))
+
+        await vi.waitFor(() => expect(natives()).toHaveLength(4), WAIT)
+      })
     })
   })
 
@@ -1127,6 +1223,20 @@ describe('sidebar, fox layout', () => {
   })
 
   describe('signed out', () => {
+    it('hooks More and drops every hook on abort', async () => {
+      loadFox('logged-out')
+      const html = document.body.innerHTML
+      mount()
+      await untilEarlierStorageReadsResolve()
+      mount()
+
+      expect($$('[data-ytr-native-collapsible]')).toHaveLength(1)
+
+      controller.abort()
+
+      expect(document.body.innerHTML).toBe(html)
+    })
+
     it('adds nothing and leaves YouTube untouched', async () => {
       loadFox('logged-out')
       const html = document.body.innerHTML
@@ -1135,7 +1245,7 @@ describe('sidebar, fox layout', () => {
       await untilEarlierStorageReadsResolve()
 
       expect(mount()).toBe(true)
-      expect(document.body.innerHTML).toBe(html)
+      expect(cloneWithoutHooks(document.body).innerHTML).toBe(html)
     })
   })
 })

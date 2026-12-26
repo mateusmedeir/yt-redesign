@@ -8,6 +8,7 @@ import { matches, PROBE, q } from '../../youtube/selectors'
 import { insertAsideCollectionsContent } from './collections-list'
 import { createEndpoint, isPlainLeftClick, updateEndpointsState } from './endpoint'
 import { openCollectionsTab } from './handoff'
+import { hookFoxMiniGuide, unhookFoxMiniGuide } from './native-hooks'
 
 const MASTHEAD_GAP_PX = 8
 
@@ -26,6 +27,7 @@ interface MiniSession extends Scope {
   miniGuide: Element
   mountSignal: AbortSignal
   entry: Entry | null
+  hooks: Scope | null
 }
 
 let current: MiniSession | null = null
@@ -185,8 +187,23 @@ function buildEntry(session: MiniSession): Entry | null {
   return { scope, element }
 }
 
+function syncRailHooks(session: MiniSession): void {
+  const { miniGuide } = session
+  if (!matches('aside.miniGuideFox', miniGuide)) {
+    session.hooks?.dispose()
+    session.hooks = null
+    return
+  }
+  if (!session.hooks) {
+    session.hooks = createScope(session.signal)
+    session.hooks.cleanups.push(() => unhookFoxMiniGuide(miniGuide))
+  }
+  hookFoxMiniGuide(miniGuide)
+}
+
 function reconcile(session: MiniSession): void {
   const { miniGuide } = session
+  syncRailHooks(session)
   if (!isSignedInFoxRail(miniGuide)) {
     session.entry?.scope.dispose()
     session.entry = null
@@ -212,6 +229,7 @@ function createSession(miniGuide: Element, mountSignal: AbortSignal): MiniSessio
     miniGuide,
     mountSignal,
     entry: null,
+    hooks: null,
   }
 }
 
