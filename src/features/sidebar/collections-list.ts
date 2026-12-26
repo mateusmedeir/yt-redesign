@@ -1,4 +1,4 @@
-import { pageState, triggerObserver } from '../../utils/page-state'
+import { notifyRouteRefresh, pageState } from '../../utils/page-state'
 import { readStoredCollections } from '../collections/state'
 import { createEndpoint } from './endpoint'
 
@@ -23,8 +23,7 @@ export function insertAsideCollectionsContent(
       () => {
         options.onSelect?.()
         pageState.selectedCollection = key
-        pageState.url = null
-        triggerObserver()
+        notifyRouteRefresh()
       },
       true,
       signal,

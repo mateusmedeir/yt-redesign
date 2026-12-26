@@ -10,6 +10,11 @@ export const pageState: {
   selectedCollection: null,
 }
 
+export function notifyRouteRefresh(): void {
+  pageState.url = null
+  triggerObserver()
+}
+
 /** Mutates the body so that the router observer runs again. */
 export function triggerObserver(): void {
   const existingTrigger = document.querySelector('#trigger-observer')

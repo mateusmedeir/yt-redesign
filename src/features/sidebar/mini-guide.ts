@@ -1,7 +1,7 @@
 import { createFlyout } from '../../components/flyout'
 import { translate } from '../../i18n'
 import { icons } from '../../utils/assets'
-import { pageState, triggerObserver } from '../../utils/page-state'
+import { notifyRouteRefresh } from '../../utils/page-state'
 import { createScope, type Scope } from '../../utils/scope'
 import { type Placement, placeElement } from '../../youtube/placement'
 import { matches, PROBE, q } from '../../youtube/selectors'
@@ -169,8 +169,7 @@ function buildEntry(session: MiniSession): Entry | null {
     'click',
     (event) => {
       if (!isPlainLeftClick(event)) return
-      pageState.url = null
-      triggerObserver()
+      notifyRouteRefresh()
     },
     { signal },
   )

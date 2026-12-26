@@ -1,5 +1,5 @@
 import { queryOwnAll } from '../../utils/dom'
-import { pageState, triggerObserver } from '../../utils/page-state'
+import { notifyRouteRefresh, pageState } from '../../utils/page-state'
 import { navigateViaYouTube } from '../../youtube/navigation'
 import { PROBE, q, qAll } from '../../youtube/selectors'
 
@@ -61,8 +61,7 @@ export async function redirectToEndpoint(href: string): Promise<boolean> {
   const stayedSinglePage =
     clickNativeLink(href) || (await navigateViaYouTube(href))
   if (stayedSinglePage) {
-    pageState.url = null
-    triggerObserver()
+    notifyRouteRefresh()
   } else {
     window.location.href = href
   }

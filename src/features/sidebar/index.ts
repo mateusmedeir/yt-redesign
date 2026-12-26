@@ -11,7 +11,7 @@ import {
 } from '../../storage/sidebar'
 import { icons } from '../../utils/assets'
 import { logger } from '../../utils/logger'
-import { pageState, triggerObserver } from '../../utils/page-state'
+import { notifyRouteRefresh } from '../../utils/page-state'
 import { observeUntil } from '../../utils/observe'
 import {
   createScope,
@@ -343,8 +343,7 @@ function buildFoxCollections(
     'click',
     (event) => {
       if (!isPlainLeftClick(event)) return
-      pageState.url = null
-      triggerObserver()
+      notifyRouteRefresh()
     },
     { signal: scope.signal },
   )
