@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import channel from '../../src/features/channel'
 import { loadPage, parseFixture } from '../page'
-import { WAIT } from '../wait'
+import { afterMutations, WAIT } from '../wait'
 
 const PAGE = parseFixture('channel/2026-12-13.html')
 
@@ -18,6 +18,8 @@ const HOOKS = {
   'search-tab': 'yt-tab-shape:has(ytd-expandable-tab-renderer)',
 } as const
 
+const $ = (selector: string) => document.querySelector(selector)!
+
 const hooked = (hook: string) =>
   Array.from(document.querySelectorAll(`[data-ytr-channel-${hook}]`))
 
@@ -30,8 +32,34 @@ const allHooks = () =>
 
 let controller: AbortController
 
-const mount = (route: 'channel' | 'other' = 'channel') =>
-  channel.mount({ signal: controller.signal, route })
+const mount = () =>
+  channel.mount({ signal: controller.signal, route: 'channel' })
+
+describe('channel hooks without a page', () => {
+  beforeEach(() => {
+    controller = new AbortController()
+  })
+
+  afterEach(() => controller.abort())
+
+  it('declares only the channel route', () => {
+    expect(channel.routes).toEqual(['channel'])
+  })
+
+  it('does nothing once aborted', () => {
+    expect(
+      channel.mount({ signal: AbortSignal.abort(), route: 'channel' }),
+    ).toBe(false)
+  })
+
+  it('is handled without a redesign when the page is not a channel', () => {
+    document.body.innerHTML =
+      '<ytd-browse page-subtype="music"><div id="header"></div></ytd-browse>'
+
+    expect(mount()).toBe(true)
+    expect(allHooks()).toEqual([])
+  })
+})
 
 describe('channel hooks', () => {
   beforeEach(() => {
@@ -40,10 +68,6 @@ describe('channel hooks', () => {
   })
 
   afterEach(() => controller.abort())
-
-  it('declares only the channel route', () => {
-    expect(channel.routes).toEqual(['channel'])
-  })
 
   it('marks each header and tab element, and every tab bar, once', () => {
     expect(mount()).toBe(true)
@@ -80,57 +104,36 @@ describe('channel hooks', () => {
     expect(allHooks()).toEqual([])
   })
 
-  it('does nothing once aborted', () => {
-    controller.abort()
+  it('marks the tabs and leaves the headline alone without a page header', () => {
+    $('#page-header').remove()
 
-    expect(mount()).toBe(false)
-    expect(allHooks()).toEqual([])
+    expect(mount()).toBe(true)
+    expect(hooked('tab-group')).toHaveLength(1)
+    expect(hooked('title')).toEqual([])
   })
 
   it('does nothing when the page element is missing', () => {
     document.body.innerHTML = ''
 
-    expect(mount()).toBe(false)
+    expect(mount()).toBe(true)
     expect(allHooks()).toEqual([])
   })
-
-  it('does nothing when the page header is missing', () => {
-    document.querySelector('#page-header')!.remove()
-
-    expect(mount()).toBe(false)
-    expect(allHooks()).toEqual([])
-  })
-
-  function afterEarlierObserversRan(change: () => void): Promise<void> {
-    return new Promise((resolve) => {
-      const sentinel = new MutationObserver(() => {
-        sentinel.disconnect()
-        resolve()
-      })
-      sentinel.observe(document.body, { childList: true, subtree: true })
-      change()
-    })
-  }
-
-  function detach(selector: string): () => void {
-    const node = document.querySelector(selector)!
-    const parent = node.parentElement!
-    const next = node.nextSibling
-    node.remove()
-    return () => parent.insertBefore(node, next)
-  }
 
   it('marks the actions and the tabs once YouTube has stamped them', async () => {
-    const restoreActions = detach('yt-flexible-actions-view-model')
-    const restoreTabs = detach('yt-tab-group-shape')
+    const actions = $('yt-flexible-actions-view-model')
+    const actionsParent = actions.parentElement!
+    const group = $('yt-tab-group-shape')
+    const groupParent = group.parentElement!
+    actions.remove()
+    group.remove()
 
     expect(mount()).toBe(true)
     expect(hooked('title')).toHaveLength(1)
     expect(hooked('actions')).toEqual([])
     expect(hooked('tab-group')).toEqual([])
 
-    restoreActions()
-    restoreTabs()
+    actionsParent.append(actions)
+    groupParent.append(group)
 
     await vi.waitFor(() => expect(hooked('actions')).toHaveLength(1), WAIT)
     expect(hooked('tab-group')).toHaveLength(1)
@@ -138,11 +141,13 @@ describe('channel hooks', () => {
   })
 
   it('stops following the header after the abort', async () => {
-    const restoreActions = detach('yt-flexible-actions-view-model')
+    const actions = $('yt-flexible-actions-view-model')
+    const parent = actions.parentElement!
+    actions.remove()
     mount()
     controller.abort()
 
-    await afterEarlierObserversRan(restoreActions)
+    await afterMutations($('ytd-browse'), () => parent.append(actions))
 
     expect(allHooks()).toEqual([])
   })
@@ -156,5 +161,61 @@ describe('channel hooks', () => {
 
     next.abort()
     expect(allHooks()).toEqual([])
+  })
+
+  it('hooks a header YouTube replaced, on the next mount', () => {
+    mount()
+    const header = $('ytd-tabbed-page-header')
+    const replacement = header.cloneNode(true) as Element
+    replacement
+      .querySelectorAll('*')
+      .forEach((element) =>
+        element
+          .getAttributeNames()
+          .filter((name) => name.startsWith('data-ytr-'))
+          .forEach((name) => element.removeAttribute(name)),
+      )
+    header.replaceWith(replacement)
+
+    expect(mount()).toBe(true)
+    expect(hooked('title')).toEqual([replacement.querySelector('yt-dynamic-text-view-model')])
+    expect(replacement.querySelector('[data-ytr-channel-actions]')).not.toBeNull()
+  })
+
+  it('hooks a header YouTube replaced without another mount', async () => {
+    mount()
+    const header = $('ytd-tabbed-page-header')
+    const replacement = header.cloneNode(true) as Element
+    replacement
+      .querySelectorAll('[data-ytr-channel-title], [data-ytr-channel-actions]')
+      .forEach((element) =>
+        element
+          .getAttributeNames()
+          .filter((name) => name.startsWith('data-ytr-'))
+          .forEach((name) => element.removeAttribute(name)),
+      )
+
+    await afterMutations($('ytd-browse'), () => header.replaceWith(replacement))
+
+    await vi.waitFor(
+      () =>
+        expect(replacement.querySelector('[data-ytr-channel-title]')).not.toBeNull(),
+      WAIT,
+    )
+  })
+
+  it('hooks the headline once the header appears in a bare page', async () => {
+    const browse = $('ytd-browse')
+    const header = $('ytd-tabbed-page-header')
+    const parent = header.parentElement!
+    header.remove()
+
+    expect(mount()).toBe(true)
+    expect(allHooks()).toEqual([])
+
+    parent.append(header)
+
+    await vi.waitFor(() => expect(hooked('title')).toHaveLength(1), WAIT)
+    expect(browse.contains(hooked('title')[0]!)).toBe(true)
   })
 })

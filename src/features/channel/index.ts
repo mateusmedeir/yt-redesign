@@ -1,5 +1,9 @@
-import { removeHooks } from '../../utils/hooks'
-import { hasAddedNodes, observeUntil } from '../../utils/observe'
+import { removeHooks, setHook, type HookAttribute } from '../../utils/hooks'
+import {
+  hasAddedNodes,
+  observeAncestors,
+  observeUntil,
+} from '../../utils/observe'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q, qAll, type SelectorKey } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
@@ -19,6 +23,7 @@ const HOOKS = {
 
 interface Session {
   browse: Element
+  header: Element | null
   mountSignal: AbortSignal
   scope: Scope
   sync(): void
@@ -26,17 +31,13 @@ interface Session {
 
 let current: Session | null = null
 
-function mark(element: Element | null, hook: string): void {
-  if (element && !element.hasAttribute(hook)) element.setAttribute(hook, '')
-}
-
 function markWithin(
   root: Element,
   key: SelectorKey,
-  hook: string,
+  hook: HookAttribute,
 ): Element | null {
   const element = q(key, root, PROBE)
-  mark(element, hook)
+  setHook(element, hook)
   return element
 }
 
@@ -57,36 +58,53 @@ function syncTabs(browse: Element): void {
 
   markWithin(group, 'channel.tabSlider', HOOKS.tabSlider)
   qAll('channel.tabBar', group, PROBE).forEach((bar) =>
-    mark(bar, HOOKS.tabBar),
+    setHook(bar, HOOKS.tabBar),
   )
   markWithin(group, 'channel.searchTab', HOOKS.searchTab)
 }
 
-function createSession(
+function startSession(
   browse: Element,
-  header: Element,
+  header: Element | null,
   mountSignal: AbortSignal,
 ): Session {
+  current?.scope.dispose()
   const scope = createScope(mountSignal)
   const session: Session = {
     browse,
+    header,
     mountSignal,
     scope,
     sync: () => {
-      const pageHeader = q('channel.pageHeader', header, PROBE)
+      const pageHeader = header && q('channel.pageHeader', header, PROBE)
       if (pageHeader) syncHeadline(pageHeader)
       syncTabs(browse)
     },
   }
+  current = session
 
-  // YouTube stamps the header and the tabs after the page element exists, and
-  // stamps them again when moving to another channel.
+  if (header) {
+    observeUntil(
+      (observer) =>
+        observer.observe(header, { childList: true, subtree: true }),
+      (records) => {
+        if (hasAddedNodes(records)) session.sync()
+        return false
+      },
+      scope.signal,
+    )
+  }
   observeUntil(
-    (observer) =>
-      observer.observe(header, { childList: true, subtree: true }),
+    (observer) => {
+      if (header) observeAncestors(observer, header, browse)
+      else observer.observe(browse, { childList: true, subtree: true })
+    },
     (records) => {
-      if (hasAddedNodes(records)) session.sync()
-      return false
+      if (!hasAddedNodes(records)) return false
+      const next = q('channel.header', browse, PROBE)
+      if (next === header && header?.isConnected !== false) return false
+      startSession(browse, next, mountSignal).sync()
+      return true
     },
     scope.signal,
   )
@@ -97,20 +115,33 @@ function createSession(
   return session
 }
 
+function isStillMounted(
+  session: Session,
+  browse: Element,
+  header: Element | null,
+  mountSignal: AbortSignal,
+): boolean {
+  return (
+    session.browse === browse &&
+    session.header === header &&
+    session.mountSignal === mountSignal
+  )
+}
+
 function mountChannel({ signal }: FeatureContext): boolean {
   if (signal.aborted) return false
 
   const browse = q('channel.browse', document, PROBE)
-  const header = browse && q('channel.header', browse, PROBE)
-  if (!browse || !header || !q('channel.pageHeader', header, PROBE)) {
-    return false
+  if (!browse) {
+    current?.scope.dispose()
+    return true
   }
 
-  if (!current || current.browse !== browse || current.mountSignal !== signal) {
-    current?.scope.dispose()
-    current = createSession(browse, header, signal)
+  const header = q('channel.header', browse, PROBE)
+  if (!current || !isStillMounted(current, browse, header, signal)) {
+    startSession(browse, header, signal)
   }
-  current.sync()
+  current?.sync()
   return true
 }
 
