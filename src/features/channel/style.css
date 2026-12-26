@@ -41,20 +41,20 @@ ytd-browse[page-subtype="channels"] ytd-tabbed-page-header[has-banner] #page-hea
     border-radius: 100% !important;
 }
 
-[data-ytr-channel-headline-info] {
+ytd-browse [data-ytr-channel-headline-info] {
     display: grid;
     grid-template-columns: 1fr auto;
     padding-top: 16px;
     padding-left: 20px;
 }
 
-[data-ytr-channel-headline-info] > [data-ytr-channel-actions] {
+ytd-browse [data-ytr-channel-headline-info] > [data-ytr-channel-actions] {
     grid-column: 2;
     grid-row: 1;
     margin: 0 !important;
 }
 
-[data-ytr-channel-headline-info] > :not([data-ytr-channel-actions]) {
+ytd-browse [data-ytr-channel-headline-info] > :not([data-ytr-channel-actions]) {
     grid-column: 1;
 }
 
