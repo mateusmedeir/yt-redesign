@@ -16,8 +16,8 @@ import {
 } from './catalog'
 import {
   createMenuKeyHandler,
+  findVisibleRows,
   redirectHiddenFocus,
-  visibleRows,
 } from './keyboard'
 import {
   appendMissing,
@@ -154,7 +154,7 @@ export function mountSettingsMenu(
       document.activeElement === button &&
       list?.hasAttribute(LIST)
     ) {
-      visibleRows(list)[0]?.focus()
+      findVisibleRows(list)[0]?.focus()
     }
   }
 

@@ -11,7 +11,7 @@ interface MenuKeyOptions {
   setView(view: View): void
 }
 
-export function visibleRows(list: Element): HTMLElement[] {
+export function findVisibleRows(list: Element): HTMLElement[] {
   return findRows(list)
     .filter((row) => !row.hidden)
     .sort((a, b) => Number(a.style.order) - Number(b.style.order))
@@ -23,7 +23,7 @@ export function redirectHiddenFocus(
   focused: EventTarget | null,
 ): void {
   if (!(focused instanceof HTMLElement) || !focused.hidden) return
-  if (list?.contains(focused)) visibleRows(list)[0]?.focus()
+  if (list?.contains(focused)) findVisibleRows(list)[0]?.focus()
 }
 
 export function createMenuKeyHandler({
@@ -33,7 +33,7 @@ export function createMenuKeyHandler({
   setView,
 }: MenuKeyOptions): (event: Event) => void {
   function moveFocus(list: Element, row: HTMLElement, step: number): void {
-    const visible = visibleRows(list)
+    const visible = findVisibleRows(list)
     const next = (visible.indexOf(row) + step + visible.length) % visible.length
     visible[next]?.focus()
   }
