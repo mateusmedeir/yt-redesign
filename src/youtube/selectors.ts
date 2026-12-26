@@ -15,15 +15,23 @@ export const SELECTORS = {
     'ytd-guide-section-renderer > #items',
     'ytd-guide-section-renderer #items',
   ],
+  'aside.guideItem': [
+    'ytd-guide-section-renderer > #items > *',
+    'ytd-guide-section-renderer #items > *',
+  ],
+  'aside.foxSections': [
+    'ytd-guide-renderer[fox-layout] #sections',
+    'ytd-guide-renderer #sections:has(> ytd-guide-section-renderer:only-child > #items > * a#endpoint[href="/feed/subscriptions"])',
+  ],
   'aside.entry': ['ytd-guide-entry-renderer'],
   'aside.entryLink': [
     'ytd-guide-entry-renderer a#endpoint',
     'ytd-guide-entry-renderer a.yt-simple-endpoint',
   ],
-  // Shorts is the only guide entry whose link has no address.
+  // Shorts is the only top-level guide entry whose link has no address.
   'aside.shortsLink': [
-    'ytd-guide-entry-renderer a#endpoint:not([href])',
-    'ytd-guide-entry-renderer a.yt-simple-endpoint:not([href])',
+    '#items > ytd-guide-entry-renderer a#endpoint:not([href])',
+    '#items > ytd-guide-entry-renderer a.yt-simple-endpoint:not([href])',
   ],
   'aside.entryTitle': [
     'ytd-guide-entry-renderer yt-formatted-string.title',

@@ -113,11 +113,12 @@ describe('selector map', () => {
     expect(keys.filter((key) => q(key, document, PROBE))).toEqual([])
   })
 
+  const foxOnly: SelectorKey[] = ['aside.foxSections']
   const signedInOnly: SelectorKey[] = ['aside.collapsibleSection']
 
   it.each([
-    ['logged-in', [] as SelectorKey[]],
-    ['logged-out', signedInOnly],
+    ['logged-in', foxOnly],
+    ['logged-out', [...foxOnly, ...signedInOnly]],
   ])(
     'every aside.* key resolves on the %s fixture, except the expected',
     (name, absent) => {
@@ -126,6 +127,59 @@ describe('selector map', () => {
       expect(unresolved('aside.')).toEqual(absent)
     },
   )
+
+  it.each([
+    [
+      '2026-12-26-logged-in',
+      ['aside.sectionTitle', 'aside.reportHistoryLink'] as SelectorKey[],
+    ],
+    [
+      '2026-12-26-logged-out',
+      [
+        'aside.sectionTitle',
+        'aside.youLink',
+        'aside.reportHistoryLink',
+        'aside.collapsibleEntry',
+        'aside.expanderLink',
+      ] as SelectorKey[],
+    ],
+  ])(
+    'every aside.* key resolves on the fox layout %s fixture, except the expected',
+    (name, absent) => {
+      load(name)
+
+      expect(unresolved('aside.')).toEqual(absent)
+    },
+  )
+
+  it.each(['2026-12-26-logged-in', '2026-12-26-logged-out'])(
+    'aside.shortsLink matches only Shorts on the %s fixture, not the More header',
+    (name) => {
+      load(name)
+
+      expect(
+        qAll('aside.shortsLink').map((link) => link.getAttribute('title')),
+      ).toEqual(['Shorts'])
+    },
+  )
+
+  it.each([
+    ['2026-11-28-logged-in', false],
+    ['2026-11-28-logged-out', false],
+    ['2026-12-26-logged-in', true],
+    ['2026-12-26-logged-out', true],
+  ])('tells the fox layout from the legacy one on the %s fixture', (name, fox) => {
+    load(name)
+
+    expect(matches('aside.foxSections', q('aside.sectionsContainer')!)).toBe(fox)
+  })
+
+  it('tells the fox layout by its single section when the fox-layout attribute is gone', () => {
+    load('2026-12-26-logged-in')
+    document.querySelector('ytd-guide-renderer')!.removeAttribute('fox-layout')
+
+    expect(matches('aside.foxSections', q('aside.sectionsContainer')!)).toBe(true)
+  })
 
   const insertedOnFocus: SelectorKey = 'header.searchInnerIcon'
 
