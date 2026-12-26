@@ -4,8 +4,13 @@ import {
   createIconImage,
   setTextContent,
 } from '../../utils/dom'
-import { queryHook, removeHooks } from '../../utils/hooks'
-import { hasAddedNodes, observeAncestors, observeUntil } from '../../utils/observe'
+import { queryHook, removeHooks, setHook } from '../../utils/hooks'
+import {
+  hasAddedNodes,
+  observeAncestors,
+  observeMutations,
+  observeUntil,
+} from '../../utils/observe'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q, qAll } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
@@ -95,16 +100,16 @@ function syncStats(
   setTextContent(block.views, stats.views)
   setTextContent(block.date, stats.date)
   if (!block.root.isConnected) actions.before(block.root)
-  infoText.setAttribute(HOOKS.infoText, '')
+  setHook(infoText, HOOKS.infoText)
 }
 
 function collapseToIcon(button: Element): void {
   const icon = q('watch.buttonIcon', button, PROBE)
   if (!icon) return
 
-  button.setAttribute(HOOKS.iconButton, '')
-  icon.setAttribute(HOOKS.buttonIcon, '')
-  q('watch.buttonLabel', button, PROBE)?.setAttribute(HOOKS.buttonLabel, '')
+  setHook(button, HOOKS.iconButton)
+  setHook(icon, HOOKS.buttonIcon)
+  setHook(q('watch.buttonLabel', button, PROBE), HOOKS.buttonLabel)
 }
 
 function isCollapsed(button: Element): boolean {
@@ -191,15 +196,19 @@ function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
     syncStats(anchors, block, readStats(anchors.infoText))
   }
 
-  const statsObserver = new MutationObserver(refreshStats)
-  statsObserver.observe(anchors.infoText, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-  })
+  observeMutations(
+    anchors.infoText,
+    { childList: true, subtree: true, characterData: true },
+    refreshStats,
+    scope.signal,
+  )
   // YouTube stamps the action buttons, and their content, after the row.
-  const buttonsObserver = new MutationObserver(() => syncButtons(anchors))
-  buttonsObserver.observe(anchors.actions, { childList: true, subtree: true })
+  observeMutations(
+    anchors.actions,
+    { childList: true, subtree: true },
+    () => syncButtons(anchors),
+    scope.signal,
+  )
   // YouTube may re-create the anchors without a navigation, so without a mount.
   const replacementObserver = new MutationObserver(() => {
     if (anchors.actions.isConnected && anchors.infoText.isConnected) return
@@ -221,8 +230,6 @@ function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
   }
 
   scope.cleanups.push(() => {
-    statsObserver.disconnect()
-    buttonsObserver.disconnect()
     replacementObserver.disconnect()
     countLabelObserver.disconnect()
     block.root.remove()

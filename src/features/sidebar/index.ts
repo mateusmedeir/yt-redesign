@@ -13,7 +13,7 @@ import { icons } from '../../utils/assets'
 import { createHtmlElement } from '../../utils/dom'
 import { logger } from '../../utils/logger'
 import { notifyRouteRefresh } from '../../utils/page-state'
-import { observeUntil } from '../../utils/observe'
+import { observeMutations, observeUntil } from '../../utils/observe'
 import {
   createScope,
   detachScoped,
@@ -426,13 +426,14 @@ function reconcile(session: Session, container: Element) {
 }
 
 function keepInSync(session: Session, container: Element): void {
-  const observer = new MutationObserver(() => {
-    if (reconcile(session, container).addedEndpoints) updateEndpointsState()
-  })
-  observer.observe(container, { childList: true, subtree: true })
-  session.signal.addEventListener('abort', () => observer.disconnect(), {
-    once: true,
-  })
+  observeMutations(
+    container,
+    { childList: true, subtree: true },
+    () => {
+      if (reconcile(session, container).addedEndpoints) updateEndpointsState()
+    },
+    session.signal,
+  )
 }
 
 function build(session: Session, options: QueryOptions): boolean {

@@ -1,3 +1,4 @@
+import { observeMutations } from '../../utils/observe'
 import { PROBE, q, qAll } from '../../youtube/selectors'
 import { collectionsState } from '../collections/state'
 import {
@@ -115,20 +116,15 @@ export function subscriptionsVideos(
 
   observedWrappers.add(videosWrapper)
 
-  const videosObserver = new MutationObserver(() => {
-    markVideos(videosWrapper)
-  })
-
-  videosObserver.observe(videosWrapper, {
-    childList: true,
-    subtree: true,
-  })
+  observeMutations(
+    videosWrapper,
+    { childList: true, subtree: true },
+    () => markVideos(videosWrapper),
+    signal,
+  )
   signal.addEventListener(
     'abort',
-    () => {
-      videosObserver.disconnect()
-      observedWrappers.delete(videosWrapper)
-    },
+    () => observedWrappers.delete(videosWrapper),
     { once: true },
   )
   return true

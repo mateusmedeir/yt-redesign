@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   hasAddedNodes,
   observeAncestors,
+  observeMutations,
   observeUntil,
 } from '../../src/utils/observe'
 import { WAIT } from '../wait'
@@ -53,6 +54,49 @@ describe('hasAddedNodes', () => {
 
     expect(seen.map(hasAddedNodes)).toEqual([true, false])
     expect(hasAddedNodes([])).toBe(false)
+  })
+})
+
+describe('observeMutations', () => {
+  it('calls back on mutations of the target', async () => {
+    const host = appendDiv(document.body)
+    const onMutation = vi.fn()
+
+    observeMutations(
+      host,
+      { childList: true },
+      onMutation,
+      new AbortController().signal,
+    )
+    appendDiv(host)
+
+    await vi.waitFor(() => expect(onMutation).toHaveBeenCalledTimes(1), WAIT)
+  })
+
+  it('stops calling back once the signal aborts', async () => {
+    const host = appendDiv(document.body)
+    const controller = new AbortController()
+    const onMutation = vi.fn()
+    observeMutations(host, { childList: true }, onMutation, controller.signal)
+
+    controller.abort()
+    appendDiv(host)
+    await flushMutations()
+
+    expect(onMutation).not.toHaveBeenCalled()
+  })
+
+  it('does not observe when the signal is already aborted', async () => {
+    const host = appendDiv(document.body)
+    const controller = new AbortController()
+    controller.abort()
+    const onMutation = vi.fn()
+
+    observeMutations(host, { childList: true }, onMutation, controller.signal)
+    appendDiv(host)
+    await flushMutations()
+
+    expect(onMutation).not.toHaveBeenCalled()
   })
 })
 

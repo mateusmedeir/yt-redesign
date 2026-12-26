@@ -205,6 +205,25 @@ describe('subscriptions feature null safety and resilient observers', () => {
     )
   })
 
+  it('matches a channel name wrapped in Arabic letter marks', () => {
+    loadFixture()
+    const grid = document.querySelector(
+      'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
+    )!
+    collectionsState.collections = {
+      Late: {
+        'Channel A': { subscribers: '100K', img: '', url: '/@channel-a' },
+      },
+    }
+    loadChannelToCollectionsMap()
+    const card = createLockupCard('\u061cChannel A\u061c')
+    grid.appendChild(card)
+
+    subscriptionsVideos('Late', new AbortController().signal)
+
+    expect(card.getAttribute('collections')).toBe('Late')
+  })
+
   it('stops marking new videos after the mount signal aborts', async () => {
     collectionsState.collections = {
       Focus: {

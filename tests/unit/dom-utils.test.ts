@@ -6,7 +6,7 @@ import {
   removeStyleProperty,
   setTextContent,
 } from '../../src/utils/dom'
-import { removeHooks } from '../../src/utils/hooks'
+import { removeHooks, setHook } from '../../src/utils/hooks'
 import {
   createScope,
   detachScoped,
@@ -195,5 +195,39 @@ describe('removeStyleProperty', () => {
 
     expect(element.style.order).toBe('2')
     expect(element.style.getPropertyValue('--ytr-x')).toBe('')
+  })
+})
+
+describe('setHook', () => {
+  it('sets the hook with an empty value by default', () => {
+    const element = appendDiv(document.body)
+
+    setHook(element, 'data-ytr-a')
+
+    expect(element.getAttribute('data-ytr-a')).toBe('')
+  })
+
+  it('sets a custom value and replaces a different one', () => {
+    const element = appendDiv(document.body)
+
+    setHook(element, 'data-ytr-a', 'one')
+    setHook(element, 'data-ytr-a', 'two')
+
+    expect(element.getAttribute('data-ytr-a')).toBe('two')
+  })
+
+  it('does not write again when the value is unchanged', () => {
+    const element = appendDiv(document.body)
+    setHook(element, 'data-ytr-a', 'one')
+    const observer = new MutationObserver(() => undefined)
+    observer.observe(element, { attributes: true })
+
+    setHook(element, 'data-ytr-a', 'one')
+
+    expect(observer.takeRecords()).toHaveLength(0)
+  })
+
+  it('ignores a missing element', () => {
+    expect(() => setHook(null, 'data-ytr-a')).not.toThrow()
   })
 })

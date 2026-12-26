@@ -5,7 +5,7 @@ import {
   isShortcutIgnored,
   removeStyleProperty,
 } from '../../utils/dom'
-import type { HookAttribute } from '../../utils/hooks'
+import { type HookAttribute, setHook } from '../../utils/hooks'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q, qAll, type SelectorKey } from '../../youtube/selectors'
 
@@ -132,7 +132,7 @@ export function addSettingsSwitch(
 }
 
 function setIcon(element: HTMLElement, icon: () => string): void {
-  element.setAttribute(ICON, '')
+  setHook(element, ICON)
   element.style.setProperty(ICON_URL, `url("${icon()}")`)
 }
 
@@ -161,7 +161,7 @@ function createRow(
   )
   if (content.length)
     row.append(createHtmlElement('div', 'ytp-menuitem-content', ...content))
-  row.setAttribute(hook, '')
+  setHook(row, hook)
   row.setAttribute('role', role)
   row.setAttribute('aria-label', label)
   row.tabIndex = 0
@@ -187,7 +187,7 @@ function createRows() {
     0,
   )
   const divider = document.createElement('div')
-  divider.setAttribute(DIVIDER, '')
+  setHook(divider, DIVIDER)
   divider.setAttribute('role', 'separator')
   divider.style.order = '1'
   return { more, back, divider }
@@ -238,7 +238,7 @@ export function mountSettingsMenu(
 
   function applyView(): void {
     if (!menu || !list?.hasAttribute(LIST)) return
-    menu.setAttribute(VIEW, view)
+    setHook(menu, VIEW, view)
     setRowHidden(rows.more, view !== 'main')
     setRowHidden(rows.back, view !== 'more')
     switchRows.forEach((row) => setRowHidden(row, view !== 'more'))
@@ -275,12 +275,12 @@ export function mountSettingsMenu(
 
     findNativeRows(container).forEach((row, index) => {
       const item = known.get(row)
-      row.setAttribute(GROUP, item?.view ?? 'more')
+      setHook(row, GROUP, item?.view ?? 'more')
       row.style.order = String(item?.order ?? FIRST_UNRANKED + index)
       const iconCell = q<HTMLElement>('player.settingsMenuIcon', row, PROBE)
       if (item?.icon && iconCell) setIcon(iconCell, item.icon)
     })
-    container.setAttribute(LIST, '')
+    setHook(container, LIST)
     appendMissing(container, rows.more, rows.back, rows.divider, ...switchRows)
     applyView()
     redirectHiddenFocus(document.activeElement)

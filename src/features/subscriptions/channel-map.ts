@@ -1,13 +1,13 @@
+import { stripBidiMarks } from '../../utils/text'
 import { collectionsState } from '../collections/state'
 
 let channelToCollectionsMap: Record<string, string[]> = {}
 
-const BIDI_MARKS = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g
 const SPACED_ONE_WORD_CONJUNCTION = /^\S+ $/u
 const UNSPACED_CJK_CONJUNCTION = /^[と和与與]$/u
 
 function normalizeChannelName(name: string): string {
-  return name.replace(BIDI_MARKS, '').replace(/\s+/g, ' ').trim()
+  return stripBidiMarks(name).replace(/\s+/g, ' ').trim()
 }
 
 export function collectionsOfChannel(channelName: string): string[] {

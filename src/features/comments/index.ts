@@ -6,6 +6,7 @@ import {
   queryOwnAll,
   setTextContent,
 } from '../../utils/dom'
+import { observeMutations } from '../../utils/observe'
 import { matches, PROBE, q, qAll } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
 import { parseReplyCount } from './parse'
@@ -203,21 +204,19 @@ function observeComments(commentsWrapper: Element, signal: AbortSignal): void {
 
   observedWrappers.add(commentsWrapper)
 
-  const commentsObserver = new MutationObserver(() => {
-    decorateComments(commentsWrapper)
-  })
-
-  commentsObserver.observe(commentsWrapper, { childList: true, subtree: true })
+  observeMutations(
+    commentsWrapper,
+    { childList: true, subtree: true },
+    () => decorateComments(commentsWrapper),
+    signal,
+  )
   commentsWrapper.addEventListener('click', toggleReplies, {
     signal,
     capture: true,
   })
   signal.addEventListener(
     'abort',
-    () => {
-      commentsObserver.disconnect()
-      observedWrappers.delete(commentsWrapper)
-    },
+    () => observedWrappers.delete(commentsWrapper),
     { once: true },
   )
 }
