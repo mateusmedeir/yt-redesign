@@ -1,7 +1,7 @@
 import { createEndpoint, fillEndpoint } from '../../features/sidebar/endpoint'
 import { icons } from '../../utils/assets'
 import { pageState, triggerObserver } from '../../utils/page-state'
-import { enableLightTouch } from './light-touch'
+import { enableLightTouch } from '../light-touch'
 
 const TOGGLE_HEADER_CLASS = 'ytr-endpoint--toggle'
 

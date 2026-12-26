@@ -1,0 +1,94 @@
+:root {
+  --ytr-light-x: 50%;
+  --ytr-light-y: 50%;
+  --ytr-ripple-x: 50%;
+  --ytr-ripple-y: 50%;
+  --ytr-native-ripple-core: rgb(252, 222, 227);
+  --ytr-native-ripple-mid: rgba(252, 222, 227, 0.6);
+  --ytr-native-ripple-edge: rgba(252, 222, 227, 0.15);
+}
+
+html[dark] {
+  --ytr-native-ripple-core: rgba(244, 148, 171, 0.25);
+  --ytr-native-ripple-mid: rgba(244, 148, 171, 0.15);
+  --ytr-native-ripple-edge: rgba(244, 148, 171, 0.04);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ytr-light {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+    contain: layout style paint;
+  }
+
+  .ytr-light__hover {
+    position: absolute;
+    left: var(--ytr-light-x, 50%);
+    top: var(--ytr-light-y, 50%);
+    width: 0;
+    height: 0;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    filter: blur(32px);
+    opacity: 0;
+    background: radial-gradient(
+      circle,
+      #fff 0,
+      rgba(255, 255, 255, 0.5) 50%,
+      rgba(255, 255, 255, 0.15) 80%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    transition:
+      opacity 0.3s,
+      width 0.15s cubic-bezier(0.25, 1, 0.5, 1),
+      height 0.15s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .ytr-endpoint:hover .ytr-light__hover {
+    width: 100px;
+    height: 100px;
+    opacity: 0.2;
+  }
+
+  .ytr-endpoint:active .ytr-light__hover {
+    opacity: 0.35;
+    transition-duration: 0.04s;
+  }
+
+  .ytr-light__ripple {
+    position: absolute;
+    left: var(--ytr-ripple-x, 50%);
+    top: var(--ytr-ripple-y, 50%);
+    width: 0;
+    height: 0;
+    opacity: 0;
+    transition: opacity 2s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .ytr-endpoint--touching .ytr-light__ripple {
+    opacity: 1;
+    transition: none;
+  }
+
+  .ytr-light__ripple-core {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    filter: blur(24px);
+    background: radial-gradient(
+      circle,
+      var(--ytr-native-ripple-core) 0,
+      var(--ytr-native-ripple-mid) 35%,
+      var(--ytr-native-ripple-edge) 70%,
+      transparent 100%
+    );
+  }
+}

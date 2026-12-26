@@ -1,0 +1,101 @@
+:root {
+  --ytr-flyout-bg: var(--ytr-foreground-color);
+  --ytr-flyout-border: var(--ytr-dialog-border);
+  --ytr-flyout-shadow: 0 4px 32px 0 rgba(0, 0, 0, 0.1);
+  --ytr-flyout-radius: 20px;
+  --ytr-flyout-min-width: 244px;
+  --ytr-flyout-max-width: 400px;
+  --ytr-flyout-offset: 8px;
+  --ytr-flyout-z-index: 2202;
+  --ytr-flyout-row-height: 40px;
+  --ytr-flyout-max-height: calc(100vh - 48px);
+  --ytr-flyout-row-hover: var(--yt-spec-endpoint-background);
+}
+
+.ytr-flyout {
+  position: fixed;
+  z-index: var(--ytr-flyout-z-index, 2202);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: var(--ytr-flyout-min-width, 244px);
+  max-width: var(--ytr-flyout-max-width, 400px);
+  max-height: var(--ytr-flyout-max-height);
+  padding-bottom: 8px;
+  border: 1px solid var(--ytr-flyout-border);
+  border-radius: var(--ytr-flyout-radius, 20px);
+  background-color: var(--ytr-flyout-bg);
+  box-shadow: var(--ytr-flyout-shadow);
+  backdrop-filter: blur(8px);
+  color: var(--yt-spec-text-primary);
+}
+
+.ytr-flyout[hidden] {
+  display: none;
+}
+
+.ytr-flyout::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inset-inline-start: calc(-1 * var(--ytr-flyout-offset, 8px) - 4px);
+  width: calc(var(--ytr-flyout-offset, 8px) + 4px);
+}
+
+.ytr-flyout__header {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 10px 16px;
+  box-sizing: border-box;
+}
+
+.ytr-flyout__title {
+  margin: 0;
+  font-family: 'Roboto', Arial, sans-serif;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 23px;
+  color: var(--yt-spec-text-primary);
+}
+
+.ytr-flyout__body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  padding: 0 8px;
+}
+
+.ytr-flyout__body:hover {
+  scrollbar-color: var(--ytr-flyout-row-hover) transparent;
+}
+
+.ytr-flyout__body .ytr-endpoint {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  height: var(--ytr-flyout-row-height, 40px);
+  padding: 0 12px;
+  border-radius: var(--ytr-sidebar-item-radius, 10px);
+}
+
+.ytr-flyout__body .ytr-endpoint:not(.ytr-endpoint--active):hover,
+.ytr-flyout__body .ytr-endpoint:not(.ytr-endpoint--active):focus-visible {
+  background-color: var(--ytr-flyout-row-hover);
+}
+
+.ytr-flyout__body .ytr-endpoint--active .ytr-endpoint__text {
+  font-weight: 500;
+}
+
+.ytr-flyout__empty {
+  margin: 0;
+  padding: 4px 16px 8px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ytr-support-text-color);
+}

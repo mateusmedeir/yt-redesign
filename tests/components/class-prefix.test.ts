@@ -6,6 +6,7 @@ import {
   createCollapsibleToggle,
 } from '../../src/components/collapsible-button'
 import { createDialog } from '../../src/components/dialog'
+import { createFlyout } from '../../src/components/flyout'
 import { createForm } from '../../src/components/form'
 import { createInput } from '../../src/components/input'
 import { createSelect } from '../../src/components/select'
@@ -75,6 +76,20 @@ describe('component class prefix', () => {
 
     expect(tabs.querySelector('hr')).not.toBeNull()
     expect(unprefixedClasses(tabs)).toEqual([])
+  })
+
+  it('prefixes every class emitted by Flyout', () => {
+    const anchor = document.createElement('div')
+    const content = document.createElement('div')
+    content.classList.add(CALLER_CLASS)
+    createFlyout({
+      anchor,
+      title: 'Collections',
+      content,
+      signal: new AbortController().signal,
+    })
+
+    expect(unprefixedClasses(document.querySelector('[data-ytr-flyout]')!)).toEqual([])
   })
 
   it('prefixes every class emitted by Collapsible and exposes its content wrapper by prefixed class', () => {

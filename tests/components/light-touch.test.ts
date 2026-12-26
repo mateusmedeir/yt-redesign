@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createCollapsible } from '../../src/components/collapsible-button'
-import { enableLightTouch } from '../../src/components/collapsible-button/light-touch'
+import { enableLightTouch } from '../../src/components/light-touch'
 import { WAIT } from '../wait'
 
 let controller: AbortController

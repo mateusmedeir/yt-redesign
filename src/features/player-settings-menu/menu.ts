@@ -1,5 +1,6 @@
 import { translate, type MessageKey } from '../../i18n'
 import { icons } from '../../utils/assets'
+import { isShortcutIgnored } from '../../utils/dom'
 import type { HookAttribute } from '../../utils/hooks'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q, qAll, type SelectorKey } from '../../youtube/selectors'
@@ -197,10 +198,6 @@ function createRows() {
   return { more, back, divider }
 }
 
-function hasModifier(event: KeyboardEvent): boolean {
-  return event.ctrlKey || event.metaKey || event.altKey || event.shiftKey
-}
-
 function findRows(list: Element): HTMLElement[] {
   return qAll<HTMLElement>('player.settingsMenuItem', list, PROBE)
 }
@@ -338,7 +335,7 @@ export function mountSettingsMenu(
   // Capture phase: the player reads these keys as its own shortcuts.
   function onKey(event: Event): void {
     const keyboard = event as KeyboardEvent
-    if (hasModifier(keyboard) || keyboard.isComposing) return
+    if (isShortcutIgnored(keyboard)) return
     const { key, repeat, type, target } = keyboard
     if (!(target instanceof HTMLElement) || !list?.contains(target)) return
     const action = findAction(target, key)
