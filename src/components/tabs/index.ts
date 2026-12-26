@@ -6,10 +6,9 @@ export interface TabOption {
 }
 
 export function selectTab(root: ParentNode, value: string): void {
-  const input = root.querySelector<HTMLInputElement>(
-    `.ytr-tabs input[value="${CSS.escape(value)}"]`,
-  )
-  if (input) input.checked = true
+  root.querySelectorAll<HTMLInputElement>('.ytr-tabs input').forEach((input) => {
+    if (input.value === value) input.checked = true
+  })
 }
 
 export function createTabs({

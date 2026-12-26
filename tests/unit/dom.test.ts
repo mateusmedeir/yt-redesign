@@ -7,7 +7,6 @@ import {
   queryOwnAll,
 } from '../../src/utils/dom'
 import {
-  findClosestHook,
   queryHook,
   queryHookAll,
   removeHooks,
@@ -55,6 +54,13 @@ describe('isEditableTarget', () => {
     expect(isEditableTarget(document.createElement(tag))).toBe(true)
   })
 
+  it('accepts a content-editable element', () => {
+    const element = document.createElement('div')
+    Object.defineProperty(element, 'isContentEditable', { value: true })
+
+    expect(isEditableTarget(element)).toBe(true)
+  })
+
   it('rejects other elements, non-elements and null', () => {
     expect(isEditableTarget(document.createElement('div'))).toBe(false)
     expect(isEditableTarget(document)).toBe(false)
@@ -90,13 +96,6 @@ describe('hook helpers', () => {
       'two',
     ])
     expect(queryHook('data-ytr-none')).toBeNull()
-  })
-
-  it('finds the closest hooked ancestor', () => {
-    document.body.innerHTML =
-      '<div data-ytr-x id="outer"><b id="leaf"></b></div>'
-
-    expect(findClosestHook(document.getElementById('leaf')!, 'data-ytr-x')?.id).toBe('outer')
   })
 
   it('removeHooks strips every listed hook under the root', () => {

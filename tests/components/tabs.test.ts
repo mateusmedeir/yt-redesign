@@ -23,6 +23,23 @@ describe('selectTab', () => {
     expect(two!.checked).toBe(true)
   })
 
+  it('selects a value that needs escaping', () => {
+    const root = document.createElement('div')
+    root.append(
+      createTabs({
+        name: 'sample',
+        options: [
+          { label: 'One', value: 'one', checked: true },
+          { label: 'Odd', value: 'a"b]' },
+        ],
+      }),
+    )
+
+    selectTab(root, 'a"b]')
+
+    expect(root.querySelectorAll('input')[1]!.checked).toBe(true)
+  })
+
   it('does nothing for an unknown value', () => {
     const root = document.createElement('div')
     root.append(tabs())

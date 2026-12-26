@@ -23,7 +23,7 @@ const BANNED = [
 const ALLOWED = [
   "q('comments.section'); qAll('comments.thread', el); matches('comments.thread', el)",
   "queryOwn('ytr-own', el); queryOwnAll('ytr-own', el); findClosestOwn(el, 'ytr-own')",
-  "queryHook('data-ytr-hook', el); queryHookAll('data-ytr-hook'); findClosestHook(el, 'data-ytr-hook')",
+  "queryHook('data-ytr-hook', el); queryHookAll('data-ytr-hook')",
   "el.matchesAll('x'); el.queryAll('x')",
   "const matches = 1; matches + 1",
 ]

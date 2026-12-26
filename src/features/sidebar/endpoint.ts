@@ -20,10 +20,8 @@ function isCurrentPage(endpoint: HTMLAnchorElement): boolean {
 }
 
 export function updateEndpointsState(): void {
-  const endpoints =
-    queryOwnAll<HTMLAnchorElement>('ytr-endpoint')
-
-  endpoints.forEach((endpoint) => {
+  queryOwnAll('ytr-endpoint').forEach((endpoint) => {
+    if (!(endpoint instanceof HTMLAnchorElement)) return
     endpoint.classList.toggle('ytr-endpoint--active', isCurrentPage(endpoint))
   })
 }
