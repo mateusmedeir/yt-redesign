@@ -13,18 +13,20 @@ const namedIconButton = {
   ariaLabel: 'Close',
 } as const
 
-export const rejectedByTheTypeChecker = () => [
-  // @ts-expect-error icon button without ariaLabel
-  createButton({ size: 'icon', icon: 'x.svg' }),
-  // @ts-expect-error icon button without icon
-  createButton({ size: 'icon', ariaLabel: 'Close' }),
-  // @ts-expect-error icon button with text
-  createButton({ ...namedIconButton, text: 'Close' }),
-  // @ts-expect-error icon button with textSize
-  createButton({ ...namedIconButton, textSize: 'small' }),
-  // @ts-expect-error text button with size icon
-  createButton({ text: 'Close', size: 'icon' }),
-]
+export function rejectedByTheTypeChecker() {
+  return [
+    // @ts-expect-error icon button without ariaLabel
+    createButton({ size: 'icon', icon: 'x.svg' }),
+    // @ts-expect-error icon button without icon
+    createButton({ size: 'icon', ariaLabel: 'Close' }),
+    // @ts-expect-error icon button with text
+    createButton({ ...namedIconButton, text: 'Close' }),
+    // @ts-expect-error icon button with textSize
+    createButton({ ...namedIconButton, textSize: 'small' }),
+    // @ts-expect-error text button with size icon
+    createButton({ text: 'Close', size: 'icon' }),
+  ]
+}
 
 function clickBackdrop(dialog: HTMLDialogElement) {
   dialog.dispatchEvent(new Event('pointerdown', { bubbles: true }))

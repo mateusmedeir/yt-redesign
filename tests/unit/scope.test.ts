@@ -12,12 +12,7 @@ import {
   detachScoped,
   setScopedAttribute,
 } from '../../src/utils/scope'
-
-function appendDiv(parent: Element): HTMLElement {
-  const child = document.createElement('div')
-  parent.append(child)
-  return child
-}
+import { appendDiv } from '../page'
 
 describe('createScope', () => {
   it('aborts with its parent and reverts the undo list in reverse order', () => {

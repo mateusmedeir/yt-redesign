@@ -7,16 +7,16 @@ import {
   refreshCollections,
 } from '../../src/features/collections/list'
 import { collectionsState } from '../../src/features/collections/state'
-import { loadFourChannelsPage, loadFullChannelsPage } from '../channels-page'
+import {
+  fillChannelAvatars,
+  loadFourChannelsPage,
+  loadFullChannelsPage,
+} from '../channels-page'
 import { PLACEHOLDER_AVATAR } from '../page'
 
 function mountChannelsFixture(load = loadFourChannelsPage): Element {
   load()
-  document
-    .querySelectorAll<HTMLImageElement>('ytd-channel-renderer #avatar img')
-    .forEach((img) => {
-      img.src = PLACEHOLDER_AVATAR
-    })
+  fillChannelAvatars()
   return document.querySelector(
     "ytd-browse[page-subtype='subscriptions-channels']",
   )!

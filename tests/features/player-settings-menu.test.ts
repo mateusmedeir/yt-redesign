@@ -3,14 +3,12 @@ import { fakeBrowser } from 'wxt/testing/fake-browser'
 
 import playerSettingsMenu from '../../src/features/player-settings-menu'
 import stickyPlayer from '../../src/features/sticky-player'
-import { readFixture } from '../page'
+import { $, readFixture } from '../page'
 import { WAIT } from '../wait'
 
 const fixture = (locale: string) =>
   readFixture(`watch/2026-12-13-settings-menu-${locale}.html`)
 
-const $ = <E extends Element = HTMLElement>(selector: string) =>
-  document.querySelector<E & HTMLElement>(selector)!
 const menu = () => $('.ytp-settings-menu')
 const list = () => $('.ytp-panel-menu')
 const more = () => $('[data-ytr-settings-more]')

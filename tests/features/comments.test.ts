@@ -2,10 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import commentsFeature from '../../src/features/comments'
 import { icons } from '../../src/utils/assets'
-import { readFixture, readSource } from '../page'
+import { loadPage, parseFixtureSection, readSource } from '../page'
 import { afterMutations, WAIT } from '../wait'
 
-const WATCH_FIXTURE = readFixture('watch/2026-11-28.html')
 const COMMENTS_STYLESHEET = readSource('features/comments/style.css')
 const FIXTURE_COMMENTS = parseFixtureComments()
 const TWO_THREAD_COMMENTS = keepFirstThreads(FIXTURE_COMMENTS, 2)
@@ -23,13 +22,10 @@ afterEach(() => {
 })
 
 function parseFixtureComments(): Element {
-  const template = document.createElement('template')
-  const end = '</ytd-comments>'
-  template.innerHTML = WATCH_FIXTURE.slice(
-    WATCH_FIXTURE.indexOf('<ytd-comments'),
-    WATCH_FIXTURE.indexOf(end) + end.length,
-  )
-  return template.content.querySelector('ytd-comments#comments')!
+  return parseFixtureSection(
+    'watch/2026-11-28.html',
+    'ytd-comments',
+  ).querySelector('ytd-comments#comments')!
 }
 
 function keepFirstThreads(comments: Element, threadCount: number): Element {
@@ -41,7 +37,7 @@ function keepFirstThreads(comments: Element, threadCount: number): Element {
 }
 
 function loadFixture(comments = TWO_THREAD_COMMENTS): HTMLElement[] {
-  document.body.replaceChildren(document.importNode(comments, true))
+  loadPage(comments)
   return Array.from(commentsWrapper().querySelectorAll<HTMLElement>(THREAD))
 }
 
@@ -112,10 +108,9 @@ async function appendAndWaitForDecoration(thread: Element): Promise<void> {
 }
 
 async function waitForObserversToSeeAppend(thread: Element): Promise<void> {
-  await afterMutations(commentsWrapper(), () => threadList().appendChild(thread), {
-    childList: true,
-    subtree: true,
-  })
+  await afterMutations(commentsWrapper(), () =>
+    threadList().appendChild(thread),
+  )
 }
 
 function undecoratedCopy(thread: Element): Element {

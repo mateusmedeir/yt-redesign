@@ -23,3 +23,16 @@ export async function afterMutations(
     sentinel.disconnect()
   }
 }
+
+export async function flushMutations(): Promise<void> {
+  await new Promise<void>((resolve) => {
+    const sentinel = new MutationObserver(() => {
+      sentinel.disconnect()
+      resolve()
+    })
+    sentinel.observe(document.body, { attributes: true })
+    document.body.toggleAttribute('data-flush')
+  })
+  document.body.removeAttribute('data-flush')
+  await Promise.resolve()
+}

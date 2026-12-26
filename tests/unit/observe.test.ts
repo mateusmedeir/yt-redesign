@@ -6,13 +6,8 @@ import {
   observeMutations,
   observeUntil,
 } from '../../src/utils/observe'
-import { WAIT } from '../wait'
-
-function appendDiv(parent: Element): HTMLElement {
-  const child = document.createElement('div')
-  parent.append(child)
-  return child
-}
+import { appendDiv } from '../page'
+import { flushMutations, WAIT } from '../wait'
 
 function nestedDivs() {
   const outside = appendDiv(document.body)
@@ -20,18 +15,6 @@ function nestedDivs() {
   const middle = appendDiv(stopAt)
   const node = appendDiv(middle)
   return { outside, stopAt, middle, node }
-}
-
-async function flushMutations() {
-  await new Promise<void>((resolve) => {
-    const sentinel = new MutationObserver(() => {
-      sentinel.disconnect()
-      resolve()
-    })
-    sentinel.observe(document.body, { attributes: true })
-    document.body.toggleAttribute('data-flush')
-  })
-  document.body.removeAttribute('data-flush')
 }
 
 function watchChildren(host: Element) {

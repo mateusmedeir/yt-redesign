@@ -5,16 +5,18 @@ import {
   type Collections,
   collectionsState,
 } from '../../src/features/collections/state'
-import { loadFourChannelsPage } from '../channels-page'
+import { fillChannelAvatars, loadFourChannelsPage } from '../channels-page'
 import { PLACEHOLDER_AVATAR } from '../page'
 
-export const channel = (name: string) => ({
-  [name]: {
-    subscribers: '1K',
-    img: PLACEHOLDER_AVATAR,
-    url: 'https://www.youtube.com/@channel',
-  },
-})
+export function channel(name: string) {
+  return {
+    [name]: {
+      subscribers: '1K',
+      img: PLACEHOLDER_AVATAR,
+      url: 'https://www.youtube.com/@channel',
+    },
+  }
+}
 
 export const STORED: Collections = {
   First: channel('Channel A'),
@@ -28,19 +30,21 @@ export function mountedSignal(): AbortSignal {
   return mounted.signal
 }
 
-export const deleteButtonOf = (dialog: Element) =>
-  dialog.querySelector<HTMLButtonElement>(
+export function deleteButtonOf(dialog: Element) {
+  return dialog.querySelector<HTMLButtonElement>(
     '.ytr-dialog__header-actions .ytr-collections__delete',
   )!
+}
 
-export const confirmationDialogs = () =>
-  Array.from(
+export function confirmationDialogs() {
+  return Array.from(
     document.querySelectorAll<HTMLDialogElement>('dialog.ytr-dialog'),
   ).filter(
     (dialog) =>
       dialog.querySelector('.ytr-dialog__title')!.textContent ===
       'Delete collection',
   )
+}
 
 export function openConfirmationIn(dialog: Element): HTMLDialogElement {
   deleteButtonOf(dialog).click()
@@ -58,32 +62,34 @@ export function resetCollectionsPage(): void {
   collectionsState.subscribedChannelsElements = []
 }
 
-export const unmountCollectionsPage = () => mounted.abort()
+export function unmountCollectionsPage() {
+  mounted.abort()
+}
 
 export function mountChannelsPage(stored: Collections = STORED): void {
   localStorage.setItem('ytr-collections-names-migrated', '1')
   localStorage.setItem('yt-collections', JSON.stringify(stored))
   loadFourChannelsPage()
-  document
-    .querySelectorAll<HTMLImageElement>('ytd-channel-renderer #avatar img')
-    .forEach((img) => {
-      img.src = PLACEHOLDER_AVATAR
-    })
+  fillChannelAvatars()
   expect(
     collectionsFeature.mount({ route: 'collections', signal: mounted.signal }),
   ).toBe(true)
 }
 
-export const storedCollections = (): Collections =>
-  JSON.parse(localStorage.getItem('yt-collections')!)
+export function storedCollections(): Collections {
+  return JSON.parse(localStorage.getItem('yt-collections')!)
+}
 
-export const storedNames = () => Object.keys(storedCollections())
+export function storedNames() {
+  return Object.keys(storedCollections())
+}
 
-export const listedNames = () =>
-  Array.from(
+export function listedNames() {
+  return Array.from(
     document.querySelectorAll('.yt-collection__title'),
     (title) => title.textContent,
   )
+}
 
 export function buttonByText(scope: Element, text: string): HTMLButtonElement {
   return Array.from(scope.querySelectorAll('button')).find(
@@ -96,15 +102,18 @@ export function openDialog(trigger: HTMLElement): HTMLDialogElement {
   return document.querySelector<HTMLDialogElement>('dialog[open]')!
 }
 
-export const manageButton = (name: string) =>
-  buttonByText(
+export function manageButton(name: string) {
+  return buttonByText(
     Array.from(document.querySelectorAll('.yt-collections__collection')).find(
       (collection) => collection.getAttribute('collection-name') === name,
     )!,
     'Manage Collection',
   )
+}
 
-export const openManageDialog = (name: string) => openDialog(manageButton(name))
+export function openManageDialog(name: string) {
+  return openDialog(manageButton(name))
+}
 
 export function typeName(dialog: Element, name: string): void {
   const input = dialog.querySelector<HTMLInputElement>(
@@ -122,9 +131,11 @@ export function toggleChannel(dialog: Element, channelName: string): void {
     .click()
 }
 
-export const submitForm = (dialog: Element) =>
+export function submitForm(dialog: Element) {
   dialog.querySelector('form')!.requestSubmit()
+}
 
-export const errorUnder = (dialog: Element, field: string) =>
-  dialog.querySelector(`[data-name='${field}'] .ytr-field__error`)!
+export function errorUnder(dialog: Element, field: string) {
+  return dialog.querySelector(`[data-name='${field}'] .ytr-field__error`)!
     .textContent
+}
