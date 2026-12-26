@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createDeleteButton } from '../../src/features/collections/delete-button'
 import {
-  confirmationDialogs,
+  findConfirmationDialogs,
   mountChannelsPage,
   openConfirmationIn,
   openManageDialog,
@@ -26,7 +26,7 @@ describe('delete confirmation accessibility', () => {
     expect(confirmation.getAttribute('aria-labelledby')).toBe(title.id)
     expect(message.id).not.toBe('')
     expect(confirmation.getAttribute('aria-describedby')).toBe(message.id)
-    expect(confirmationDialogs()).toEqual([confirmation])
+    expect(findConfirmationDialogs()).toEqual([confirmation])
   })
 })
 
@@ -39,7 +39,7 @@ describe('delete confirmation and the abort signal', () => {
     button.click()
 
     expect(showModal).not.toHaveBeenCalled()
-    expect(confirmationDialogs()).toEqual([])
+    expect(findConfirmationDialogs()).toEqual([])
   })
 
   it('does not send focus back to the trigger when the abort closes it', () => {
@@ -47,7 +47,7 @@ describe('delete confirmation and the abort signal', () => {
     const button = createDeleteButton('Second', () => {}, controller.signal)
     document.body.appendChild(button)
     button.click()
-    expect(confirmationDialogs()).toHaveLength(1)
+    expect(findConfirmationDialogs()).toHaveLength(1)
 
     controller.abort()
 

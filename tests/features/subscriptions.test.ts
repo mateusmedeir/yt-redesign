@@ -246,10 +246,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
 
     controller.abort()
     const cardAfterAbort = createLockupCard('Channel A')
-    await afterMutations(grid, () => grid.appendChild(cardAfterAbort), {
-      childList: true,
-      subtree: true,
-    })
+    await afterMutations(grid, () => grid.appendChild(cardAfterAbort))
 
     expect(cardAfterAbort.hasAttribute('collections')).toBe(false)
   })
@@ -397,10 +394,8 @@ describe('subscriptions feature null safety and resilient observers', () => {
     mountSubscriptionsVideos('Focus', aborted.signal)
 
     const card = createLockupCard('Channel A')
-    await afterMutations(
-      subscriptionsGrid(),
-      () => subscriptionsGrid().appendChild(card),
-      { childList: true, subtree: true },
+    await afterMutations(subscriptionsGrid(), () =>
+      subscriptionsGrid().appendChild(card),
     )
 
     expect(card.hasAttribute('collections')).toBe(false)

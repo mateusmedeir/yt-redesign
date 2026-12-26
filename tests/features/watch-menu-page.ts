@@ -18,41 +18,41 @@ export function loadFixture(name: FixtureName): void {
   loadPage(FIXTURES[name])
 }
 
-export function blocks() {
+export function getStatsBlocks() {
   return $$('.ytr-watch-menu-data')
 }
 
-export function shownStats() {
+export function getShownStats() {
   return $$('.ytr-watch-menu-data__stat span').map((span) => span.textContent)
 }
 
-export function infoText() {
+export function getInfoText() {
   return $('ytd-watch-metadata #ytd-watch-info-text')
 }
 
-export function nativeLineIsHidable() {
-  return infoText().hasAttribute('data-ytr-watch-info-text')
+export function isNativeLineHidable() {
+  return getInfoText().hasAttribute('data-ytr-watch-info-text')
 }
 
-export function hookedElements() {
+export function getHookedElements() {
   return $$('*').filter((element) =>
     element.getAttributeNames().some((name) => name.startsWith('data-ytr-')),
   )
 }
 
-export function collapsedButtons() {
+export function getCollapsedButtonLabels() {
   return $$('[data-ytr-watch-icon-button]').map((button) =>
     button.getAttribute('aria-label'),
   )
 }
 
-export function likeDislikeButtons() {
+export function getLikeDislikeButtons() {
   return $$(
     'ytd-watch-metadata segmented-like-dislike-button-view-model button',
   )
 }
 
-export function compact(count: number) {
+export function formatCompact(count: number) {
   return new Intl.NumberFormat(undefined, {
     notation: 'compact',
     maximumFractionDigits: 1,
@@ -69,22 +69,22 @@ export function stopWatchPage() {
   controller.abort()
 }
 
-export function mount(signal = controller.signal) {
+export function mountWatchMenu(signal = controller.signal) {
   return watchMenu.mount({ signal, route: 'watch' })
 }
 
 export function setTooltip(text: string): void {
-  $('#tooltip', infoText()).textContent = text
+  $('#tooltip', getInfoText()).textContent = text
 }
 
 export function showOnlyTooltip(text: string): void {
   setTooltip(text)
-  $('#info', infoText()).replaceChildren()
+  $('#info', getInfoText()).replaceChildren()
 }
 
 export function setVisibleLine(...segments: string[]): void {
-  $('#tooltip', infoText())?.closest('tp-yt-paper-tooltip')?.remove()
-  $('#info', infoText()).replaceChildren(
+  $('#tooltip', getInfoText())?.closest('tp-yt-paper-tooltip')?.remove()
+  $('#info', getInfoText()).replaceChildren(
     ...segments.map((segment) => {
       const span = document.createElement('span')
       span.textContent = segment
@@ -93,17 +93,13 @@ export function setVisibleLine(...segments: string[]): void {
   )
 }
 
-export function afterEarlierObserversRan(change: () => void) {
-  return afterMutations($('ytd-watch-metadata'), change)
-}
-
-export function metadata() {
+export function getMetadata() {
   return $('ytd-watch-metadata')
 }
 
 export async function expandDescription(...fullLine: string[]) {
-  await afterEarlierObserversRan(() => {
-    metadata().removeAttribute('description-collapsed')
+  await afterMutations(getMetadata(), () => {
+    getMetadata().removeAttribute('description-collapsed')
     setVisibleLine(...fullLine)
   })
 }

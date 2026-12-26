@@ -8,20 +8,20 @@ import { pressEnter } from '../implicit-submission'
 import { WAIT } from '../wait'
 import {
   buttonByText,
-  channel,
-  confirmationDialogs,
+  createChannel,
+  findConfirmationDialogs,
   confirmDeleteIn,
-  deleteButtonOf,
-  listedNames,
+  findDeleteButton,
+  readListedNames,
   mountChannelsPage,
-  mountedSignal,
+  getMountedSignal,
   openConfirmationIn,
   openDialog,
   openManageDialog,
   resetCollectionsPage,
   STORED,
-  storedCollections,
-  storedNames,
+  readStoredCollections,
+  readStoredNames,
   submitForm,
   toggleChannel,
   typeName,
@@ -49,8 +49,8 @@ describe('creating a collection', () => {
       expect(submit.disabled).toBe(false)
       submit.click()
 
-      expect(storedNames()).toEqual(['First', 'Second', 'Third', name])
-      expect(listedNames()).toEqual(['First', 'Second', 'Third', name])
+      expect(readStoredNames()).toEqual(['First', 'Second', 'Third', name])
+      expect(readListedNames()).toEqual(['First', 'Second', 'Third', name])
     },
   )
 })
@@ -69,7 +69,7 @@ describe('pressing Enter in a collection dialog', () => {
     pressEnter(textInput(dialog, 'collection-channels'))
 
     expect(dialog.open).toBe(true)
-    expect(storedCollections()).toEqual(STORED)
+    expect(readStoredCollections()).toEqual(STORED)
   })
 
   it('does nothing on a channel checkbox', () => {
@@ -83,7 +83,7 @@ describe('pressing Enter in a collection dialog', () => {
     pressEnter(checkbox)
 
     expect(dialog.open).toBe(true)
-    expect(storedCollections()).toEqual(STORED)
+    expect(readStoredCollections()).toEqual(STORED)
   })
 
   it('submits a valid form from the Name input', () => {
@@ -94,7 +94,7 @@ describe('pressing Enter in a collection dialog', () => {
     pressEnter(textInput(dialog, 'collection-name'))
 
     expect(dialog.open).toBe(false)
-    expect(storedNames()).toEqual(['First', 'Renamed', 'Third'])
+    expect(readStoredNames()).toEqual(['First', 'Renamed', 'Third'])
   })
 })
 
@@ -153,7 +153,7 @@ describe('updating a collection', () => {
 
     expect(buttonByText(dialog, 'Save').disabled).toBe(false)
     expect(dialog.open).toBe(true)
-    expect(storedCollections()).toEqual(STORED)
+    expect(readStoredCollections()).toEqual(STORED)
   })
 
   it('keeps the position of a renamed collection', () => {
@@ -163,8 +163,8 @@ describe('updating a collection', () => {
     typeName(dialog, 'Renamed')
     buttonByText(dialog, 'Save').click()
 
-    expect(storedNames()).toEqual(['First', 'Renamed', 'Third'])
-    expect(listedNames()).toEqual(['First', 'Renamed', 'Third'])
+    expect(readStoredNames()).toEqual(['First', 'Renamed', 'Third'])
+    expect(readListedNames()).toEqual(['First', 'Renamed', 'Third'])
   })
 
   it('keeps the position of a collection whose channels change', () => {
@@ -174,8 +174,8 @@ describe('updating a collection', () => {
     toggleChannel(dialog, 'Channel D')
     buttonByText(dialog, 'Save').click()
 
-    expect(storedNames()).toEqual(['First', 'Second', 'Third'])
-    expect(Object.keys(storedCollections().First!)).toEqual([
+    expect(readStoredNames()).toEqual(['First', 'Second', 'Third'])
+    expect(Object.keys(readStoredCollections().First!)).toEqual([
       'Channel A',
       'Channel D',
     ])
@@ -188,7 +188,7 @@ describe('deleting a collection', () => {
 
     const dialog = openManageDialog('Second')
 
-    const button = deleteButtonOf(dialog)
+    const button = findDeleteButton(dialog)
     expect(button.nextElementSibling?.classList).toContain(
       'ytr-dialog__close-button',
     )
@@ -207,11 +207,11 @@ describe('deleting a collection', () => {
   it('opens a confirmation over "Manage Collection" without deleting', () => {
     mountChannelsPage()
     const dialog = openManageDialog('Second')
-    expect(confirmationDialogs()).toEqual([])
+    expect(findConfirmationDialogs()).toEqual([])
 
-    deleteButtonOf(dialog).querySelector('img')!.click()
+    findDeleteButton(dialog).querySelector('img')!.click()
 
-    const [confirmation, ...others] = confirmationDialogs()
+    const [confirmation, ...others] = findConfirmationDialogs()
     expect(others).toEqual([])
     expect(confirmation!.open).toBe(true)
     expect(dialog.open).toBe(true)
@@ -234,7 +234,7 @@ describe('deleting a collection', () => {
       ['Cancel', 'default'],
       ['Delete', 'accent'],
     ])
-    expect(storedCollections()).toEqual(STORED)
+    expect(readStoredCollections()).toEqual(STORED)
   })
 
   it('gives the initial focus of the confirmation to Cancel alone', () => {
@@ -263,7 +263,7 @@ describe('deleting a collection', () => {
 
   it('shows a name with markup as text', () => {
     const nameWithMarkup = '<img src="x" onerror="alert(1)"> & "quoted"'
-    mountChannelsPage({ [nameWithMarkup]: channel('Channel A') })
+    mountChannelsPage({ [nameWithMarkup]: createChannel('Channel A') })
 
     const confirmation = openConfirmationIn(openManageDialog(nameWithMarkup))
 
@@ -282,7 +282,7 @@ describe('deleting a collection', () => {
     sidebarList.classList.add('yt-collections__content')
     document.body.appendChild(
       createCollapsible(document.createElement('a'), sidebarList, {
-        signal: mountedSignal(),
+        signal: getMountedSignal(),
       }),
     )
     const dialog = openManageDialog('Second')
@@ -290,14 +290,14 @@ describe('deleting a collection', () => {
     confirmDeleteIn(dialog)
 
     expect(dialog.open).toBe(false)
-    await vi.waitFor(() => expect(confirmationDialogs()).toEqual([]), WAIT)
+    await vi.waitFor(() => expect(findConfirmationDialogs()).toEqual([]), WAIT)
     expect(document.querySelector('dialog[open]')).toBeNull()
-    expect(storedNames()).toEqual(['First', 'Third'])
+    expect(readStoredNames()).toEqual(['First', 'Third'])
     expect(Object.keys(collectionsState.collections!)).toEqual([
       'First',
       'Third',
     ])
-    expect(listedNames()).toEqual(['First', 'Third'])
+    expect(readListedNames()).toEqual(['First', 'Third'])
     expect(
       Array.from(sidebarList.children, (item) => item.textContent),
     ).toEqual(['First', 'Third'])
@@ -307,7 +307,7 @@ describe('deleting a collection', () => {
     mountChannelsPage()
     const dialog = openManageDialog('Second')
     let returnedToTrash = false
-    deleteButtonOf(dialog).addEventListener('focus', () => {
+    findDeleteButton(dialog).addEventListener('focus', () => {
       returnedToTrash = true
     })
 
@@ -346,8 +346,8 @@ describe('deleting a collection', () => {
         WAIT,
       )
       expect(dialog.open).toBe(true)
-      expect(storedCollections()).toEqual(STORED)
-      expect(listedNames()).toEqual(['First', 'Second', 'Third'])
+      expect(readStoredCollections()).toEqual(STORED)
+      expect(readListedNames()).toEqual(['First', 'Second', 'Third'])
     })
 
     it('returns focus to the trash button', async () => {
@@ -359,7 +359,7 @@ describe('deleting a collection', () => {
       dismiss(confirmation)
 
       await vi.waitFor(
-        () => expect(document.activeElement).toBe(deleteButtonOf(dialog)),
+        () => expect(document.activeElement).toBe(findDeleteButton(dialog)),
         WAIT,
       )
     })
@@ -372,6 +372,6 @@ describe('deleting a collection', () => {
 
     confirmDeleteIn(dialog)
 
-    expect(storedNames()).toEqual(['First', 'Third'])
+    expect(readStoredNames()).toEqual(['First', 'Third'])
   })
 })

@@ -8,7 +8,7 @@ import {
 import { fillChannelAvatars, loadFourChannelsPage } from '../channels-page'
 import { PLACEHOLDER_AVATAR } from '../page'
 
-export function channel(name: string) {
+export function createChannel(name: string) {
   return {
     [name]: {
       subscribers: '1K',
@@ -19,24 +19,24 @@ export function channel(name: string) {
 }
 
 export const STORED: Collections = {
-  First: channel('Channel A'),
-  Second: channel('Channel B'),
-  Third: channel('Channel C'),
+  First: createChannel('Channel A'),
+  Second: createChannel('Channel B'),
+  Third: createChannel('Channel C'),
 }
 
 let mounted: AbortController
 
-export function mountedSignal(): AbortSignal {
+export function getMountedSignal(): AbortSignal {
   return mounted.signal
 }
 
-export function deleteButtonOf(dialog: Element) {
+export function findDeleteButton(dialog: Element) {
   return dialog.querySelector<HTMLButtonElement>(
     '.ytr-dialog__header-actions .ytr-collections__delete',
   )!
 }
 
-export function confirmationDialogs() {
+export function findConfirmationDialogs() {
   return Array.from(
     document.querySelectorAll<HTMLDialogElement>('dialog.ytr-dialog'),
   ).filter(
@@ -47,8 +47,8 @@ export function confirmationDialogs() {
 }
 
 export function openConfirmationIn(dialog: Element): HTMLDialogElement {
-  deleteButtonOf(dialog).click()
-  return confirmationDialogs().at(-1)!
+  findDeleteButton(dialog).click()
+  return findConfirmationDialogs().at(-1)!
 }
 
 export function confirmDeleteIn(dialog: Element): void {
@@ -76,15 +76,15 @@ export function mountChannelsPage(stored: Collections = STORED): void {
   ).toBe(true)
 }
 
-export function storedCollections(): Collections {
+export function readStoredCollections(): Collections {
   return JSON.parse(localStorage.getItem('yt-collections')!)
 }
 
-export function storedNames() {
-  return Object.keys(storedCollections())
+export function readStoredNames() {
+  return Object.keys(readStoredCollections())
 }
 
-export function listedNames() {
+export function readListedNames() {
   return Array.from(
     document.querySelectorAll('.yt-collection__title'),
     (title) => title.textContent,
@@ -102,7 +102,7 @@ export function openDialog(trigger: HTMLElement): HTMLDialogElement {
   return document.querySelector<HTMLDialogElement>('dialog[open]')!
 }
 
-export function manageButton(name: string) {
+export function findManageButton(name: string) {
   return buttonByText(
     Array.from(document.querySelectorAll('.yt-collections__collection')).find(
       (collection) => collection.getAttribute('collection-name') === name,
@@ -112,7 +112,7 @@ export function manageButton(name: string) {
 }
 
 export function openManageDialog(name: string) {
-  return openDialog(manageButton(name))
+  return openDialog(findManageButton(name))
 }
 
 export function typeName(dialog: Element, name: string): void {
@@ -135,7 +135,7 @@ export function submitForm(dialog: Element) {
   dialog.querySelector('form')!.requestSubmit()
 }
 
-export function errorUnder(dialog: Element, field: string) {
+export function readFieldError(dialog: Element, field: string) {
   return dialog.querySelector(`[data-name='${field}'] .ytr-field__error`)!
     .textContent
 }
