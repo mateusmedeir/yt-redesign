@@ -37,7 +37,7 @@ export const PAGE_ROUTES: readonly {
     matchesUrl: inPath('youtube.com/feed/channels'),
     element: 'router.collectionsPage',
   },
-  { route: 'channel', matchesUrl: isChannelUrl, element: 'channel.browse' },
+  { route: 'channel', matchesUrl: isChannelUrl, element: 'router.channelPage' },
 ]
 
 function onPageHandled(): void {

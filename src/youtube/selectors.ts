@@ -167,6 +167,7 @@ export const SELECTORS = {
   'router.pageManager': ['ytd-page-manager#page-manager', '#page-manager'],
   'router.resultsPage': ['ytd-search'],
   'router.subscriptionsPage': ['ytd-browse[page-subtype="subscriptions"]'],
+  'router.channelPage': ['ytd-browse[page-subtype]:not([hidden])'],
   'router.collectionsPage': ['ytd-browse[page-subtype="subscriptions-channels"]', 'ytd-browse'],
   'collections.page': ['ytd-browse[page-subtype="subscriptions-channels"]'],
   'collections.headerContainer': ['#header #page-header-container'],
@@ -203,7 +204,7 @@ export const SELECTORS = {
   'watchTabs.secondaryInner': ['ytd-watch-flexy #secondary-inner', '#secondary-inner'],
   'watchTabs.liveBadge': ['#movie_player .ytp-live', '.ytp-live'],
   'searchFilters.container': ['ytd-search #container'],
-  'channel.browse': ['ytd-browse[page-subtype="channels"]'],
+  'channel.browse': ['ytd-browse[page-subtype="channels"]:not([hidden])'],
   'channel.header': ['ytd-tabbed-page-header', '#header.ytd-browse'],
   'channel.pageHeader': ['#page-header yt-page-header-view-model', '#page-header'],
   'channel.avatar': [
@@ -213,7 +214,7 @@ export const SELECTORS = {
   ],
   'channel.headlineInfo': [
     'div:has(> yt-dynamic-text-view-model)',
-    '.ytPageHeaderViewModelHeadlineInfo',
+    '.ytPageHeaderViewModelHeadline > .ytPageHeaderViewModelHeadlineInfo',
     '.yt-page-header-view-model__page-header-headline-info',
   ],
   'channel.title': [

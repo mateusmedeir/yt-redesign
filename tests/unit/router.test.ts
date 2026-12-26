@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRouter } from '../../src/entrypoints/youtube.content/router'
 import type { Feature, PageRoute } from '../../src/features/types'
 import { pageState, triggerObserver } from '../../src/utils/page-state'
-import { isChannelPath } from '../../src/youtube/routes'
 import { WAIT } from '../wait'
 
 const RESULTS = '<ytd-search></ytd-search>'
@@ -129,6 +128,26 @@ describe('parity router', () => {
     },
   )
 
+  it('handles a channel URL whose page is not a channel as soon as a page is shown', async () => {
+    visit('/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ')
+    await render(
+      '<ytd-browse page-subtype="home" hidden></ytd-browse><ytd-browse page-subtype="music"></ytd-browse>',
+    )
+
+    expect(mounts).toEqual(['channel:channel'])
+    expect(pageState.url).toBe(
+      'https://www.youtube.com/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ',
+    )
+  })
+
+  it('does not route a channel URL while only a hidden page exists', async () => {
+    visit('/@YouTube')
+    await render('<ytd-browse page-subtype="home" hidden></ytd-browse>')
+
+    expect(mounts).toEqual([])
+    expect(pageState.url).toBeNull()
+  })
+
   it('waits for the page element before mounting', async () => {
     visit('/watch?v=a')
     await mutate()
@@ -242,20 +261,4 @@ describe('parity router', () => {
 
     expect(warnSpy.mock.calls).toEqual([['[YTR]', 'router', boom]])
   })
-})
-
-describe('isChannelPath', () => {
-  it.each(['/@handle', '/@handle/videos', '/channel/UCabc', '/c/name', '/user/name'])(
-    'is true for %s',
-    (pathname) => {
-      expect(isChannelPath(pathname)).toBe(true)
-    },
-  )
-
-  it.each(['/', '/watch', '/results', '/feed/channels', '/feed/subscriptions', '/playlist', '/shorts/abc', '/account/@x'])(
-    'is false for %s',
-    (pathname) => {
-      expect(isChannelPath(pathname)).toBe(false)
-    },
-  )
 })

@@ -242,6 +242,18 @@ describe('selector metadata', () => {
   })
 })
 
+describe('channel selectors', () => {
+  it('select exactly one headline info node on the fixture, whichever entry matches', () => {
+    document.body.innerHTML = readFixture('channel/2026-12-13.html')
+
+    const counts = SELECTORS['channel.headlineInfo'].map(
+      (selector) => document.querySelectorAll(selector).length,
+    )
+
+    expect(counts.slice(0, 2)).toEqual([1, 1])
+  })
+})
+
 describe('matches()', () => {
   it('is true only for an element one of the entries selects', () => {
     document.body.innerHTML =
