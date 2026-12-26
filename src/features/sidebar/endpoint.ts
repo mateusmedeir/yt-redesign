@@ -38,11 +38,22 @@ export function updateEndpointsState(): void {
   })
 }
 
-export function findNativeLink(href: string): HTMLElement | undefined {
-  const drawer = q('aside.drawer', document, PROBE)
-  if (!drawer) return undefined
-  return qAll<HTMLElement>('aside.entryLink', drawer, PROBE).find(
+function findLinkIn(
+  rootKey: 'aside.drawer' | 'aside.miniGuide',
+  linkKey: 'aside.entryLink' | 'aside.miniGuideEntryLink',
+  href: string,
+): HTMLElement | undefined {
+  const root = q(rootKey, document, PROBE)
+  if (!root) return undefined
+  return qAll<HTMLElement>(linkKey, root, PROBE).find(
     (link) => link.getAttribute('href') === href,
+  )
+}
+
+function findNativeLink(href: string): HTMLElement | undefined {
+  return (
+    findLinkIn('aside.drawer', 'aside.entryLink', href) ??
+    findLinkIn('aside.miniGuide', 'aside.miniGuideEntryLink', href)
   )
 }
 

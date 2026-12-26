@@ -13,6 +13,8 @@ import { pageState } from '../../src/utils/page-state'
 import { loadPage, parseFixture, readSource } from '../page'
 import { afterMutations, WAIT } from '../wait'
 
+const START_CONFIRMATION_MS = 500
+
 type Auth = 'logged-in' | 'logged-out'
 
 const FIXTURES: Record<Auth, DocumentFragment> = {
@@ -85,6 +87,7 @@ beforeEach(() => {
 
 afterEach(() => {
   controller.abort()
+  vi.useRealTimers()
 })
 
 describe('sidebar, signed in', () => {
@@ -256,6 +259,7 @@ describe('sidebar, signed in', () => {
 
   it('saves the Collections tab request before the full page load', async () => {
     await mounted()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     pageState.url = location.href
     let storedAtNavigation: Promise<Record<string, unknown>> | undefined
     const assign = vi
@@ -266,6 +270,7 @@ describe('sidebar, signed in', () => {
 
     headerOf('collections').click()
     expect(assign).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(START_CONFIRMATION_MS)
     await vi.waitFor(
       () => expect(assign).toHaveBeenCalledWith('/feed/channels'),
       WAIT,

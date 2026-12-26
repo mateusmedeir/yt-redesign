@@ -124,8 +124,18 @@ describe('navigateViaYouTube', () => {
   it('refuses routes outside the static map without dispatching', async () => {
     mountApp('immediately')
 
-    expect(await navigateViaYouTube('/feed/subscriptions')).toBe(false)
+    expect(await navigateViaYouTube('/feed/history')).toBe(false)
     expect(received).toHaveLength(0)
+  })
+
+  it('asks ytd-app for the Subscriptions browse page', async () => {
+    mountApp('immediately')
+
+    expect(await navigateViaYouTube('/feed/subscriptions')).toBe(true)
+
+    expect(received[0]!.detail.endpoint.browseEndpoint.browseId).toBe(
+      'FEsubscriptions',
+    )
   })
 
   it.each(['constructor', 'toString', '__proto__'])(
@@ -189,6 +199,26 @@ describe('redirectToEndpoint', () => {
 
     expect(assign).toHaveBeenCalledWith('/feed/channels')
     expect(pageState.url).toBe(location.href)
+  })
+})
+
+describe('redirectToEndpoint on a cold load', () => {
+  it('clicks the native mini guide link while the drawer has not hydrated', async () => {
+    document.body.innerHTML = `
+      <tp-yt-app-drawer id="guide"></tp-yt-app-drawer>
+      <ytd-mini-guide-renderer rail><div id="items">
+        <ytd-mini-guide-entry-renderer><a id="endpoint" href="/feed/subscriptions"></a></ytd-mini-guide-entry-renderer>
+      </div></ytd-mini-guide-renderer>`
+    const nativeClicks = vi.fn((event: Event) => event.preventDefault())
+    document
+      .querySelector('ytd-mini-guide-entry-renderer a')!
+      .addEventListener('click', nativeClicks)
+    const assign = stubLocationHref()
+
+    expect(await redirectToEndpoint('/feed/subscriptions')).toBe(true)
+
+    expect(nativeClicks).toHaveBeenCalledOnce()
+    expect(assign).not.toHaveBeenCalled()
   })
 })
 

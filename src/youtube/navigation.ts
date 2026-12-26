@@ -2,6 +2,7 @@ import { PROBE, q } from './selectors'
 
 const BROWSE_IDS: Readonly<Record<string, string>> = {
   '/feed/channels': 'FEchannels',
+  '/feed/subscriptions': 'FEsubscriptions',
 }
 
 const START_CONFIRMATION_MS = 500

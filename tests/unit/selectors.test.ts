@@ -21,9 +21,12 @@ const load = (name: string) => {
   document.body.innerHTML = readFixture(`home/${name}.html`)
 }
 
+const MINI_GUIDE_AREA = 'aside.miniGuide'
+
 const unresolved = (area: string) =>
   (Object.keys(SELECTORS) as SelectorKey[])
     .filter((key) => key.startsWith(area))
+    .filter((key) => area === MINI_GUIDE_AREA || !key.startsWith(MINI_GUIDE_AREA))
     .filter((key) => !q(key, document, PROBE))
 
 const playerMenuOnly: SelectorKey[] = [
@@ -162,6 +165,36 @@ describe('selector map', () => {
       ).toEqual(['Shorts'])
     },
   )
+
+  it('every aside.miniGuide* key resolves on the mini guide fixtures, except the expected', () => {
+    load('2026-12-26-mini-guide-logged-in')
+    expect(unresolved(MINI_GUIDE_AREA)).toEqual([
+      'aside.miniGuideDrawerOpened',
+      'aside.miniGuideOpenPopup',
+    ])
+
+    load('2026-12-26-mini-guide-flyout-logged-in')
+    expect(q('aside.miniGuideOpenPopup', document, PROBE)).not.toBeNull()
+  })
+
+  it.each([
+    ['2026-12-26-mini-guide-logged-in', true],
+    ['2026-12-26-logged-out', true],
+    ['2026-11-28-logged-in', false],
+    ['2026-11-28-logged-out', false],
+  ])('tells the fox rail from the classic mini guide on the %s fixture', (name, fox) => {
+    load(name)
+
+    expect(!!q('aside.miniGuideFox', document, PROBE)).toBe(fox)
+  })
+
+  it('finds the You link only in the signed-in mini guide', () => {
+    load('2026-12-26-mini-guide-logged-in')
+    expect(q('aside.miniGuideYouLink', document, PROBE)).not.toBeNull()
+
+    load('2026-12-26-logged-out')
+    expect(q('aside.miniGuideYouLink', document, PROBE)).toBeNull()
+  })
 
   it.each([
     ['2026-11-28-logged-in', false],

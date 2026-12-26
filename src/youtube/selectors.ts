@@ -6,6 +6,35 @@ export const SELECTORS = {
     'ytd-guide-renderer#guide-renderer #sections',
     'ytd-guide-renderer #sections',
   ],
+  'aside.miniGuide': ['ytd-mini-guide-renderer'],
+  'aside.miniGuideFox': ['ytd-mini-guide-renderer[rail]'],
+  'aside.miniGuideShown': [
+    'ytd-mini-guide-renderer[mini-guide-visible]:not([hidden])',
+  ],
+  'aside.miniGuideDrawerOpened': [
+    'tp-yt-app-drawer#guide[opened]',
+    '#content.ytd-app tp-yt-app-drawer[opened]',
+  ],
+  'aside.miniGuideItem': [
+    'ytd-mini-guide-renderer > #items > *',
+    'ytd-mini-guide-renderer #items > *',
+  ],
+  'aside.miniGuideEntryLink': [
+    'ytd-mini-guide-entry-renderer a#endpoint',
+    'ytd-mini-guide-entry-renderer a.yt-simple-endpoint',
+  ],
+  'aside.miniGuideSubscriptionsLink': [
+    'ytd-mini-guide-entry-renderer a#endpoint[href="/feed/subscriptions"]',
+    'ytd-mini-guide-entry-renderer a.yt-simple-endpoint[href="/feed/subscriptions"]',
+  ],
+  'aside.miniGuideYouLink': [
+    'ytd-mini-guide-entry-renderer a#endpoint[href="/feed/you"]',
+    'ytd-mini-guide-entry-renderer a.yt-simple-endpoint[href="/feed/you"]',
+  ],
+  'aside.miniGuideOpenPopup': [
+    'ytd-popup-container tp-yt-iron-dropdown:not([aria-hidden="true"]):has(yt-contextual-sheet-layout)',
+    'ytd-popup-container tp-yt-iron-dropdown:not([aria-hidden="true"])',
+  ],
   'aside.section': ['ytd-guide-section-renderer'],
   'aside.sectionTitle': [
     'ytd-guide-section-renderer h3:not([hidden]) #guide-section-title',
