@@ -1,5 +1,6 @@
 import { translate, type MessageKey } from '../../i18n'
 import { icons } from '../../utils/assets'
+import type { HookAttribute } from '../../utils/hooks'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q, qAll, type SelectorKey } from '../../youtube/selectors'
 
@@ -79,8 +80,8 @@ const NATIVE_ITEMS: readonly NativeItem[] = [
   },
 ]
 
-export interface SettingsSwitch {
-  hook: string
+export interface SettingsSwitchOptions {
+  hook: HookAttribute
   label: MessageKey
   icon: () => string
   order: number
@@ -95,7 +96,7 @@ function notifySwitchListeners(): void {
 }
 
 export function addSettingsSwitch(
-  { hook, label, icon, order, onToggle }: SettingsSwitch,
+  { hook, label, icon, order, onToggle }: SettingsSwitchOptions,
   signal: AbortSignal,
 ): { show(checked: boolean): void } {
   const row = createRow(
