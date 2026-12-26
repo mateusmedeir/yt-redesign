@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import channel from '../../src/features/channel'
+import { queryHookAll } from '../../src/utils/hooks'
+import { cloneWithoutHooks, collectHookNames } from '../hooks'
 import { loadPage, parseFixture } from '../page'
 import { afterMutations, WAIT } from '../wait'
 
@@ -20,15 +22,9 @@ const HOOKS = {
 
 const $ = (selector: string) => document.querySelector(selector)!
 
-const hooked = (hook: string) =>
-  Array.from(document.querySelectorAll(`[data-ytr-channel-${hook}]`))
+const hooked = (hook: string) => queryHookAll(`data-ytr-channel-${hook}`)
 
-const allHooks = () =>
-  Array.from(document.querySelectorAll('*')).flatMap((element) =>
-    element
-      .getAttributeNames()
-      .filter((name) => name.startsWith('data-ytr-channel-')),
-  )
+const allHooks = () => collectHookNames('data-ytr-channel-')
 
 let controller: AbortController
 
@@ -166,15 +162,7 @@ describe('channel hooks', () => {
   it('hooks a header YouTube replaced, on the next mount', () => {
     mount()
     const header = $('ytd-tabbed-page-header')
-    const replacement = header.cloneNode(true) as Element
-    replacement
-      .querySelectorAll('*')
-      .forEach((element) =>
-        element
-          .getAttributeNames()
-          .filter((name) => name.startsWith('data-ytr-'))
-          .forEach((name) => element.removeAttribute(name)),
-      )
+    const replacement = cloneWithoutHooks(header)
     header.replaceWith(replacement)
 
     expect(mount()).toBe(true)
@@ -185,15 +173,7 @@ describe('channel hooks', () => {
   it('hooks a header YouTube replaced without another mount', async () => {
     mount()
     const header = $('ytd-tabbed-page-header')
-    const replacement = header.cloneNode(true) as Element
-    replacement
-      .querySelectorAll('[data-ytr-channel-title], [data-ytr-channel-actions]')
-      .forEach((element) =>
-        element
-          .getAttributeNames()
-          .filter((name) => name.startsWith('data-ytr-'))
-          .forEach((name) => element.removeAttribute(name)),
-      )
+    const replacement = cloneWithoutHooks(header)
 
     await afterMutations($('ytd-browse'), () => header.replaceWith(replacement))
 

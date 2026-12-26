@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import header from '../../src/features/header'
+import { queryHookAll } from '../../src/utils/hooks'
 import { SELECTORS } from '../../src/youtube/selectors'
 import { readFixture, parseHtml } from '../page'
+import { collectHookNames } from '../hooks'
 import { WAIT } from '../wait'
 
 const FIXTURES = {
@@ -39,14 +41,10 @@ const $ = <E extends Element = HTMLElement>(selector: string) =>
 const $$ = (selector: string) =>
   Array.from(document.querySelectorAll<HTMLElement>(selector))
 
-const hooked = (hook: string) => $$(`[data-ytr-header-${hook}]`)
+const hooked = (hook: string) =>
+  queryHookAll<HTMLElement>(`data-ytr-header-${hook}`)
 
-const allHooks = () =>
-  $$('*').flatMap((element) =>
-    element
-      .getAttributeNames()
-      .filter((name) => name.startsWith('data-ytr-header-')),
-  )
+const allHooks = () => collectHookNames('data-ytr-header-')
 
 const html = () => document.body.innerHTML
 
