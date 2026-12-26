@@ -4,9 +4,9 @@
   }
 }
 
-ytd-rich-section-renderer:first-of-type {
+ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer > ytd-rich-section-renderer:first-of-type {
   display: none !important;
-} 
+}
 
 .ytr-subscriptions__header {
   padding-top: 24px;
@@ -48,14 +48,14 @@ ytd-rich-section-renderer:first-of-type {
   margin: 0 !important;
 }
 
-ytd-rich-item-renderer[rendered-from-rich-grid] {
+#contents.ytd-rich-grid-renderer > ytd-rich-item-renderer {
   width: 100% !important;
   width: -moz-available !important;
   width: -webkit-fill-available !important;
-  margin: 0 !important
+  margin: 0 !important;
 }
 
-ytd-rich-item-renderer[rendered-from-rich-grid][is-collection-selected="false"] {
+#contents.ytd-rich-grid-renderer > ytd-rich-item-renderer[is-collection-selected="false"] {
   display: none !important;
 }
 
