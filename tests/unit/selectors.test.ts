@@ -327,6 +327,7 @@ describe('selector metadata', () => {
       'collections' as const,
       ['collections', 'router'],
     ],
+    ['channel/2026-12-13.html', 'channel' as const, ['channel']],
   ])('resolves every required key of %s through its parents', (name, route, areas) => {
     document.body.innerHTML = readFixture(name)
 
@@ -388,6 +389,18 @@ describe('selector metadata', () => {
       ).toEqual(absent)
     },
   )
+})
+
+describe('channel selectors', () => {
+  it('select exactly one headline info node on the fixture, whichever entry matches', () => {
+    document.body.innerHTML = readFixture('channel/2026-12-13.html')
+
+    const counts = SELECTORS['channel.headlineInfo'].map(
+      (selector) => document.querySelectorAll(selector).length,
+    )
+
+    expect(counts.slice(0, 2)).toEqual([1, 1])
+  })
 })
 
 describe('matches()', () => {

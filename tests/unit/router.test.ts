@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRouter } from '../../src/entrypoints/youtube.content/router'
 import type { Feature, PageRoute } from '../../src/features/types'
 import { pageState, triggerObserver } from '../../src/utils/page-state'
-import { WAIT } from '../wait'
+import { afterMutations, WAIT } from '../wait'
 
 const RESULTS = '<ytd-search></ytd-search>'
 const WATCH = '<ytd-watch-flexy></ytd-watch-flexy>'
@@ -54,6 +54,7 @@ describe('parity router', () => {
         pageFeature('second', 'watch'),
         pageFeature('subscriptions', 'subscriptions'),
         pageFeature('collections', 'collections'),
+        pageFeature('channel', 'channel'),
       ],
       controller.signal,
     )
@@ -86,6 +87,8 @@ describe('parity router', () => {
     ['/watch?v=a', WATCH, ['first:watch', 'second:watch']],
     ['/feed/subscriptions', SUBSCRIPTIONS, ['subscriptions:subscriptions']],
     ['/feed/channels', BROWSE, ['collections:collections']],
+    ['/@YouTube/videos', BROWSE, ['channel:channel']],
+    ['/channel/UCx', BROWSE, ['channel:channel']],
   ])('mounts the features of %s', async (path, html, expected) => {
     visit(path)
     await render(html)
@@ -124,6 +127,112 @@ describe('parity router', () => {
       expect(mounts).toEqual(expected)
     },
   )
+
+  const CHANNEL_URL = 'https://www.youtube.com/@YouTube'
+  const HOME_PAGE = '<ytd-browse page-subtype="home"></ytd-browse>'
+  const CHANNEL_PAGE = '<ytd-browse page-subtype="channels" hidden></ytd-browse>'
+
+  const navigationEvent = (name: 'yt-navigate-start' | 'yt-navigate-finish') =>
+    window.dispatchEvent(new Event(name))
+
+  it('handles a channel URL with no channel page on first load once a page is shown', async () => {
+    visit('/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ')
+    await render('<ytd-browse page-subtype="music"></ytd-browse>')
+
+    expect(mounts).toEqual([])
+    expect(pageState.url).toBe(
+      'https://www.youtube.com/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ',
+    )
+  })
+
+  it('does not conclude a channel URL while only a hidden page exists', async () => {
+    visit('/@YouTube')
+    await render('<ytd-browse page-subtype="home" hidden></ytd-browse>')
+
+    expect(mounts).toEqual([])
+    expect(pageState.url).toBeNull()
+  })
+
+  const settle = () => vi.advanceTimersByTimeAsync(1100)
+
+  describe('with YouTube navigation events', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('keeps retrying while the previous page is shown and mounts the channel once it is', async () => {
+      navigationEvent('yt-navigate-start')
+      visit('/@YouTube')
+      document.querySelector('#page-manager')!.innerHTML = HOME_PAGE + CHANNEL_PAGE
+      await vi.advanceTimersByTimeAsync(10)
+
+      expect(mounts).toEqual([])
+      expect(pageState.url).toBeNull()
+
+      document.querySelector('#page-manager')!.innerHTML =
+        '<ytd-browse page-subtype="home" hidden></ytd-browse><ytd-browse page-subtype="channels"></ytd-browse>'
+      await vi.advanceTimersByTimeAsync(10)
+
+      expect(mounts).toEqual(['channel:channel'])
+      expect(pageState.url).toBe(CHANNEL_URL)
+    })
+
+    it('still mounts the channel when YouTube shows it after yt-navigate-finish', async () => {
+      navigationEvent('yt-navigate-start')
+      visit('/@YouTube')
+      document.querySelector('#page-manager')!.innerHTML = HOME_PAGE + CHANNEL_PAGE
+      await vi.advanceTimersByTimeAsync(10)
+      navigationEvent('yt-navigate-finish')
+      await vi.advanceTimersByTimeAsync(100)
+
+      expect(mounts).toEqual([])
+      expect(pageState.url).toBeNull()
+
+      document.querySelector('#page-manager')!.innerHTML =
+        '<ytd-browse page-subtype="home" hidden></ytd-browse><ytd-browse page-subtype="channels"></ytd-browse>'
+      await settle()
+
+      expect(mounts).toEqual(['channel:channel'])
+      expect(pageState.url).toBe(CHANNEL_URL)
+    })
+
+    it('concludes a channel URL with no channel page only after YouTube finished navigating and settled', async () => {
+      navigationEvent('yt-navigate-start')
+      visit('/@YouTube/live')
+      document.querySelector('#page-manager')!.innerHTML = HOME_PAGE
+      await vi.advanceTimersByTimeAsync(10)
+      expect(pageState.url).toBeNull()
+
+      navigationEvent('yt-navigate-finish')
+      await vi.advanceTimersByTimeAsync(100)
+      expect(pageState.url).toBeNull()
+
+      await settle()
+
+      expect(mounts).toEqual([])
+      expect(pageState.url).toBe('https://www.youtube.com/@YouTube/live')
+    })
+
+    it('ignores a finish that belongs to another URL', async () => {
+      navigationEvent('yt-navigate-start')
+      visit('/@YouTube')
+      document.querySelector('#page-manager')!.innerHTML = HOME_PAGE
+      navigationEvent('yt-navigate-finish')
+      await settle()
+      expect(pageState.url).toBe(CHANNEL_URL)
+
+      navigationEvent('yt-navigate-start')
+      visit('/@LofiGirl/live')
+      document.querySelector('#page-manager')!.innerHTML = HOME_PAGE + ' '
+      await settle()
+
+      expect(pageState.url).toBe(CHANNEL_URL)
+    })
+  })
 
   it('waits for the page element before mounting', async () => {
     visit('/watch?v=a')
@@ -197,16 +306,7 @@ describe('parity router', () => {
   it('stops observing when stopped', async () => {
     stop()
 
-    // Observers are notified in registration order: once this one has run,
-    // a router still observing would have run too.
-    let delivered = false
-    const sentinel = new MutationObserver(() => {
-      delivered = true
-    })
-    sentinel.observe(document.body, { childList: true })
-    triggerObserver()
-    await vi.waitFor(() => expect(delivered).toBe(true), WAIT)
-    sentinel.disconnect()
+    await afterMutations(document.body, triggerObserver, { childList: true })
 
     expect(runs).toEqual([])
   })

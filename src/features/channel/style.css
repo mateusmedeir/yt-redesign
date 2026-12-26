@@ -1,3 +1,9 @@
+:root {
+    --ytr-channel-title-size: 28px;
+    --ytr-channel-avatar-offset-top: -81px;
+    --ytr-channel-avatar-offset-left: 27px;
+}
+
 ytd-browse[page-subtype="channels"] #header.ytd-browse {
     margin-bottom: 12px !important;
 }
@@ -7,64 +13,61 @@ ytd-browse[page-subtype="channels"] ytd-tabbed-page-header[has-banner] #page-hea
     padding-bottom: 28px !important;
 }
 
-ytd-browse[page-subtype="channels"] .page-header-view-model-wiz__page-header-title--page-header-title-large {
-    font-size: 28px !important;
+[data-ytr-channel-title] {
+    font-size: var(--ytr-channel-title-size, 28px) !important;
     line-height: normal !important;
     margin-bottom: 18px !important;
 }
 
-ytd-browse[page-subtype="channels"] .tabGroupShapeSlider {
+[data-ytr-channel-tab-slider] {
     background: linear-gradient(to right, var(--yt-primary-color), var(--yt-secondary-color)) !important;
 }
 
-ytd-browse[page-subtype="channels"] .tabGroupShapeHost {
+[data-ytr-channel-tab-group] {
     width: 100% !important;
 }
 
-    
-ytd-browse[page-subtype="channels"] .tabGroupShapeSlider , .yt-tab-shape:hover .yt-tab-shape__tab-bar {
+[data-ytr-channel-tab-slider],
+[data-ytr-channel-tab-group] yt-tab-shape:hover [data-ytr-channel-tab-bar] {
     height: 3px !important;
     border-radius: 100px 100px 0 0 !important;
 }
 
-ytd-browse[page-subtype="channels"] #page-header .yt-page-header-view-model__page-header-headline-image {
-    margin-top: -81px !important;
-    margin-left: 27px !important;
+[data-ytr-channel-avatar] {
+    margin-top: var(--ytr-channel-avatar-offset-top, -81px) !important;
+    margin-left: var(--ytr-channel-avatar-offset-left, 27px) !important;
     margin-right: 0 !important;
     border: 3px solid var(--yt-spec-base-background) !important;
     border-radius: 100% !important;
 }
 
-ytd-browse[page-subtype="channels"] #page-header .yt-page-header-view-model__page-header-headline .yt-page-header-view-model__page-header-headline-info {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    padding-top: 16px;
-    padding-left: 20px;
+ytd-browse [data-ytr-channel-headline-info] {
+    display: grid !important;
+    grid-template-columns: 1fr auto !important;
+    padding-top: 16px !important;
+    padding-left: 20px !important;
 }
 
-ytd-browse[page-subtype="channels"] #page-header .yt-page-header-view-model__page-header-headline .yt-page-header-view-model__page-header-headline-info > :nth-last-child(1) {
-    grid-column: 2;
-    grid-row: 1;
+ytd-browse [data-ytr-channel-headline-info] > [data-ytr-channel-actions] {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
     margin: 0 !important;
 }
 
-ytd-browse[page-subtype="channels"] #page-header .yt-page-header-view-model__page-header-headline .yt-page-header-view-model__page-header-headline-info > :not(:nth-last-child(1)) {
-    grid-column: 1;
+ytd-browse [data-ytr-channel-headline-info] > :not([data-ytr-channel-actions]) {
+    grid-column: 1 !important;
 }
 
-ytd-browse[page-subtype="channels"] #page-header .yt-page-header-view-model__page-header-headline .yt-page-header-view-model__page-header-headline-info .page-header-view-model-wiz__page-header-description, #page-header .yt-page-header-view-model__page-header-headline .yt-page-header-view-model__page-header-headline-info .page-header-view-model-wiz__page-header-attribution {
+[data-ytr-channel-description],
+[data-ytr-channel-attribution] {
     margin-top: 6px !important;
 }
 
-ytd-browse[page-subtype="channels"] #page-header .yt-page-header-view-model__page-header-headline .yt-page-header-view-model__page-header-headline-info .page-header-view-model-wiz__page-header-title--page-header-title-large {
-    margin-bottom: 18px !important;
-}
-
-ytd-browse[page-subtype="channels"] #header #wrapper #tabsContent, #header #wrapper .yt-tab-group-shape-wiz {
+ytd-browse[page-subtype="channels"] #header #wrapper #tabsContent {
     width: 100% !important;
 }
 
-ytd-browse[page-subtype="channels"] #header #wrapper .yt-tab-shape__tab--last-tab {
+[data-ytr-channel-search-tab] {
     margin-left: auto !important;
 }
 

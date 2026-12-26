@@ -16,6 +16,7 @@ const PAGES = {
     '<ytd-browse page-subtype="subscriptions"></ytd-browse>',
   ],
   collections: ['/feed/channels', '<ytd-browse></ytd-browse>'],
+  channel: ['/@YouTube', '<ytd-browse page-subtype="channels"></ytd-browse>'],
 } as const
 
 /** Runs the router once on a page, with the real registry and inert mounts. */
@@ -72,6 +73,7 @@ describe('feature registry', () => {
     ],
     ['subscriptions', ['subscriptions:subscriptions']],
     ['collections', ['collections:collections']],
+    ['channel', ['channel:channel']],
   ] as const)(
     'mounts the sidebar, the header and then the %s features in order',
     async (route, expected) => {

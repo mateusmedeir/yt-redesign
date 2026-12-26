@@ -1,4 +1,4 @@
-import { removeHooks } from '../../utils/hooks'
+import { removeHooks, setHook } from '../../utils/hooks'
 import { observeUntil } from '../../utils/observe'
 import {
   PROBE,
@@ -35,10 +35,6 @@ interface Session {
 
 let current: Session | null = null
 
-function mark(element: Element | null, hook: string): void {
-  if (element && !element.hasAttribute(hook)) element.setAttribute(hook, '')
-}
-
 function watch(
   session: Session,
   anchor: Element,
@@ -62,11 +58,11 @@ function syncSearch(session: Session): boolean {
   const button = find('header.searchButton')
   if (!row || !inputBox || !form || !button) return false
 
-  mark(row, HOOKS.searchRow)
-  mark(inputBox, HOOKS.searchInputBox)
-  mark(button, HOOKS.searchButton)
-  mark(find('header.searchInnerIcon', PROBE), HOOKS.searchInnerIcon)
-  mark(find('header.searchSuggestions', PROBE), HOOKS.searchSuggestions)
+  setHook(row, HOOKS.searchRow)
+  setHook(inputBox, HOOKS.searchInputBox)
+  setHook(button, HOOKS.searchButton)
+  setHook(find('header.searchInnerIcon', PROBE), HOOKS.searchInnerIcon)
+  setHook(find('header.searchSuggestions', PROBE), HOOKS.searchSuggestions)
   watch(session, form)
   return true
 }
@@ -80,8 +76,8 @@ function syncEndButtons(session: Session): boolean {
   const create = q('header.createButton', session.masthead, PROBE)
   const label = create && q('header.createButtonLabel', create, PROBE)
   if (label) {
-    mark(create, HOOKS.create)
-    mark(label, HOOKS.createLabel)
+    setHook(create, HOOKS.create)
+    setHook(label, HOOKS.createLabel)
   }
   return true
 }

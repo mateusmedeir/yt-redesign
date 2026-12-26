@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { cloneWithoutHooks } from '../hooks'
 import { WAIT } from '../wait'
 import {
   $,
@@ -209,13 +210,7 @@ describe('watch-menu while YouTube updates the page', () => {
     async (replaced) => {
       mount()
       const old = $(`ytd-watch-metadata ${replaced}`)
-      const clone = old.cloneNode(true) as HTMLElement
-      for (const element of [clone, ...clone.querySelectorAll('*')]) {
-        element
-          .getAttributeNames()
-          .filter((name) => name.startsWith('data-ytr-'))
-          .forEach((name) => element.removeAttribute(name))
-      }
+      const clone = cloneWithoutHooks(old)
 
       await afterEarlierObserversRan(() => old.replaceWith(clone))
       showOnlyTooltip('1,000 views • May 1, 2026')

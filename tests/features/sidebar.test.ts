@@ -11,7 +11,7 @@ import {
 } from '../../src/storage/sidebar'
 import { pageState } from '../../src/utils/page-state'
 import { loadPage, parseFixture, readSource } from '../page'
-import { WAIT } from '../wait'
+import { afterMutations, WAIT } from '../wait'
 
 type Auth = 'logged-in' | 'logged-out'
 
@@ -57,15 +57,8 @@ async function mounted() {
 
 const untilEarlierStorageReadsResolve = () => readSidebarCollapsibles()
 
-async function afterEarlierObserversRan(target: Element, change: () => void) {
-  let notified = false
-  const sentinel = new MutationObserver(() => {
-    notified = true
-  })
-  sentinel.observe(target, { childList: true, subtree: true })
-  change()
-  await vi.waitFor(() => expect(notified).toBe(true), WAIT)
-  sentinel.disconnect()
+function afterEarlierObserversRan(target: Element, change: () => void) {
+  return afterMutations(target, change, { childList: true, subtree: true })
 }
 
 function storeCollections() {
