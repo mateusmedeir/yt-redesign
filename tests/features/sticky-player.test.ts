@@ -143,6 +143,53 @@ describe('sticky on scroll', () => {
     expect(mount()).toBe(false)
   })
 
+  it('asks YouTube to resize the video again when it resized the video while pinned', async () => {
+    await mountEnabled()
+    enterTheater()
+    await vi.waitFor(
+      () => expect(slot().nextElementSibling).toBe($('#full-bleed-container')),
+      WAIT,
+    )
+    $('video').style.cssText = 'width: 1300px; height: 731px;'
+    const resized = vi.fn()
+    window.addEventListener('resize', resized, { signal: controller.signal })
+    scrollDown()
+    $('video').style.cssText = 'width: 466px; height: 262px;'
+    scrollToTop()
+
+    expect(resized).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['smaller than the player in both dimensions', 466, 262, 1],
+    ['filling the player width', 1440, 600, 0],
+    ['filling the player height', 411, 731, 0],
+  ])(
+    'with a video %s, unpinning asks for the expected resizes',
+    async (_name, width, height, calls) => {
+      await mountEnabled()
+      enterTheater()
+      await vi.waitFor(
+        () =>
+          expect(slot().nextElementSibling).toBe($('#full-bleed-container')),
+        WAIT,
+      )
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(
+        1440,
+      )
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(
+        731,
+      )
+      $('video').style.cssText = `width: ${width}px; height: ${height}px;`
+      const resized = vi.fn()
+      window.addEventListener('resize', resized, { signal: controller.signal })
+      scrollDown()
+      scrollToTop()
+
+      expect(resized).toHaveBeenCalledTimes(calls)
+    },
+  )
+
   it.each([
     [0, null],
     [24, null],

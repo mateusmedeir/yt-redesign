@@ -77,6 +77,23 @@ function computeCompactHeight(
     : original
 }
 
+function isVideoUndersized(
+  video: HTMLElement | undefined,
+  sticky: HTMLElement,
+): boolean {
+  const box = q<HTMLElement>('player.moviePlayer', sticky, PROBE)
+  if (!video || !box) return false
+  if (!video.style.width.endsWith('px') || !video.style.height.endsWith('px')) {
+    return false
+  }
+  const width = parseFloat(video.style.width)
+  const height = parseFloat(video.style.height)
+  if (!(width > 0 && height > 0 && box.clientWidth > 0 && box.clientHeight > 0)) {
+    return false
+  }
+  return width < box.clientWidth - 1 && height < box.clientHeight - 1
+}
+
 export function createPin(watchPage: Element, signal: AbortSignal): Pin | null {
   const found = findParts(watchPage)
   if (!found) return null
@@ -87,6 +104,8 @@ export function createPin(watchPage: Element, signal: AbortSignal): Pin | null {
   )![1]
   const scope: Scope = createScope(signal)
   const layoutWhenPinned = describeLayout(watchPage)
+  const video = parts.find(([role]) => role.endsWith('video'))?.[1]
+  const videoStyleWhenPinned = video?.getAttribute('style') ?? null
   let original = sticky.offsetHeight
   let compact = computeCompactHeight(watchPage, parts, original)
   let scrolled = 0
@@ -137,9 +156,7 @@ export function createPin(watchPage: Element, signal: AbortSignal): Pin | null {
     },
     { signal: scope.signal },
   )
-  parts
-    .find(([role]) => role.endsWith('video'))?.[1]
-    .addEventListener('loadedmetadata', fit, { signal: scope.signal })
+  video?.addEventListener('loadedmetadata', fit, { signal: scope.signal })
 
   scope.cleanups.push(() => {
     resize.disconnect()
@@ -147,7 +164,14 @@ export function createPin(watchPage: Element, signal: AbortSignal): Pin | null {
     unmark()
     spacer.remove()
     // YouTube may have sized the video for the pinned box; it remeasures on resize.
-    if (windowResized || describeLayout(watchPage) !== layoutWhenPinned) {
+    const videoResized =
+      (video?.getAttribute('style') ?? null) !== videoStyleWhenPinned
+    if (
+      windowResized ||
+      videoResized ||
+      isVideoUndersized(video, sticky) ||
+      describeLayout(watchPage) !== layoutWhenPinned
+    ) {
       window.dispatchEvent(new Event('resize'))
     }
   })
