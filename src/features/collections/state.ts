@@ -1,5 +1,5 @@
 import { logger } from '../../utils/logger'
-import { entriesWhere, isPlainObject } from '../../utils/object'
+import { filterEntries, isPlainObject } from '../../utils/object'
 import { PROBE, q } from '../../youtube/selectors'
 
 export interface ChannelData {
@@ -59,10 +59,10 @@ function isChannelData(value: unknown): value is ChannelData {
 
 function validCollectionsOf(record: Record<string, unknown>): Collections {
   return Object.fromEntries(
-    Object.entries(entriesWhere(record, isPlainObject)).map(
+    Object.entries(filterEntries(record, isPlainObject)).map(
       ([collection, channels]) => [
         collection,
-        entriesWhere(channels, isChannelData),
+        filterEntries(channels, isChannelData),
       ],
     ),
   )

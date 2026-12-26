@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from 'wxt/testing/fake-browser'
 import { youtubeLocalStorageKeysBesidesCollectionsData } from './youtube-local-storage'
 
-import { upsertCollectionCallback } from '../../src/features/collections/list'
+import { refreshCollections } from '../../src/features/collections/list'
 import sidebar from '../../src/features/sidebar'
 import { updateEndpointsState } from '../../src/features/sidebar/endpoint'
 import {
@@ -309,7 +309,7 @@ describe('sidebar, signed in', () => {
       '<ytd-browse page-subtype="subscriptions-channels"><div id="primary"><div></div></div></ytd-browse>',
     )
 
-    upsertCollectionCallback()
+    refreshCollections()
     const list = $('.ytr-collapsible__content .yt-collections__content')
 
     expect(list.closest('[data-ytr-collapsible]')).toBe(

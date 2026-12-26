@@ -1,6 +1,6 @@
 import { icons } from '../../utils/assets'
-import { uniqueDomId } from '../../utils/dom-id'
 import { createHtmlElement } from '../../utils/dom'
+import { createDomId } from '../../utils/dom-id'
 import { createButton } from '../button'
 
 export interface DialogOptions {
@@ -20,7 +20,7 @@ function createDialogHeader(
   headerActions: HTMLElement[],
 ): HTMLElement {
   const dialogTitle = createHtmlElement('h3', 'ytr-dialog__title')
-  dialogTitle.id = uniqueDomId('dialog-title')
+  dialogTitle.id = createDomId('dialog-title')
   dialogTitle.textContent = title
   if (title) dialog.setAttribute('aria-labelledby', dialogTitle.id)
 

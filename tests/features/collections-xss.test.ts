@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import collectionsFeature from '../../src/features/collections'
-import { collectionsPageHeader } from '../../src/features/collections/header'
+import { mountCollectionsHeader } from '../../src/features/collections/header'
 import {
   collectionsState,
   findSubscribedChannelElement,
   readStoredCollections,
 } from '../../src/features/collections/state'
 import {
-  collectionsOfChannel,
+  getCollectionsOfChannel,
   loadChannelToCollectionsMap,
 } from '../../src/features/subscriptions/channel-map'
-import { subscriptionsPageHeader } from '../../src/features/subscriptions/header'
+import { mountSubscriptionsHeader } from '../../src/features/subscriptions/header'
 import { writeCollectionsPageHandoff } from '../../src/storage/handoff'
 import { pageState } from '../../src/utils/page-state'
 import { WAIT } from '../wait'
@@ -151,7 +151,7 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
     browse.appendChild(contents)
     document.body.appendChild(browse)
 
-    expect(subscriptionsPageHeader()).toBe(true)
+    expect(mountSubscriptionsHeader()).toBe(true)
     expect(browse.querySelector('.ytr-subscriptions__title-text')?.textContent).toBe(
       xssCollection,
     )
@@ -197,7 +197,7 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
     expect(browse.querySelector('.yt-collection__channel-name')?.textContent).toBe('Tom & Jerry')
 
     loadChannelToCollectionsMap()
-    expect(collectionsOfChannel('Tom & Jerry')).toEqual(['Cartoons'])
+    expect(getCollectionsOfChannel('Tom & Jerry')).toEqual(['Cartoons'])
   })
 
   it('keeps a channel name whose text contains "&amp;" after the one-time migration', () => {
@@ -237,7 +237,7 @@ describe('collections and subscriptions XSS safety, &amp; matching, and CSS.esca
     expect(document.querySelector('dialog[open]')).toBeNull()
 
     await writeCollectionsPageHandoff(collectionNeedingCssEscape)
-    expect(collectionsPageHeader(browse)).toBe(true)
+    expect(mountCollectionsHeader(browse)).toBe(true)
 
     await vi.waitFor(
       () => expect(document.querySelector('dialog[open]')).not.toBeNull(),

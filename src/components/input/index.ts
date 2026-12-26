@@ -1,5 +1,5 @@
 import { createHtmlElement } from '../../utils/dom'
-import { uniqueDomId } from '../../utils/dom-id'
+import { createDomId } from '../../utils/dom-id'
 import { createFieldError, registerFieldReader } from '../form/field-errors'
 
 export function getInputValue(inputWrapper: Element) {
@@ -30,7 +30,7 @@ export function createInput({
   inputWrapper.setAttribute('data-name', name)
   inputWrapper.setAttribute('data-default-value', defaultValue)
 
-  const inputId = uniqueDomId(name)
+  const inputId = createDomId(name)
 
   const inputLabel = createHtmlElement('label', 'ytr-input__label')
   inputLabel.htmlFor = inputId

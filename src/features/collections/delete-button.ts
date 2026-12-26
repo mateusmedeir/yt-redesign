@@ -2,7 +2,7 @@ import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
 import { icons } from '../../utils/assets'
 import { createHtmlElement } from '../../utils/dom'
-import { uniqueDomId } from '../../utils/dom-id'
+import { createDomId } from '../../utils/dom-id'
 
 function openDeleteConfirmation(
   collectionName: string,
@@ -22,7 +22,7 @@ function openDeleteConfirmation(
     "? This can't be undone.",
   )
 
-  message.id = uniqueDomId('delete-message')
+  message.id = createDomId('delete-message')
 
   const confirmation = createDialog({
     title: 'Delete collection',

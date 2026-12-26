@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import collectionsFeature from '../../src/features/collections'
 import { buildCollectionChannels } from '../../src/features/collections/channels'
 import {
-  collectionsPageList,
-  upsertCollectionCallback,
+  renderCollectionsList,
+  refreshCollections,
 } from '../../src/features/collections/list'
 import { collectionsState } from '../../src/features/collections/state'
 import { loadFourChannelsPage, loadFullChannelsPage } from '../channels-page'
@@ -101,8 +101,8 @@ describe('collections feature null safety and state hygiene', () => {
     expect(built['Channel A']?.img).toBe(PLACEHOLDER_AVATAR)
   })
 
-  it('does not throw in upsertCollectionCallback when the channels page is absent', () => {
-    expect(() => upsertCollectionCallback()).not.toThrow()
+  it('does not throw in refreshCollections when the channels page is absent', () => {
+    expect(() => refreshCollections()).not.toThrow()
   })
 
   it('renders collection items safely when link or badge are missing and the subscriber count is empty', () => {
@@ -126,7 +126,7 @@ describe('collections feature null safety and state hygiene', () => {
       },
     }
 
-    expect(collectionsPageList(browse, true)).toBe(true)
+    expect(renderCollectionsList(browse, true)).toBe(true)
     const channelButton = browse.querySelector<HTMLButtonElement>(
       '.yt-collection__channel',
     )!
@@ -157,7 +157,7 @@ describe('collections feature null safety and state hygiene', () => {
       },
     }
 
-    expect(collectionsPageList(browse, true)).toBe(true)
+    expect(renderCollectionsList(browse, true)).toBe(true)
 
     ;['.yt-collection__header-collapse', '.yt-collection__channel-verified'].forEach(
       (selector) =>
@@ -171,10 +171,10 @@ describe('collections feature null safety and state hygiene', () => {
 
     const primary = browse.querySelector('#primary')!
     primary.replaceChildren()
-    expect(collectionsPageList(browse, true)).toBe(false)
+    expect(renderCollectionsList(browse, true)).toBe(false)
 
     primary.remove()
-    expect(collectionsPageList(browse, true)).toBe(false)
+    expect(renderCollectionsList(browse, true)).toBe(false)
   })
 
   it('inserts the collections list into the first element of #primary when a comment node comes first', () => {
@@ -183,7 +183,7 @@ describe('collections feature null safety and state hygiene', () => {
     const primary = browse.querySelector('#primary')!
     primary.prepend(document.createComment('css-build:shady'))
 
-    expect(collectionsPageList(browse, true)).toBe(true)
+    expect(renderCollectionsList(browse, true)).toBe(true)
     expect(
       primary.firstElementChild?.querySelector('.yt-collections__collections'),
     ).not.toBeNull()

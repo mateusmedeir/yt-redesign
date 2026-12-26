@@ -25,10 +25,10 @@ import {
 
 type CollectionEntry = [string, Record<string, ChannelData>]
 
-export function upsertCollectionCallback(): void {
+export function refreshCollections(): void {
   const wrapper = q('collections.page', document, PROBE)
   if (wrapper) {
-    collectionsPageList(wrapper, true)
+    renderCollectionsList(wrapper, true)
   }
 
   const asideCollectionContent = queryOwn('yt-collections__content')
@@ -89,7 +89,7 @@ function createUpdateDialog(
         replaceEntry(collectionsState.collections!, oldName, key, channels),
       )
 
-      upsertCollectionCallback()
+      refreshCollections()
       dialog.close()
       focusCollectionControl(key)
     },
@@ -101,7 +101,7 @@ function createUpdateDialog(
     () => {
       const neighbour = deleteCollection(collection[0])
       dialog.close()
-      upsertCollectionCallback()
+      refreshCollections()
       focusCollectionControl(neighbour)
     },
     signal,
@@ -258,7 +258,7 @@ export function openCollectionEditor(page: Element, name: string): void {
 let activeListScope: Scope | null = null
 let activeFeatureSignal: AbortSignal | undefined
 
-export function collectionsPageList(
+export function renderCollectionsList(
   wrapper: Element,
   isUpdate = false,
   signal?: AbortSignal,

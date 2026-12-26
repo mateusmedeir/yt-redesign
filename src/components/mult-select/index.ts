@@ -1,6 +1,6 @@
 import { icons } from '../../utils/assets'
 import { createHtmlElement, createIconImage } from '../../utils/dom'
-import { uniqueDomId } from '../../utils/dom-id'
+import { createDomId } from '../../utils/dom-id'
 import { createButton } from '../button'
 import { createFieldError, registerFieldReader } from '../form/field-errors'
 import { VALIDATION_FOCUS_EVENT } from '../form/validation'
@@ -91,7 +91,7 @@ export function createMultSelect(
   )
   multSelectWrapper.setAttribute('data-ytr-reset', '')
 
-  const searchInputId = uniqueDomId(name)
+  const searchInputId = createDomId(name)
 
   const multSelectLabel = createHtmlElement(
     'label',

@@ -1,5 +1,5 @@
 import { createHtmlElement, isShortcutIgnored } from '../../utils/dom'
-import { uniqueDomId } from '../../utils/dom-id'
+import { createDomId } from '../../utils/dom-id'
 
 const CLOSE_DELAY_MS = 250
 const OFFSET_PX = 8
@@ -44,17 +44,17 @@ function createPanel(options: FlyoutOptions): {
   menu: HTMLDivElement
 } {
   const panel = createHtmlElement('div', 'ytr-flyout')
-  panel.id = uniqueDomId('flyout')
+  panel.id = createDomId('flyout')
   panel.dataset.ytrFlyout = ''
   panel.hidden = true
 
   const heading = createHtmlElement('h2', 'ytr-flyout__title')
-  heading.id = uniqueDomId('flyout-title')
+  heading.id = createDomId('flyout-title')
   heading.textContent = options.title
   const header = createHtmlElement('div', 'ytr-flyout__header', heading)
 
   const menu = createHtmlElement('div', 'ytr-flyout__body', options.content)
-  menu.id = uniqueDomId('flyout-menu')
+  menu.id = createDomId('flyout-menu')
   menu.setAttribute('role', 'menu')
   menu.setAttribute('aria-labelledby', heading.id)
 

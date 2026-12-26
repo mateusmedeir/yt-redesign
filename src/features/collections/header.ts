@@ -6,7 +6,7 @@ import { icons } from '../../utils/assets'
 import { createHtmlElement, queryOwn } from '../../utils/dom'
 import { PROBE, q } from '../../youtube/selectors'
 import { createCollectionForm } from './form'
-import { openCollectionEditor, upsertCollectionCallback } from './list'
+import { openCollectionEditor, refreshCollections } from './list'
 import { collectionsState, saveCollections } from './state'
 
 function createAddButton(dialog: HTMLDialogElement): HTMLButtonElement {
@@ -26,7 +26,7 @@ function createAddDialog(signal?: AbortSignal): HTMLDialogElement {
     intent: 'create',
     onSubmit: ({ name, channels }) => {
       saveCollections({ ...collectionsState.collections, [name]: channels })
-      upsertCollectionCallback()
+      refreshCollections()
       dialog.close()
     },
     signal,
@@ -78,7 +78,7 @@ function applyHandoff(page: Element, header: Element): void {
   })
 }
 
-export function collectionsPageHeader(
+export function mountCollectionsHeader(
   wrapper: Element,
   signal?: AbortSignal,
 ): boolean {

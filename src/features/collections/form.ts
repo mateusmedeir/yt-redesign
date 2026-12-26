@@ -6,7 +6,7 @@ import { createMultSelect } from '../../components/mult-select'
 import { required } from '../../utils/form-validation'
 import {
   buildCollectionChannels,
-  channelsNotOffered,
+  getStoredChannelsNotOffered,
   updateCollectionChannels,
 } from './channels'
 import { type ChannelData, collectionsState, isNameTaken } from './state'
@@ -50,7 +50,7 @@ export function createCollectionForm({
   const hasUnlistedStoredChannels = () => {
     const stored = storedCollection()
     return stored
-      ? channelsNotOffered(stored, offeredChannels).length > 0
+      ? getStoredChannelsNotOffered(stored, offeredChannels).length > 0
       : false
   }
 

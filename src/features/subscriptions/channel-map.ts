@@ -10,7 +10,7 @@ function normalizeChannelName(name: string): string {
   return stripBidiMarks(name).replace(/\s+/g, ' ').trim()
 }
 
-export function collectionsOfChannel(channelName: string): string[] {
+export function getCollectionsOfChannel(channelName: string): string[] {
   return channelToCollectionsMap[normalizeChannelName(channelName)] || []
 }
 
@@ -26,14 +26,14 @@ function isNamePrecededByConjunction(
   )
 }
 
-export function collectionsOfCollaborator(bylineText: string): string[] {
+export function getCollectionsOfCollaborator(bylineText: string): string[] {
   const text = normalizeChannelName(bylineText)
-  const exactMatch = collectionsOfChannel(text)
+  const exactMatch = getCollectionsOfChannel(text)
   if (exactMatch.length) return exactMatch
 
   return Object.keys(channelToCollectionsMap)
     .filter((channelName) => isNamePrecededByConjunction(text, channelName))
-    .flatMap(collectionsOfChannel)
+    .flatMap(getCollectionsOfChannel)
 }
 
 export function loadChannelToCollectionsMap(): void {

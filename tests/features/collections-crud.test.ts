@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createCollapsible } from '../../src/components/collapsible-button'
-import { upsertCollectionCallback } from '../../src/features/collections/list'
+import { refreshCollections } from '../../src/features/collections/list'
 import { collectionsState } from '../../src/features/collections/state'
 import { icons } from '../../src/utils/assets'
 import { pressEnter } from '../implicit-submission'
@@ -135,7 +135,7 @@ describe('unmounting the page', () => {
     const dialog = openManageDialog('Second')
     unmountCollectionsPage()
 
-    upsertCollectionCallback()
+    refreshCollections()
 
     expect(dialog.isConnected).toBe(false)
     expect(document.querySelector('.yt-collections__collections')).toBeNull()

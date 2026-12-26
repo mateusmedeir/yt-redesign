@@ -1,9 +1,9 @@
 import { createHtmlElement, setTextContent } from '../../utils/dom'
-import { uniqueDomId } from '../../utils/dom-id'
+import { createDomId } from '../../utils/dom-id'
 
 export function createFieldError(name: string): HTMLParagraphElement {
   const error = createHtmlElement('p', 'ytr-field__error')
-  error.id = uniqueDomId(`${name}-error`)
+  error.id = createDomId(`${name}-error`)
   error.setAttribute('aria-live', 'polite')
   return error
 }

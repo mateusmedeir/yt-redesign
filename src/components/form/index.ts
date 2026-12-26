@@ -1,7 +1,7 @@
 import type * as v from 'valibot'
 
 import { createHtmlElement } from '../../utils/dom'
-import { uniqueDomId } from '../../utils/dom-id'
+import { createDomId } from '../../utils/dom-id'
 import type { FormSchema } from '../../utils/form-validation'
 import { bindFormValidation } from './validation'
 
@@ -28,7 +28,7 @@ export function createForm<Schema extends FormSchema>(
 ): HTMLFormElement {
   const form = createHtmlElement('form', 'ytr-form')
   form.noValidate = true
-  form.id = uniqueDomId('form')
+  form.id = createDomId('form')
 
   options.fields.forEach((field) => {
     field.classList.add('ytr-form__item')

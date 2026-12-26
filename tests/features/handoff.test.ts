@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from 'wxt/testing/fake-browser'
 import { youtubeLocalStorageKeysBesidesCollectionsData } from './youtube-local-storage'
 
-import { collectionsPageHeader } from '../../src/features/collections/header'
-import { collectionsPageList } from '../../src/features/collections/list'
+import { mountCollectionsHeader } from '../../src/features/collections/header'
+import { renderCollectionsList } from '../../src/features/collections/list'
 import { collectionsState } from '../../src/features/collections/state'
 import subscriptions from '../../src/features/subscriptions'
 import {
@@ -33,8 +33,8 @@ describe('Collections page handoff', () => {
   })
 
   const mountPage = () => {
-    collectionsPageHeader(wrapper)
-    collectionsPageList(wrapper)
+    mountCollectionsHeader(wrapper)
+    renderCollectionsList(wrapper)
   }
   const openEditors = () =>
     Array.from(
@@ -53,7 +53,7 @@ describe('Collections page handoff', () => {
     ).find((input) => input.checked)!.value
 
   it('opens on Channels without a request', async () => {
-    collectionsPageHeader(wrapper)
+    mountCollectionsHeader(wrapper)
     await takeCollectionsPageHandoff()
 
     expect(checkedTab()).toBe('channels')
@@ -62,7 +62,7 @@ describe('Collections page handoff', () => {
   it('opens on Collections when requested, and consumes the request', async () => {
     await writeCollectionsPageHandoff()
 
-    collectionsPageHeader(wrapper)
+    mountCollectionsHeader(wrapper)
 
     await vi.waitFor(() => expect(checkedTab()).toBe('collections'), WAIT)
     expect(await stored()).not.toHaveProperty('collectionsPageHandoff')
@@ -102,14 +102,14 @@ describe('Collections page handoff', () => {
   })
 
   it('switches a header that is already there, then back to Channels', async () => {
-    collectionsPageHeader(wrapper)
+    mountCollectionsHeader(wrapper)
     await takeCollectionsPageHandoff()
 
     await writeCollectionsPageHandoff()
-    collectionsPageHeader(wrapper)
+    mountCollectionsHeader(wrapper)
     await vi.waitFor(() => expect(checkedTab()).toBe('collections'), WAIT)
 
-    collectionsPageHeader(wrapper)
+    mountCollectionsHeader(wrapper)
     expect(checkedTab()).toBe('channels')
     expect(
       document.querySelectorAll('.ytr-channel-collections__header'),

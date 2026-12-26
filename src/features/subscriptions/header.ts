@@ -78,7 +78,7 @@ function reuseSubscriptionsHeader(
   return { header: existingHeader, titleSpan, titleText }
 }
 
-export function subscriptionsPageHeader(): boolean {
+export function mountSubscriptionsHeader(): boolean {
   const { selectedCollection } = pageState
 
   const wrapper = q('subscriptions.feedContents', document, PROBE)
