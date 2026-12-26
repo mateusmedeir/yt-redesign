@@ -934,10 +934,44 @@ describe('sidebar, fox layout', () => {
       expect(collapsible('collections').nextElementSibling).toBe(plain)
     })
 
-    it('toggles Collections and stores its state', async () => {
+    it('splits the native-style Collections row: link on icon and label, chevron button toggles', async () => {
+      await mounted()
+      const row = headerOf('collections')
+      const wrapper = collapsible('collections')
+      const trigger = wrapper.querySelector<HTMLButtonElement>(
+        '.ytr-collapsible__chevron-button',
+      )!
+
+      expect(wrapper.classList).toContain('ytr-collapsible--native')
+      expect(row.tagName).toBe('A')
+      expect(row.getAttribute('href')).toBe('/feed/channels')
+      expect(row.hasAttribute('aria-expanded')).toBe(false)
+      expect(trigger.getAttribute('type')).toBe('button')
+      expect(trigger.getAttribute('aria-label')).toBe('Collections')
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+      expect(wrapper.querySelector('.ytr-collapsible__divider')).toBeNull()
+
+      trigger.click()
+      expect(trigger.getAttribute('aria-expanded')).toBe('true')
+      trigger.click()
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    })
+
+    it('does not toggle Collections when its link is clicked', async () => {
+      await mounted()
+      vi.spyOn(window.location, 'href', 'set').mockImplementation(() => {})
+
+      headerOf('collections').click()
+
+      expect(isOpen('collections')).toBe(false)
+    })
+
+    it('toggles Collections from the chevron and stores its state', async () => {
       await mounted()
 
-      chevron('collections').click()
+      collapsible('collections')
+        .querySelector<HTMLButtonElement>('.ytr-collapsible__chevron-button')!
+        .click()
 
       expect(isOpen('collections')).toBe(true)
       await vi.waitFor(
@@ -1063,24 +1097,35 @@ describe('sidebar, fox layout', () => {
   })
 
   describe('a classic guide still rendering', () => {
-    it('builds exactly one Collections and marks the sections once the rest arrives', async () => {
-      loadFixture('logged-in')
-      const rest = $$('#sections > ytd-guide-section-renderer').slice(1)
-      rest.forEach((item) => item.remove())
+    it.each<Auth>(['logged-out', 'logged-in'])(
+      'builds no Collections while only the first section is there, and marks the sections once the rest arrives (%s)',
+      async (auth) => {
+        loadFixture(auth)
+        const rest = $$('#sections > ytd-guide-section-renderer').slice(1)
+        rest.forEach((item) => item.remove())
 
-      await mounted()
-      expect($$('[data-ytr-collapsible]')).toHaveLength(0)
-      await afterEarlierObserversRan(container(), () =>
-        container().append(...rest),
-      )
+        await mounted()
+        await vi.waitFor(
+          () =>
+            expect(container().hasAttribute('data-ytr-sidebar')).toBe(true),
+          WAIT,
+        )
+        expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(0)
+        await afterEarlierObserversRan(container(), () =>
+          container().append(...rest),
+        )
 
-      await vi.waitFor(
-        () => expect($$('[data-ytr-collapsible]')).toHaveLength(3),
-        WAIT,
-      )
-      expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(1)
-      expect(container().hasAttribute('data-ytr-sidebar')).toBe(true)
-    })
+        await vi.waitFor(
+          () =>
+            expect($$('[data-ytr-section]').length).toBeGreaterThan(1),
+          WAIT,
+        )
+        expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(
+          auth === 'logged-in' ? 1 : 0,
+        )
+        expect(container().hasAttribute('data-ytr-sidebar')).toBe(true)
+      },
+    )
   })
 
   describe('signed out', () => {

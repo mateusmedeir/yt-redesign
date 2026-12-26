@@ -94,11 +94,13 @@ function buildCollapsible(
   session: Session,
   scope: Scope,
   name: SidebarCollapsibleName,
-  header: HTMLElement,
+  header: HTMLAnchorElement | HTMLButtonElement,
   content: Node,
+  variant?: 'native',
 ): HTMLElement {
   const collapsible = createCollapsible(header, content, {
     open: session.open![name],
+    variant,
     signal: scope.signal,
     onToggle: (open) => {
       session.open = { ...session.open!, [name]: open }
@@ -114,7 +116,7 @@ function insert(
   session: Session,
   scope: Scope,
   name: SidebarCollapsibleName,
-  header: HTMLElement,
+  header: HTMLAnchorElement | HTMLButtonElement,
   content: Node,
   parent: Element,
   before: ChildNode | null = null,
@@ -207,7 +209,7 @@ function hideSubscriptionsHeader(scope: Scope, items: Element): void {
     .forEach((header) => setScopedAttribute(scope, header, 'data-ytr-hidden'))
 }
 
-function createCollectionsHeader(signal: AbortSignal): HTMLElement {
+function createCollectionsHeader(signal: AbortSignal): HTMLAnchorElement {
   return createEndpoint(
     '/feed/channels',
     'Collections',
@@ -330,6 +332,7 @@ function buildFoxCollections(
     'collections',
     createCollectionsHeader(scope.signal),
     createCollectionsContent(scope.signal),
+    'native',
   )
   if (!placeElement(collapsible, COLLECTIONS_PLACEMENT, container)) {
     scope.dispose()
