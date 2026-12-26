@@ -23,7 +23,10 @@ const NATIVE_TAG = /^[a-z][a-z0-9]*$/
 const UNRESOLVED = '\0'
 
 const SIMPLE_SELECTOR =
-  /^(?:(?<tag>\*|[a-z][\w-]*)|#(?<id>[\w-]+)|\.(?<className>[\w-]+)|\[\s*(?<attribute>[\w-]+)\s*(?:[~|^$*]?=\s*(?:"[^"]*"|'[^']*'|[\w-]+)(?:\s+[is])?\s*)?\]|::?(?<pseudo>[\w-]+)(?:\((?<argument>.*)\))?)/i
+  /^(?:(?<tag>\*|[a-z][\w-]*)|#(?<id>[\w-]+)|\.(?<className>[\w-]+)|\[\s*(?<attribute>[\w-]+)\s*(?:[~|^$*]?=\s*(?<value>"[^"]*"|'[^']*'|[\w-]+)(?:\s+[is])?\s*)?\]|::?(?<pseudo>[\w-]+))/i
+const NTH_ARGUMENT =
+  /^\s*(?:odd|even|[+-]?\d*n(?:\s*[+-]\s*\d+)?|[+-]?\d+)\s*(?:\s+of\s+(?<of>.+))?$/i
+const IDENTITY_ATTRIBUTE = /^(id|class|is)$/i
 
 function methodName({ callee }) {
   if (callee.type !== 'MemberExpression') return null
@@ -104,26 +107,82 @@ function splitOutsideGroups(selector, separators) {
   return pieces
 }
 
+function closingParenthesis(text, open) {
+  let depth = 0
+  let quote = null
+  for (let index = open; index < text.length; index += 1) {
+    const character = text[index]
+    if (quote) {
+      if (character === quote) quote = null
+    } else if (character === '"' || character === "'") quote = character
+    else if (character === '(') depth += 1
+    else if (character === ')') {
+      depth -= 1
+      if (depth === 0) return index
+    }
+  }
+  return -1
+}
+
 function simpleSelectorsOf(compound) {
   const found = []
   let rest = compound
   while (rest) {
     const match = SIMPLE_SELECTOR.exec(rest)
     if (!match) return null
-    found.push(match.groups)
-    rest = rest.slice(match[0].length)
+    const simple = { ...match.groups }
+    let length = match[0].length
+    if (simple.pseudo && rest[length] === '(') {
+      const close = closingParenthesis(rest, length)
+      if (close === -1) return null
+      simple.argument = rest.slice(length + 1, close)
+      length = close + 1
+    }
+    found.push(simple)
+    rest = rest.slice(length)
   }
   return found
 }
 
-function isForeign({ tag, id, className, pseudo, argument }) {
+function isOwnValue({ attribute, value }) {
+  const tokens = value.replace(/^(["'])(.*)\1$/, '$2').split(/\s+/)
+  return tokens.every(
+    (token) =>
+      OWN_NAME.test(token) ||
+      (/^class$/i.test(attribute) && LEGACY_OWN_CLASS.test(token)),
+  )
+}
+
+function isForeignNth(argument) {
+  const match = NTH_ARGUMENT.exec(argument)
+  return !match || (match.groups.of !== undefined && !isOwnSelectorList(match.groups.of))
+}
+
+function isForeign({ tag, id, className, attribute, value, pseudo, argument }) {
   if (tag?.includes('-')) return true
   if (id) return !OWN_NAME.test(id)
   if (className) {
     return !OWN_NAME.test(className) && !LEGACY_OWN_CLASS.test(className)
   }
-  if (argument === undefined || pseudo.startsWith('nth-')) return false
+  if (attribute) {
+    return (
+      IDENTITY_ATTRIBUTE.test(attribute) &&
+      (value === undefined || !isOwnValue({ attribute, value }))
+    )
+  }
+  if (argument === undefined) return false
+  if (pseudo.startsWith('nth-')) return isForeignNth(argument)
   return !isOwnSelectorList(argument)
+}
+
+function hasForeignAttribute(simple) {
+  return simple.some(
+    ({ attribute }) => attribute && !OWN_ATTRIBUTE.test(attribute),
+  )
+}
+
+function hasNativeTag(simple) {
+  return simple.some(({ tag }) => tag && tag !== '*' && !tag.includes('-'))
 }
 
 function isOwnMarker({ id, className, attribute }) {
@@ -145,6 +204,9 @@ function isOwnComplexSelector(selector) {
     if (!simple || simple.some(isForeign)) return false
 
     previousIsOwn = simple.some(isOwnMarker)
+    if (hasForeignAttribute(simple) && !previousIsOwn && !hasNativeTag(simple)) {
+      return false
+    }
     hasOwnCompound ||= previousIsOwn
     if (!previousIsOwn && !hasOwnAncestor && text !== ':scope') return false
   }
