@@ -1,3 +1,4 @@
+import channel from './channel'
 import collections from './collections'
 import comments from './comments'
 import header from './header'
@@ -9,7 +10,7 @@ import type { Feature } from './types'
 import watchMenu from './watch-menu'
 import watchTabs from './watch-tabs'
 
-// channel and player-config are stylesheets only.
+// player-config is a stylesheet only.
 // Watch features mount in this order.
 export const features: readonly Feature[] = [
   sidebar,
@@ -21,4 +22,5 @@ export const features: readonly Feature[] = [
   comments,
   subscriptions,
   collections,
+  channel,
 ]
