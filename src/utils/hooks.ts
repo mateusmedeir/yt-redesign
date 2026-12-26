@@ -14,6 +14,16 @@ export function queryHookAll<E extends Element = Element>(
   return Array.from(root.querySelectorAll<E>(`[${CSS.escape(hook)}]`))
 }
 
+export function setHook(
+  element: Element | null,
+  hook: HookAttribute,
+  value = '',
+): void {
+  if (element && element.getAttribute(hook) !== value) {
+    element.setAttribute(hook, value)
+  }
+}
+
 export function removeHooks(
   root: ParentNode,
   hooks: Readonly<Record<string, HookAttribute>>,
