@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRouter } from '../../src/entrypoints/youtube.content/router'
 import type { Feature, PageRoute } from '../../src/features/types'
 import { pageState, triggerObserver } from '../../src/utils/page-state'
+import { isChannelPath } from '../../src/youtube/routes'
 import { WAIT } from '../wait'
 
 const RESULTS = '<ytd-search></ytd-search>'
@@ -54,6 +55,7 @@ describe('parity router', () => {
         pageFeature('second', 'watch'),
         pageFeature('subscriptions', 'subscriptions'),
         pageFeature('collections', 'collections'),
+        pageFeature('channel', 'channel'),
       ],
       controller.signal,
     )
@@ -86,6 +88,8 @@ describe('parity router', () => {
     ['/watch?v=a', WATCH, ['first:watch', 'second:watch']],
     ['/feed/subscriptions', SUBSCRIPTIONS, ['subscriptions:subscriptions']],
     ['/feed/channels', BROWSE, ['collections:collections']],
+    ['/@YouTube/videos', BROWSE, ['channel:channel']],
+    ['/channel/UCx', BROWSE, ['channel:channel']],
   ])('mounts the features of %s', async (path, html, expected) => {
     visit(path)
     await render(html)
@@ -238,4 +242,20 @@ describe('parity router', () => {
 
     expect(warnSpy.mock.calls).toEqual([['[YTR]', 'router', boom]])
   })
+})
+
+describe('isChannelPath', () => {
+  it.each(['/@handle', '/@handle/videos', '/channel/UCabc', '/c/name', '/user/name'])(
+    'is true for %s',
+    (pathname) => {
+      expect(isChannelPath(pathname)).toBe(true)
+    },
+  )
+
+  it.each(['/', '/watch', '/results', '/feed/channels', '/feed/subscriptions', '/playlist', '/shorts/abc', '/account/@x'])(
+    'is false for %s',
+    (pathname) => {
+      expect(isChannelPath(pathname)).toBe(false)
+    },
+  )
 })

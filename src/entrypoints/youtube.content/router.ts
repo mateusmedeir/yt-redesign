@@ -7,27 +7,37 @@ import { updateEndpointsState } from '../../features/sidebar/endpoint'
 import type { Feature, PageRoute } from '../../features/types'
 import { logger } from '../../utils/logger'
 import { pageState } from '../../utils/page-state'
+import { isChannelPath } from '../../youtube/routes'
 import { PROBE, q, type SelectorKey } from '../../youtube/selectors'
 
-// In priority order: the first route whose element exists and whose path is in
-// the URL handles the page.
+const inPath =
+  (path: string) =>
+  (url: string): boolean =>
+    url.includes(path)
+
+const isChannelUrl = (url: string): boolean =>
+  isChannelPath(new URL(url).pathname)
+
+// In priority order: the first route whose element exists and whose URL
+// matches handles the page.
 export const PAGE_ROUTES: readonly {
   route: PageRoute
-  path: string
+  matchesUrl(url: string): boolean
   element: SelectorKey
 }[] = [
-  { route: 'results', path: 'youtube.com/results', element: 'router.resultsPage' },
-  { route: 'watch', path: 'youtube.com/watch', element: 'player.watchPage' },
+  { route: 'results', matchesUrl: inPath('youtube.com/results'), element: 'router.resultsPage' },
+  { route: 'watch', matchesUrl: inPath('youtube.com/watch'), element: 'player.watchPage' },
   {
     route: 'subscriptions',
-    path: 'youtube.com/feed/subscriptions',
+    matchesUrl: inPath('youtube.com/feed/subscriptions'),
     element: 'router.subscriptionsPage',
   },
   {
     route: 'collections',
-    path: 'youtube.com/feed/channels',
+    matchesUrl: inPath('youtube.com/feed/channels'),
     element: 'router.collectionsPage',
   },
+  { route: 'channel', matchesUrl: isChannelUrl, element: 'channel.browse' },
 ]
 
 function onPageHandled(): void {
@@ -60,7 +70,7 @@ export function startRouter(
     const url = location.href
     pageState.url = url
 
-    const current = matched.find((page) => page.found && url.includes(page.path))
+    const current = matched.find((page) => page.found && page.matchesUrl(url))
 
     if (current) {
       // Every feature of the route mounts, even after one of them fails.
@@ -70,7 +80,7 @@ export function startRouter(
 
       if (results.every(Boolean)) onPageHandled()
       else pageState.url = oldUrl
-    } else if (!PAGE_ROUTES.some((page) => url.includes(page.path))) {
+    } else if (!PAGE_ROUTES.some((page) => page.matchesUrl(url))) {
       onPageHandled()
     } else {
       // A handled URL whose elements are not rendered yet: try again later.
