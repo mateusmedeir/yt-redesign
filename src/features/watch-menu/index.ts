@@ -1,5 +1,5 @@
 import { icons } from '../../utils/assets'
-import { removeHooks } from '../../utils/hooks'
+import { queryHook, removeHooks } from '../../utils/hooks'
 import { hasAddedNodes, observeAncestors, observeUntil } from '../../utils/observe'
 import { PROBE, q, qAll } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
@@ -107,8 +107,8 @@ function collapseToIcon(button: Element): void {
 function isCollapsed(button: Element): boolean {
   return (
     button.hasAttribute(HOOKS.iconButton) &&
-    !!button.querySelector(`[${HOOKS.buttonIcon}]`) &&
-    !!button.querySelector(`[${HOOKS.buttonLabel}]`)
+    queryHook(HOOKS.buttonIcon, button) !== null &&
+    queryHook(HOOKS.buttonLabel, button) !== null
   )
 }
 

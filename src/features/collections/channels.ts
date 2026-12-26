@@ -1,3 +1,4 @@
+import { PROBE, q } from '../../youtube/selectors'
 import {
   type ChannelData,
   collectionsState,
@@ -17,8 +18,11 @@ export function buildCollectionChannels(
     const channelElement = findSubscribedChannelElement(channel.value)
     if (!channelElement) return
 
-    const imgSrc =
-      channelElement.querySelector<HTMLImageElement>('#avatar img')?.src
+    const imgSrc = q<HTMLImageElement>(
+      'collections.channelAvatar',
+      channelElement,
+      PROBE,
+    )?.src
     collectionChannels[channel.value] = imgSrc
       ? { ...subscribedChannel, img: imgSrc }
       : subscribedChannel

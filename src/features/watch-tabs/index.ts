@@ -1,4 +1,6 @@
+import { queryOwn, queryOwnAll } from '../../utils/dom'
 import { logger } from '../../utils/logger'
+import { PROBE, q } from '../../youtube/selectors'
 import { defineFeature } from '../types'
 
 const suggestionsTab = {
@@ -31,6 +33,7 @@ function createTabOptions(): HTMLUListElement {
 
     const tabOptionInput = document.createElement('input')
     tabOptionInput.type = 'radio'
+    tabOptionInput.classList.add('ytr-watch-tabs__input')
     tabOptionInput.name = watchTabs.name
     tabOptionInput.value = option.value
     Object.assign(tabOptionInput, { 'data-label': option.label })
@@ -49,17 +52,17 @@ function createTabOptions(): HTMLUListElement {
 
 /** Live videos open on the chat tab. */
 function selectDefaultTab(): void {
-  const isLive = document.getElementsByClassName('ytp-live').length > 0
+  const isLive = q('watchTabs.liveBadge', document, PROBE) !== null
   suggestionsTab.activated = !isLive
   liveChatTab.activated = isLive
 }
 
 function findTabInputs(secondaryTabs: Element): HTMLInputElement[] | null {
-  const tabs = secondaryTabs.querySelectorAll('.yt-watch-tabs__option')
-  const inputs = watchTabs.options.map(
-    (_, index) => tabs[index]?.querySelector('input') ?? null,
+  const inputs = queryOwnAll<HTMLInputElement>(
+    'ytr-watch-tabs__input',
+    secondaryTabs,
   )
-  return inputs.every((input) => input !== null) ? inputs : null
+  return inputs.length >= watchTabs.options.length ? inputs : null
 }
 
 function updateTabs(tabInputs: HTMLInputElement[]): boolean {
@@ -88,7 +91,7 @@ function createWatchTabs(
 }
 
 function mountWatchTabs(): boolean {
-  const secondaryTabs = document.querySelector('.secondary__tabs')
+  const secondaryTabs = queryOwn('secondary__tabs')
   if (secondaryTabs) {
     const tabInputs = findTabInputs(secondaryTabs)
     if (tabInputs) return updateTabs(tabInputs)
@@ -96,7 +99,7 @@ function mountWatchTabs(): boolean {
   }
 
   try {
-    const secondaryInner = document.getElementById('secondary-inner')
+    const secondaryInner = q('watchTabs.secondaryInner', document, PROBE)
     const secondaryVideoWrapper = secondaryInner?.parentNode
 
     if (secondaryVideoWrapper && secondaryInner) {

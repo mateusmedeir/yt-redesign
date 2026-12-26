@@ -7,25 +7,26 @@ import { updateEndpointsState } from '../../features/sidebar/endpoint'
 import type { Feature, PageRoute } from '../../features/types'
 import { logger } from '../../utils/logger'
 import { pageState } from '../../utils/page-state'
+import { PROBE, q, type SelectorKey } from '../../youtube/selectors'
 
 // In priority order: the first route whose element exists and whose path is in
 // the URL handles the page.
 export const PAGE_ROUTES: readonly {
   route: PageRoute
   path: string
-  element: string
+  element: SelectorKey
 }[] = [
-  { route: 'results', path: 'youtube.com/results', element: 'ytd-search' },
-  { route: 'watch', path: 'youtube.com/watch', element: 'ytd-watch-flexy' },
+  { route: 'results', path: 'youtube.com/results', element: 'router.resultsPage' },
+  { route: 'watch', path: 'youtube.com/watch', element: 'player.watchPage' },
   {
     route: 'subscriptions',
     path: 'youtube.com/feed/subscriptions',
-    element: 'ytd-browse[page-subtype="subscriptions"]',
+    element: 'router.subscriptionsPage',
   },
   {
     route: 'collections',
     path: 'youtube.com/feed/channels',
-    element: 'ytd-browse',
+    element: 'router.collectionsPage',
   },
 ]
 
@@ -47,12 +48,12 @@ export function startRouter(
   function handleNavigation(): void {
     if (location.href === pageState.url) return
 
-    const pageManager = document.querySelector('#page-manager')
+    const pageManager = q('router.pageManager', document, PROBE)
     if (!pageManager) return
 
     const matched = PAGE_ROUTES.map((page) => ({
       ...page,
-      found: pageManager.querySelector(page.element),
+      found: q(page.element, pageManager, PROBE),
     }))
 
     const oldUrl = pageState.url

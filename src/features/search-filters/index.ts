@@ -1,5 +1,7 @@
 import { createSelect } from '../../components/select'
+import { queryOwn } from '../../utils/dom'
 import { logger } from '../../utils/logger'
+import { PROBE, q } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
 import {
   applyFilter,
@@ -10,10 +12,10 @@ import {
 function createFilters(signal: AbortSignal): boolean {
   if (signal.aborted) return false
 
-  const existingFiltersContainer = document.querySelector('.yt-results-filters')
+  const existingFiltersContainer = queryOwn('yt-results-filters')
   if (existingFiltersContainer) return true
 
-  const searchContainer = document.querySelector('ytd-search #container')
+  const searchContainer = q('searchFilters.container', document, PROBE)
 
   if (searchContainer) {
     if (setSelectedFiltersFromUrl()) {

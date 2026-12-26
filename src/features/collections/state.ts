@@ -1,5 +1,6 @@
 import { logger } from '../../utils/logger'
 import { entriesWhere, isPlainObject } from '../../utils/object'
+import { PROBE, q } from '../../youtube/selectors'
 
 export interface ChannelData {
   subscribers: string
@@ -147,9 +148,7 @@ export function findSubscribedChannelElement(
   channelName: string,
 ): Element | undefined {
   return collectionsState.subscribedChannelsElements.find((element) => {
-    const name = element
-      .querySelector('#info #text-container #text')
-      ?.textContent?.trim()
+    const name = q('collections.channelName', element, PROBE)?.textContent?.trim()
     return name === channelName
   })
 }

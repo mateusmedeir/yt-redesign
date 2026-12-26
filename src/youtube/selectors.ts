@@ -164,6 +164,45 @@ export const SELECTORS = {
     '#movie_player .ytp-fullscreen-button',
     '.ytp-fullscreen-button',
   ],
+  'router.pageManager': ['ytd-page-manager#page-manager', '#page-manager'],
+  'router.resultsPage': ['ytd-search'],
+  'router.subscriptionsPage': ['ytd-browse[page-subtype="subscriptions"]'],
+  'router.collectionsPage': ['ytd-browse[page-subtype="subscriptions-channels"]', 'ytd-browse'],
+  'collections.page': ['ytd-browse[page-subtype="subscriptions-channels"]'],
+  'collections.headerContainer': ['#header #page-header-container'],
+  'collections.primaryContainer': ['#primary'],
+  'collections.channelCard': ['#grid-container.ytd-expanded-shelf-contents-renderer ytd-channel-renderer', 'ytd-channel-renderer'],
+  'collections.channelName': ['#info #text-container #text'],
+  'collections.channelSubscribers': ['#metadata #video-count'],
+  'collections.channelAvatar': ['#avatar img'],
+  'collections.channelLink': ['a#main-link'],
+  'collections.verifiedBadge': ['ytd-badge-supported-renderer.ytd-channel-name'],
+  'subscriptions.feedContents': ['ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer'],
+  'subscriptions.videoCard': ['ytd-rich-item-renderer'],
+  'subscriptions.channelLink': ['ytd-channel-name yt-formatted-string a.yt-simple-endpoint', '.ytLockupViewModelHost .ytContentMetadataViewModelMetadataRow a.ytAttributedStringLink', '.yt-lockup-view-model__metadata .yt-lockup-metadata-view-model__metadata .yt-content-metadata-view-model__metadata-row a'],
+  'subscriptions.collaborationAvatarStack': ['yt-avatar-stack-view-model'],
+  'subscriptions.collaborationAvatar': ['avatar-view-model'],
+  'subscriptions.bylineRow': ['yt-content-metadata-view-model [role="group"]'],
+  'subscriptions.bylineNames': ['span[role="text"]:not([aria-label])'],
+  'comments.section': ['ytd-comments#comments'],
+  'comments.thread': ['ytd-comment-thread-renderer'],
+  'comments.replyComment': ['#expander-contents ytd-comment-view-model'],
+  'comments.threadToolbar': [':scope > #comment-container #toolbar'],
+  'comments.replyToolbar': ['#toolbar'],
+  'comments.likeButton': ['#like-button'],
+  'comments.dislikeButton': ['#dislike-button'],
+  'comments.replyButton': ['#reply-button-end'],
+  'comments.likeCount': ['#vote-count-middle'],
+  'comments.creatorHeart': ['#creator-heart'],
+  'comments.repliesExpander': [':scope > #replies:not([hidden]) > ytd-comment-replies-renderer > #expander'],
+  'comments.repliesExpanderHeader': [':scope > #replies:not([hidden]) > ytd-comment-replies-renderer > #expander > .expander-header'],
+  'comments.moreReplies': ['#more-replies'],
+  'comments.lessReplies': ['#less-replies'],
+  'comments.moreRepliesButton': ['button'],
+  'comments.buttonText': ['span[role="text"]'],
+  'watchTabs.secondaryInner': ['ytd-watch-flexy #secondary-inner', '#secondary-inner'],
+  'watchTabs.liveBadge': ['#movie_player .ytp-live', '.ytp-live'],
+  'searchFilters.container': ['ytd-search #container'],
 } as const satisfies Record<string, readonly string[]>
 
 export type SelectorKey = keyof typeof SELECTORS
@@ -197,9 +236,13 @@ export function qAll<E extends Element = Element>(
   options?: QueryOptions,
 ): E[] {
   for (const selector of SELECTORS[key]) {
-    const matches = root.querySelectorAll<E>(selector)
-    if (matches.length > 0) return Array.from(matches)
+    const found = root.querySelectorAll<E>(selector)
+    if (found.length > 0) return Array.from(found)
   }
   reportMiss(key, options)
   return []
+}
+
+export function matches(key: SelectorKey, element: Element): boolean {
+  return SELECTORS[key].some((selector) => element.matches(selector))
 }
