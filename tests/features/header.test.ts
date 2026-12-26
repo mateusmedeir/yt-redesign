@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import header from '../../src/features/header'
 import { queryHookAll } from '../../src/utils/hooks'
 import { SELECTORS } from '../../src/youtube/selectors'
 import { readFixture, parseHtml } from '../page'
 import { collectHookNames } from '../hooks'
-import { WAIT } from '../wait'
+import { afterMutations } from '../wait'
 
 const FIXTURES = {
   'logged-in': '2026-11-29-masthead-logged-in',
@@ -53,16 +53,8 @@ let controller: AbortController
 const mount = () =>
   header.mount({ signal: controller.signal, route: 'other' })
 
-async function afterEarlierObserversRan(change: () => void) {
-  let notified = false
-  const sentinel = new MutationObserver(() => {
-    notified = true
-  })
-  sentinel.observe(document.body, { childList: true, subtree: true })
-  change()
-  await vi.waitFor(() => expect(notified).toBe(true), WAIT)
-  sentinel.disconnect()
-}
+const afterEarlierObserversRan = (change: () => void) =>
+  afterMutations(document.body, change, { childList: true, subtree: true })
 
 function innerSearchIcon(): HTMLElement {
   const icon = document.createElement('div')

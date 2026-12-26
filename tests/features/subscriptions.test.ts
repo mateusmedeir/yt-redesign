@@ -7,7 +7,7 @@ import { subscriptionsPageHeader } from '../../src/features/subscriptions/header
 import { subscriptionsVideos } from '../../src/features/subscriptions/videos'
 import { pageState } from '../../src/utils/page-state'
 import { loadPage, parseFixture } from '../page'
-import { WAIT } from '../wait'
+import { afterMutations, WAIT } from '../wait'
 
 const SUBSCRIPTIONS_PAGE = parseFixture('subscriptions/2026-11-28.html')
 
@@ -218,15 +218,11 @@ describe('subscriptions feature null safety and resilient observers', () => {
     )
 
     controller.abort()
-    let sentinelSawAppend = false
-    const sentinel = new MutationObserver(() => {
-      sentinelSawAppend = true
-    })
-    sentinel.observe(grid, { childList: true, subtree: true })
     const cardAfterAbort = createLockupCard('Channel A')
-    grid.appendChild(cardAfterAbort)
-    await vi.waitFor(() => expect(sentinelSawAppend).toBe(true), WAIT)
-    sentinel.disconnect()
+    await afterMutations(grid, () => grid.appendChild(cardAfterAbort), {
+      childList: true,
+      subtree: true,
+    })
 
     expect(cardAfterAbort.hasAttribute('collections')).toBe(false)
   })
@@ -373,15 +369,12 @@ describe('subscriptions feature null safety and resilient observers', () => {
     aborted.abort()
     subscriptionsVideos('Focus', aborted.signal)
 
-    let sentinelSawAppend = false
-    const sentinel = new MutationObserver(() => {
-      sentinelSawAppend = true
-    })
-    sentinel.observe(subscriptionsGrid(), { childList: true, subtree: true })
     const card = createLockupCard('Channel A')
-    subscriptionsGrid().appendChild(card)
-    await vi.waitFor(() => expect(sentinelSawAppend).toBe(true), WAIT)
-    sentinel.disconnect()
+    await afterMutations(
+      subscriptionsGrid(),
+      () => subscriptionsGrid().appendChild(card),
+      { childList: true, subtree: true },
+    )
 
     expect(card.hasAttribute('collections')).toBe(false)
   })

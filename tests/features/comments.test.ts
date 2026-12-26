@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import commentsFeature from '../../src/features/comments'
 import { icons } from '../../src/utils/assets'
 import { readFixture, readSource } from '../page'
-import { WAIT } from '../wait'
+import { afterMutations, WAIT } from '../wait'
 
 const WATCH_FIXTURE = readFixture('watch/2026-11-28.html')
 const COMMENTS_STYLESHEET = readSource('features/comments/style.css')
@@ -112,14 +112,10 @@ async function appendAndWaitForDecoration(thread: Element): Promise<void> {
 }
 
 async function waitForObserversToSeeAppend(thread: Element): Promise<void> {
-  let sentinelSawAppend = false
-  const sentinel = new MutationObserver(() => {
-    sentinelSawAppend = true
+  await afterMutations(commentsWrapper(), () => threadList().appendChild(thread), {
+    childList: true,
+    subtree: true,
   })
-  sentinel.observe(commentsWrapper(), { childList: true, subtree: true })
-  threadList().appendChild(thread)
-  await vi.waitFor(() => expect(sentinelSawAppend).toBe(true), WAIT)
-  sentinel.disconnect()
 }
 
 function undecoratedCopy(thread: Element): Element {
@@ -600,14 +596,11 @@ describe('comments feature on the watch fixture', () => {
     mount()
 
     replyButton.id = 'reply-button-end'
-    let sentinelSawAttribute = false
-    const sentinel = new MutationObserver(() => {
-      sentinelSawAttribute = true
-    })
-    sentinel.observe(toolbar, { attributes: true, subtree: true })
-    replyButton.setAttribute('data-rendered', '')
-    await vi.waitFor(() => expect(sentinelSawAttribute).toBe(true), WAIT)
-    sentinel.disconnect()
+    await afterMutations(
+      toolbar,
+      () => replyButton.setAttribute('data-rendered', ''),
+      { attributes: true, subtree: true },
+    )
 
     expect(isDecorated(thread!)).toBe(false)
   })

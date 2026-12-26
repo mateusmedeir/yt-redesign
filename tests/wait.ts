@@ -16,7 +16,10 @@ export async function afterMutations(
     notified = true
   })
   sentinel.observe(target, options)
-  change()
-  await vi.waitFor(() => expect(notified).toBe(true), WAIT)
-  sentinel.disconnect()
+  try {
+    change()
+    await vi.waitFor(() => expect(notified).toBe(true), WAIT)
+  } finally {
+    sentinel.disconnect()
+  }
 }

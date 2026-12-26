@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startRouter } from '../../src/entrypoints/youtube.content/router'
 import type { Feature, PageRoute } from '../../src/features/types'
 import { pageState, triggerObserver } from '../../src/utils/page-state'
-import { WAIT } from '../wait'
+import { afterMutations, WAIT } from '../wait'
 
 const RESULTS = '<ytd-search></ytd-search>'
 const WATCH = '<ytd-watch-flexy></ytd-watch-flexy>'
@@ -306,16 +306,7 @@ describe('parity router', () => {
   it('stops observing when stopped', async () => {
     stop()
 
-    // Observers are notified in registration order: once this one has run,
-    // a router still observing would have run too.
-    let delivered = false
-    const sentinel = new MutationObserver(() => {
-      delivered = true
-    })
-    sentinel.observe(document.body, { childList: true })
-    triggerObserver()
-    await vi.waitFor(() => expect(delivered).toBe(true), WAIT)
-    sentinel.disconnect()
+    await afterMutations(document.body, triggerObserver, { childList: true })
 
     expect(runs).toEqual([])
   })
