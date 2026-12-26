@@ -9,7 +9,7 @@ async function navigateAfterSavingPageRequest(
   collectionToEdit: string | null,
 ): Promise<void> {
   await writeCollectionsPageHandoff(collectionToEdit)
-  redirectToEndpoint('/feed/channels')
+  void redirectToEndpoint('/feed/channels')
 }
 
 function createManageCollectionButton(

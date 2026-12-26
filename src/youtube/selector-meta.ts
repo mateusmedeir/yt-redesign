@@ -75,7 +75,7 @@ export const SELECTOR_META = {
   'player.containerInner': { routes: ['watch'], auth: 'public', required: true, parent: 'player.host' },
   'player.moviePlayer': { routes: ['watch'], auth: 'public', required: true },
   'player.video': { routes: ['watch'], auth: 'public', required: true },
-  'player.app': { routes: ['watch'], auth: 'public', required: false },
+  'player.app': { routes: ['all'], auth: 'public', required: false },
   'player.theaterFullBleed': { routes: ['watch'], auth: 'public', required: false, parent: 'player.watchPage' },
   'player.cinematics': { routes: ['watch'], auth: 'public', required: false },
   'player.settingsButton': { routes: ['watch'], auth: 'public', required: true, parent: 'player.moviePlayer' },

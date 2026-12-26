@@ -82,7 +82,7 @@ export function createButton(options: ButtonOptions): HTMLButtonElement {
   button.onclick = (event) => {
     if (type === 'button') event.preventDefault()
     if (onclick) onclick(event)
-    if (href) redirectToEndpoint(href)
+    if (href) void redirectToEndpoint(href)
   }
 
   return button

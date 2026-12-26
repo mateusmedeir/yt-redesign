@@ -1,6 +1,18 @@
 import { queryOwnAll } from '../../utils/dom'
-import { pageState } from '../../utils/page-state'
+import { pageState, triggerObserver } from '../../utils/page-state'
+import { navigateViaYouTube } from '../../youtube/navigation'
 import { PROBE, q, qAll } from '../../youtube/selectors'
+
+export function isPlainLeftClick(event: Event): boolean {
+  return (
+    event instanceof MouseEvent &&
+    event.button === 0 &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey &&
+    !event.altKey
+  )
+}
 
 function pageKey(url: string): string {
   const { pathname, searchParams } = new URL(url, location.origin)
@@ -34,14 +46,23 @@ export function findNativeLink(href: string): HTMLElement | undefined {
   )
 }
 
-export function redirectToEndpoint(href: string): void {
-  const target = findNativeLink(href)
-  if (target) {
-    target.click()
+export async function redirectToEndpoint(href: string): Promise<boolean> {
+  const stayedSinglePage =
+    clickNativeLink(href) || (await navigateViaYouTube(href))
+  if (stayedSinglePage) {
+    pageState.url = null
+    triggerObserver()
   } else {
     window.location.href = href
   }
   updateEndpointsState()
+  return stayedSinglePage
+}
+
+function clickNativeLink(href: string): boolean {
+  const target = findNativeLink(href)
+  target?.click()
+  return !!target
 }
 
 export function fillEndpoint(
@@ -92,10 +113,11 @@ export function createEndpoint(
   endpoint.addEventListener(
     'click',
     (event) => {
+      if (!isPlainLeftClick(event)) return
       event.preventDefault()
       const pending = onClick?.()
-      if (pending) void pending.then(() => redirectToEndpoint(href))
-      else redirectToEndpoint(href)
+      if (pending) void pending.then(() => void redirectToEndpoint(href))
+      else void redirectToEndpoint(href)
     },
     { signal },
   )
