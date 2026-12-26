@@ -8,6 +8,7 @@ import {
   queryOwnAll,
 } from '../../utils/dom'
 import { replaceEntry } from '../../utils/object'
+import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q } from '../../youtube/selectors'
 import { insertAsideCollectionsContent } from '../sidebar/collections-list'
 import { loadChannelToCollectionsMap } from '../subscriptions/channel-map'
@@ -254,7 +255,7 @@ export function openCollectionEditor(page: Element, name: string): void {
   manageButtonOf(page, name)?.click()
 }
 
-let activeListController: AbortController | null = null
+let activeListScope: Scope | null = null
 let activeFeatureSignal: AbortSignal | undefined
 
 export function collectionsPageList(
@@ -275,38 +276,27 @@ export function collectionsPageList(
     ?.firstElementChild
   if (!container) return false
 
-  activeListController?.abort()
+  activeListScope?.dispose()
   if (existingCollections && isUpdate) {
     existingCollections.remove()
   }
 
-  const renderController = new AbortController()
-  activeListController = renderController
+  const scope = createScope(featureSignal)
+  activeListScope = scope
   activeFeatureSignal = featureSignal
-  featureSignal?.addEventListener(
-    'abort',
-    () => {
-      renderController.abort()
-      if (activeListController === renderController) {
-        activeListController = null
-      }
-    },
-    { signal: renderController.signal },
-  )
+  scope.cleanups.push(() => {
+    if (activeListScope === scope) activeListScope = null
+  })
 
   const collectionsWrapper = createHtmlElement(
     'div',
     'yt-collections__collections',
   )
-  renderController.signal.addEventListener(
-    'abort',
-    () => collectionsWrapper.remove(),
-    { once: true },
-  )
+  scope.cleanups.push(() => collectionsWrapper.remove())
 
   Object.entries(collections).forEach((collection) => {
     collectionsWrapper.appendChild(
-      createListItem(collection, renderController.signal),
+      createListItem(collection, scope.signal),
     )
   })
 

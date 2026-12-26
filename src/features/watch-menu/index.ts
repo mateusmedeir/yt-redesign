@@ -6,6 +6,7 @@ import {
 } from '../../utils/dom'
 import { queryHook, removeHooks } from '../../utils/hooks'
 import { hasAddedNodes, observeAncestors, observeUntil } from '../../utils/observe'
+import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q, qAll } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
 import { createStatsReader, type Stats } from './stats'
@@ -38,7 +39,7 @@ interface StatsBlock {
 }
 
 let current: Session | null = null
-let recovery: AbortController | null = null
+let recovery: Scope | null = null
 
 function anchorsIn(metadata: Element): Anchors | null {
   const topRow = q('watch.topRow', metadata, PROBE)
@@ -141,7 +142,7 @@ function observeReplacements(
 }
 
 function startSession(anchors: Anchors, mountSignal: AbortSignal): void {
-  recovery?.abort()
+  recovery?.dispose()
   current?.dispose()
   current = createSession(anchors, mountSignal)
   current.sync()
@@ -151,9 +152,8 @@ function recoverWhenStamped(
   metadata: Element,
   mountSignal: AbortSignal,
 ): void {
-  const controller = new AbortController()
-  const { signal } = controller
-  recovery = controller
+  const scope = createScope(mountSignal)
+  recovery = scope
   observeUntil(
     (observer) =>
       observer.observe(metadata, { childList: true, subtree: true }),
@@ -163,14 +163,12 @@ function recoverWhenStamped(
       if (anchors) startSession(anchors, mountSignal)
       return false
     },
-    signal,
+    scope.signal,
   )
-  mountSignal.addEventListener('abort', () => controller.abort(), { signal })
 }
 
 function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
-  const controller = new AbortController()
-  const { signal } = controller
+  const scope = createScope(mountSignal)
   const block = createStatsBlock()
   const readStats = createStatsReader(anchors.metadata)
   const countLabelObserver = new MutationObserver(() => refreshStats())
@@ -219,11 +217,10 @@ function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
       refreshStats()
       syncButtons(anchors)
     },
-    dispose: () => controller.abort(),
+    dispose: scope.dispose,
   }
 
-  mountSignal.addEventListener('abort', session.dispose, { signal })
-  signal.addEventListener('abort', () => {
+  scope.cleanups.push(() => {
     statsObserver.disconnect()
     buttonsObserver.disconnect()
     replacementObserver.disconnect()

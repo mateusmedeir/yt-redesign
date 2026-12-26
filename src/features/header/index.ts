@@ -1,5 +1,6 @@
 import { removeHooks, setHook } from '../../utils/hooks'
 import { observeUntil } from '../../utils/observe'
+import { createScope } from '../../utils/scope'
 import {
   PROBE,
   q,
@@ -107,22 +108,20 @@ function attachParts(session: Session): void {
 }
 
 function createSession(masthead: Element, mountSignal: AbortSignal): Session {
-  const controller = new AbortController()
-  const { signal } = controller
+  const scope = createScope(mountSignal)
   const session: Session = {
     masthead,
-    signal,
+    signal: scope.signal,
     mountSignal,
     anchors: new Set(),
     partsWithoutSlot: new Set(PARTS),
     keepInSync: new MutationObserver(() =>
       PARTS.forEach((part) => part.sync(session)),
     ),
-    dispose: () => controller.abort(),
+    dispose: scope.dispose,
   }
 
-  mountSignal.addEventListener('abort', session.dispose, { signal })
-  signal.addEventListener('abort', () => {
+  scope.cleanups.push(() => {
     session.keepInSync.disconnect()
     removeHooks(masthead, HOOKS)
     if (current === session) current = null

@@ -32,6 +32,26 @@ describe('createScope', () => {
     expect(order).toEqual([2, 1])
   })
 
+  it('works without a parent and reverts its undo list on dispose', () => {
+    const scope = createScope()
+    const reverted: string[] = []
+    scope.cleanups.push(() => reverted.push('done'))
+
+    scope.dispose()
+
+    expect(scope.signal.aborted).toBe(true)
+    expect(reverted).toEqual(['done'])
+  })
+
+  it('aborts right away when its parent is already aborted', () => {
+    const parent = new AbortController()
+    parent.abort()
+
+    const scope = createScope(parent.signal)
+
+    expect(scope.signal.aborted).toBe(true)
+  })
+
   it('disposes without aborting its parent', () => {
     const parent = new AbortController()
     const scope = createScope(parent.signal)
