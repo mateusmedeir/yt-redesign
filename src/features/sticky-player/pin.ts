@@ -1,3 +1,4 @@
+import { removeStyleProperty } from '../../utils/dom'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q } from '../../youtube/selectors'
 import { isFullBleed, isTheater, LAYOUT_ATTRIBUTES } from './layout'
@@ -118,8 +119,7 @@ export function createPin(watchPage: Element, signal: AbortSignal): Pin | null {
     parts.forEach(([role, element]) => element.setAttribute(STICKY, role))
   const unmark = () => {
     parts.forEach(([, element]) => element.removeAttribute(STICKY))
-    sticky.style.removeProperty(BOX_HEIGHT)
-    if (sticky.getAttribute('style') === '') sticky.removeAttribute('style')
+    removeStyleProperty(sticky, BOX_HEIGHT)
   }
   const applyHeight = () => {
     const height = Math.max(compact, original - scrolled)

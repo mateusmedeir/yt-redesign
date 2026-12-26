@@ -1,6 +1,10 @@
 import { translate, type MessageKey } from '../../i18n'
 import { icons } from '../../utils/assets'
-import { isShortcutIgnored } from '../../utils/dom'
+import {
+  createHtmlElement,
+  isShortcutIgnored,
+  removeStyleProperty,
+} from '../../utils/dom'
 import type { HookAttribute } from '../../utils/hooks'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q, qAll, type SelectorKey } from '../../youtube/selectors'
@@ -106,7 +110,7 @@ export function addSettingsSwitch(
     translate(label),
     icon,
     order,
-    createDiv('ytp-menuitem-toggle-checkbox'),
+    createHtmlElement('div', 'ytp-menuitem-toggle-checkbox'),
   )
   row.addEventListener('click', onToggle, { signal })
   if (!signal.aborted) {
@@ -127,16 +131,6 @@ export function addSettingsSwitch(
   }
 }
 
-function createDiv(
-  className: string,
-  ...children: (Node | string)[]
-): HTMLDivElement {
-  const element = document.createElement('div')
-  element.className = className
-  element.append(...children)
-  return element
-}
-
 function setIcon(element: HTMLElement, icon: () => string): void {
   element.setAttribute(ICON, '')
   element.style.setProperty(ICON_URL, `url("${icon()}")`)
@@ -144,8 +138,7 @@ function setIcon(element: HTMLElement, icon: () => string): void {
 
 function removeIcon(element: HTMLElement): void {
   element.removeAttribute(ICON)
-  element.style.removeProperty(ICON_URL)
-  if (element.getAttribute('style') === '') element.removeAttribute('style')
+  removeStyleProperty(element, ICON_URL)
 }
 
 function createRow(
@@ -156,16 +149,18 @@ function createRow(
   order: number,
   ...content: Node[]
 ): HTMLDivElement {
-  const iconCell = createDiv('ytp-menuitem-icon')
+  const iconCell = createHtmlElement('div', 'ytp-menuitem-icon')
   iconCell.setAttribute('aria-hidden', 'true')
   setIcon(iconCell, icon)
 
-  const row = createDiv(
+  const row = createHtmlElement(
+    'div',
     'ytp-menuitem',
     iconCell,
-    createDiv('ytp-menuitem-label', label),
+    createHtmlElement('div', 'ytp-menuitem-label', label),
   )
-  if (content.length) row.append(createDiv('ytp-menuitem-content', ...content))
+  if (content.length)
+    row.append(createHtmlElement('div', 'ytp-menuitem-content', ...content))
   row.setAttribute(hook, '')
   row.setAttribute('role', role)
   row.setAttribute('aria-label', label)
@@ -183,7 +178,7 @@ function createRows() {
     0,
   )
   more.setAttribute('aria-haspopup', 'true')
-  more.append(createDiv('ytp-menuitem-content'))
+  more.append(createHtmlElement('div', 'ytp-menuitem-content'))
   const back = createRow(
     BACK_ROW,
     'menuitem',
@@ -222,8 +217,7 @@ function restoreNativeRows(list: Element): void {
     .filter((row) => row.hasAttribute(GROUP))
     .forEach((row) => {
       row.removeAttribute(GROUP)
-      row.style.removeProperty('order')
-      if (row.getAttribute('style') === '') row.removeAttribute('style')
+      removeStyleProperty(row, 'order')
       setRowHidden(row, false)
       const iconCell = q<HTMLElement>('player.settingsMenuIcon', row, PROBE)
       if (iconCell?.hasAttribute(ICON)) removeIcon(iconCell)
@@ -408,8 +402,7 @@ export function mountSettingsMenu(
     contents.disconnect()
     visibility.disconnect()
     menu?.removeAttribute(VIEW)
-    menu?.style.removeProperty(CHEVRON_URL)
-    if (menu?.getAttribute('style') === '') menu.removeAttribute('style')
+    if (menu) removeStyleProperty(menu, CHEVRON_URL)
     list = null
     opener = null
     submenuShown = false

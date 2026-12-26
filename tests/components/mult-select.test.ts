@@ -34,6 +34,14 @@ function collectUncaughtErrors(): unknown[] {
 }
 
 describe('mult-select', () => {
+  it('marks every option check icon as decorative', () => {
+    const wrapper = mountMultSelect([option('Alpha'), option('Beta')])
+    const icons = wrapper.querySelectorAll('.ytr-mult-select__option-check')
+
+    expect(icons).toHaveLength(2)
+    icons.forEach((icon) => expect(icon.getAttribute('alt')).toBe(''))
+  })
+
   it('filters the options without failing on the empty-state item', () => {
     const wrapper = mountMultSelect([option('Alpha'), option('Beta')])
     const errors = collectUncaughtErrors()

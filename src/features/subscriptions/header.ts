@@ -1,6 +1,6 @@
 import { createButton } from '../../components/button'
 import { writeCollectionsPageHandoff } from '../../storage/handoff'
-import { queryOwn } from '../../utils/dom'
+import { createHtmlElement, queryOwn } from '../../utils/dom'
 import { pageState } from '../../utils/page-state'
 import { PROBE, q } from '../../youtube/selectors'
 import { redirectToEndpoint } from '../sidebar/endpoint'
@@ -34,21 +34,19 @@ function createSubscriptionsHeader(
   titleSpan: HTMLSpanElement
   titleText: HTMLSpanElement
 } {
-  const header = document.createElement('div')
-  header.classList.add('ytr-subscriptions__header')
+  const titleSpan = createHtmlElement('span', 'ytr-subscriptions__title-span')
+  const titleText = createHtmlElement('span', 'ytr-subscriptions__title-text')
+  const header = createHtmlElement(
+    'div',
+    'ytr-subscriptions__header',
+    createHtmlElement(
+      'h2',
+      'ytr-text ytr-text-xl ytr-subscriptions__title',
+      titleSpan,
+      titleText,
+    ),
+  )
   parent.insertBefore(header, wrapper)
-
-  const headerTitle = document.createElement('h2')
-  headerTitle.classList.add('ytr-text', 'ytr-text-xl', 'ytr-subscriptions__title')
-  header.appendChild(headerTitle)
-
-  const titleSpan = document.createElement('span')
-  titleSpan.classList.add('ytr-subscriptions__title-span')
-  headerTitle.appendChild(titleSpan)
-
-  const titleText = document.createElement('span')
-  titleText.classList.add('ytr-subscriptions__title-text')
-  headerTitle.appendChild(titleText)
 
   header.appendChild(
     createButton({

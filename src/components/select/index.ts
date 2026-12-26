@@ -1,4 +1,5 @@
 import { icons } from '../../utils/assets'
+import { createHtmlElement, createIconImage } from '../../utils/dom'
 
 export interface SelectOption {
   label: string
@@ -14,25 +15,22 @@ export function createSelect(
   optionalCallback?: (event: Event) => void,
   signal?: AbortSignal,
 ): HTMLDivElement {
-  const select = document.createElement('div')
-  select.classList.add('ytr-select')
-  select.classList.add('ytr-text-base')
+  const select = createHtmlElement('div', 'ytr-select ytr-text-base')
 
-  const selectButton = document.createElement('div')
-  selectButton.classList.add('ytr-select__button')
+  const selectButton = createHtmlElement('div', 'ytr-select__button')
   select.appendChild(selectButton)
 
-  const selectLabels = document.createElement('div')
-  selectLabels.classList.add('ytr-select__labels')
+  const selectLabels = createHtmlElement('div', 'ytr-select__labels')
   selectButton.appendChild(selectLabels)
 
-  const selectLabel = document.createElement('p')
-  selectLabel.classList.add('ytr-select__label')
+  const selectLabel = createHtmlElement('p', 'ytr-select__label')
   selectLabel.textContent = label + ':'
   selectLabels.appendChild(selectLabel)
 
-  const selectSelectedLabel = document.createElement('p')
-  selectSelectedLabel.classList.add('ytr-select__selected-label')
+  const selectSelectedLabel = createHtmlElement(
+    'p',
+    'ytr-select__selected-label',
+  )
   const selected = options.find((option) => option.value === selectedValue)
   selectSelectedLabel.textContent = selected?.label ?? options[0]?.label ?? ''
   selectLabels.appendChild(selectSelectedLabel)
@@ -44,18 +42,14 @@ export function createSelect(
   selectButtonInput.setAttribute('aria-expanded', 'false')
   selectButton.appendChild(selectButtonInput)
 
-  const selectIcon = document.createElement('img')
-  selectIcon.classList.add('ytr-select__icon')
-  selectIcon.src = icons.arrowDown()
+  const selectIcon = createIconImage(icons.arrowDown(), 'ytr-select__icon')
   selectButton.appendChild(selectIcon)
 
-  const selectOptions = document.createElement('ul')
-  selectOptions.classList.add('ytr-select__options')
+  const selectOptions = createHtmlElement('ul', 'ytr-select__options')
   select.appendChild(selectOptions)
 
   options.forEach((option) => {
-    const selectOption = document.createElement('li')
-    selectOption.classList.add('ytr-select__option')
+    const selectOption = createHtmlElement('li', 'ytr-select__option')
 
     const selectOptionInput = document.createElement('input')
     selectOptionInput.type = 'radio'

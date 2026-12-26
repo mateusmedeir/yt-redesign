@@ -3,7 +3,7 @@ import { createDialog } from '../../components/dialog'
 import { createTabs, selectTab } from '../../components/tabs'
 import { takeCollectionsPageHandoff } from '../../storage/handoff'
 import { icons } from '../../utils/assets'
-import { queryOwn } from '../../utils/dom'
+import { createHtmlElement, queryOwn } from '../../utils/dom'
 import { PROBE, q } from '../../youtube/selectors'
 import { createCollectionForm } from './form'
 import { openCollectionEditor, upsertCollectionCallback } from './list'
@@ -55,15 +55,13 @@ function createAddDialog(signal?: AbortSignal): HTMLDialogElement {
 }
 
 function createAddSection(signal?: AbortSignal): HTMLDivElement {
-  const addWrapper = document.createElement('div')
-  addWrapper.classList.add('yt-collections__add-wrapper')
-
   const dialog = createAddDialog(signal)
 
-  const button = createAddButton(dialog)
-  addWrapper.appendChild(button)
-
-  return addWrapper
+  return createHtmlElement(
+    'div',
+    'yt-collections__add-wrapper',
+    createAddButton(dialog),
+  )
 }
 
 function checkTab(header: Element, tab: 'channels' | 'collections'): void {
@@ -97,8 +95,10 @@ export function collectionsPageHeader(
     return true
   }
 
-  const headerWrapper = document.createElement('div')
-  headerWrapper.classList.add('ytr-channel-collections__header')
+  const headerWrapper = createHtmlElement(
+    'div',
+    'ytr-channel-collections__header',
+  )
   header.appendChild(headerWrapper)
   signal?.addEventListener('abort', () => headerWrapper.remove(), {
     once: true,

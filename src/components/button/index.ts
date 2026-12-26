@@ -1,4 +1,5 @@
 import { redirectToEndpoint } from '../../features/sidebar/endpoint'
+import { createHtmlElement, createIconImage } from '../../utils/dom'
 
 export type ButtonVariant = '' | 'default' | 'primary' | 'accent' | 'ghost'
 
@@ -47,12 +48,10 @@ export function createButton(options: ButtonOptions): HTMLButtonElement {
     onclick = null,
   } = options
 
-  const button = document.createElement('button')
+  const button = createHtmlElement('button', 'ytr-button-base ytr-button')
   button.type = type
   if (form) button.setAttribute('form', form)
   button.toggleAttribute('autofocus', autofocus)
-  button.classList.add('ytr-button-base')
-  button.classList.add('ytr-button')
   button.setAttribute('variant', variant)
   button.setAttribute('size', options.size ?? 'medium')
   if (ariaLabel) button.setAttribute('aria-label', ariaLabel)
@@ -63,18 +62,14 @@ export function createButton(options: ButtonOptions): HTMLButtonElement {
   }
 
   if (icon) {
-    const buttonIcon = document.createElement('img')
-    buttonIcon.classList.add('ytr-button__icon')
+    const buttonIcon = createIconImage(icon, 'ytr-button__icon')
     buttonIcon.setAttribute('data-color', iconColor)
-    buttonIcon.src = icon
-    buttonIcon.alt = ''
     button.appendChild(buttonIcon)
   }
 
   if (options.size !== 'icon') {
     button.setAttribute('text-size', options.textSize ?? 'medium')
-    const buttonText = document.createElement('p')
-    buttonText.classList.add('ytr-button__text')
+    const buttonText = createHtmlElement('p', 'ytr-button__text')
     buttonText.textContent = options.text
     button.appendChild(buttonText)
   }

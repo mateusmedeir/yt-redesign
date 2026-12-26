@@ -10,6 +10,7 @@ import {
   writeSidebarCollapsible,
 } from '../../storage/sidebar'
 import { icons } from '../../utils/assets'
+import { createHtmlElement } from '../../utils/dom'
 import { logger } from '../../utils/logger'
 import { notifyRouteRefresh } from '../../utils/page-state'
 import { observeUntil } from '../../utils/observe'
@@ -224,8 +225,7 @@ function createCollectionsHeader(signal: AbortSignal): HTMLAnchorElement {
 }
 
 function createCollectionsContent(signal: AbortSignal): HTMLElement {
-  const content = document.createElement('div')
-  content.classList.add('yt-collections__content')
+  const content = createHtmlElement('div', 'yt-collections__content')
   insertAsideCollectionsContent(content, signal)
   return content
 }

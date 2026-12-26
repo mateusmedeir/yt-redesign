@@ -139,6 +139,32 @@ describe('collections feature null safety and state hygiene', () => {
     ).toBe('stored count')
   })
 
+  it('marks the collapse and verified icons of a collection as decorative', () => {
+    const browse = mountChannelsFixture()
+    expect(collectionsFeature.mount(mountContext())).toBe(true)
+    document
+      .querySelector<HTMLElement>(
+        'ytd-channel-renderer ytd-badge-supported-renderer.ytd-channel-name',
+      )!
+      .removeAttribute('hidden')
+    collectionsState.collections = {
+      Favorites: {
+        'Channel A': {
+          subscribers: 'stored count',
+          img: PLACEHOLDER_AVATAR,
+          url: 'https://www.youtube.com/@channel-a',
+        },
+      },
+    }
+
+    expect(collectionsPageList(browse, true)).toBe(true)
+
+    ;['.yt-collection__header-collapse', '.yt-collection__channel-verified'].forEach(
+      (selector) =>
+        expect(browse.querySelector(selector)?.getAttribute('alt')).toBe(''),
+    )
+  })
+
   it('returns false without throwing when #primary is missing or empty', () => {
     const browse = mountChannelsFixture()
     collectionsState.collections = { Favorites: {} }

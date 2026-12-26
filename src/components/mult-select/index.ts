@@ -1,4 +1,5 @@
 import { icons } from '../../utils/assets'
+import { createHtmlElement, createIconImage } from '../../utils/dom'
 import { uniqueDomId } from '../../utils/dom-id'
 import { createButton } from '../button'
 import { createFieldError, registerFieldReader } from '../form/field-errors'
@@ -38,12 +39,16 @@ function createSelectedOption(
   label: string,
   value: string,
 ): void {
-  const selectedOption = document.createElement('div')
+  const selectedOption = createHtmlElement(
+    'div',
+    'ytr-mult-select__selected-option',
+  )
   selectedOption.setAttribute('value', value)
-  selectedOption.classList.add('ytr-mult-select__selected-option')
 
-  const selectedOptionLabel = document.createElement('span')
-  selectedOptionLabel.classList.add('ytr-mult-select__selected-option-label')
+  const selectedOptionLabel = createHtmlElement(
+    'span',
+    'ytr-mult-select__selected-option-label',
+  )
   selectedOptionLabel.textContent = label
   selectedOption.appendChild(selectedOptionLabel)
 
@@ -72,7 +77,10 @@ export function createMultSelect(
   options: MultSelectOption[],
   signal?: AbortSignal,
 ): HTMLDivElement {
-  const multSelectWrapper = document.createElement('div')
+  const multSelectWrapper = createHtmlElement(
+    'div',
+    'ytr-input-wrapper ytr-mult-select-wrapper',
+  )
   multSelectWrapper.setAttribute('data-type', 'mult-select')
   multSelectWrapper.setAttribute('data-name', name)
   multSelectWrapper.setAttribute(
@@ -82,25 +90,24 @@ export function createMultSelect(
     ),
   )
   multSelectWrapper.setAttribute('data-ytr-reset', '')
-  multSelectWrapper.classList.add('ytr-input-wrapper')
-  multSelectWrapper.classList.add('ytr-mult-select-wrapper')
 
   const searchInputId = uniqueDomId(name)
 
-  const multSelectLabel = document.createElement('label')
-  multSelectLabel.classList.add('ytr-input__label')
-  multSelectLabel.classList.add('ytr-mult-select__label')
+  const multSelectLabel = createHtmlElement(
+    'label',
+    'ytr-input__label ytr-mult-select__label',
+  )
   multSelectLabel.htmlFor = searchInputId
   multSelectLabel.textContent = label
   multSelectWrapper.appendChild(multSelectLabel)
 
-  const multSelect = document.createElement('div')
-  multSelect.classList.add('ytr-mult-select')
+  const multSelect = createHtmlElement('div', 'ytr-mult-select')
   multSelectWrapper.appendChild(multSelect)
 
-  const multSelectInput = document.createElement('input')
-  multSelectInput.classList.add('ytr-input')
-  multSelectInput.classList.add('ytr-mult-select__input')
+  const multSelectInput = createHtmlElement(
+    'input',
+    'ytr-input ytr-mult-select__input',
+  )
   multSelectInput.id = searchInputId
   multSelectInput.type = 'text'
   multSelectInput.placeholder = placeholder
@@ -110,8 +117,7 @@ export function createMultSelect(
   multSelectInput.setAttribute('aria-expanded', 'false')
   multSelect.appendChild(multSelectInput)
 
-  const multSelectOptions = document.createElement('ul')
-  multSelectOptions.classList.add('ytr-mult-select__options')
+  const multSelectOptions = createHtmlElement('ul', 'ytr-mult-select__options')
   multSelect.appendChild(multSelectOptions)
 
   window.addEventListener(
@@ -122,13 +128,14 @@ export function createMultSelect(
     { signal },
   )
 
-  const multSelectSelectedOptions = document.createElement('div')
-  multSelectSelectedOptions.classList.add('ytr-mult-select__selected-options')
+  const multSelectSelectedOptions = createHtmlElement(
+    'div',
+    'ytr-mult-select__selected-options',
+  )
   multSelect.appendChild(multSelectSelectedOptions)
 
   options.forEach((option) => {
-    const multSelectOption = document.createElement('li')
-    multSelectOption.classList.add('ytr-mult-select__option')
+    const multSelectOption = createHtmlElement('li', 'ytr-mult-select__option')
 
     const multSelectOptionInput = document.createElement('input')
     multSelectOptionInput.type = 'checkbox'
@@ -147,13 +154,16 @@ export function createMultSelect(
       )
     }
 
-    const multSelectOptionCheckIcon = document.createElement('img')
-    multSelectOptionCheckIcon.src = icons.check()
-    multSelectOptionCheckIcon.classList.add('ytr-mult-select__option-check')
+    const multSelectOptionCheckIcon = createIconImage(
+      icons.check(),
+      'ytr-mult-select__option-check',
+    )
     multSelectOption.appendChild(multSelectOptionCheckIcon)
 
-    const multSelectOptionSpan = document.createElement('span')
-    multSelectOptionSpan.classList.add('ytr-mult-select__option-label')
+    const multSelectOptionSpan = createHtmlElement(
+      'span',
+      'ytr-mult-select__option-label',
+    )
     multSelectOptionSpan.textContent = option.label
     multSelectOption.appendChild(multSelectOptionSpan)
     multSelectOption.onclick = () => {
@@ -178,8 +188,10 @@ export function createMultSelect(
     multSelectOptions.appendChild(multSelectOption)
   })
 
-  const multSelectOptionsEmpty = document.createElement('li')
-  multSelectOptionsEmpty.classList.add('ytr-mult-select__empty')
+  const multSelectOptionsEmpty = createHtmlElement(
+    'li',
+    'ytr-mult-select__empty',
+  )
   multSelectOptionsEmpty.textContent = 'No results found.'
   multSelectOptions.appendChild(multSelectOptionsEmpty)
 

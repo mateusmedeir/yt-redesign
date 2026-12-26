@@ -20,6 +20,14 @@ function mountSelect() {
 }
 
 describe('select popup state', () => {
+  it('marks its arrow icon as decorative', () => {
+    const { select } = mountSelect()
+
+    expect(
+      select.querySelector('.ytr-select__icon')?.getAttribute('alt'),
+    ).toBe('')
+  })
+
   it('declares a closed listbox popup before it is opened', () => {
     const { toggle } = mountSelect()
 

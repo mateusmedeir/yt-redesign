@@ -1,4 +1,4 @@
-import { isShortcutIgnored } from '../../utils/dom'
+import { createHtmlElement, isShortcutIgnored } from '../../utils/dom'
 import { uniqueDomId } from '../../utils/dom-id'
 
 const CLOSE_DELAY_MS = 250
@@ -43,26 +43,20 @@ function createPanel(options: FlyoutOptions): {
   panel: HTMLDivElement
   menu: HTMLDivElement
 } {
-  const panel = document.createElement('div')
+  const panel = createHtmlElement('div', 'ytr-flyout')
   panel.id = uniqueDomId('flyout')
-  panel.classList.add('ytr-flyout')
   panel.dataset.ytrFlyout = ''
   panel.hidden = true
 
-  const header = document.createElement('div')
-  header.classList.add('ytr-flyout__header')
-  const heading = document.createElement('h2')
+  const heading = createHtmlElement('h2', 'ytr-flyout__title')
   heading.id = uniqueDomId('flyout-title')
-  heading.classList.add('ytr-flyout__title')
   heading.textContent = options.title
-  header.appendChild(heading)
+  const header = createHtmlElement('div', 'ytr-flyout__header', heading)
 
-  const menu = document.createElement('div')
+  const menu = createHtmlElement('div', 'ytr-flyout__body', options.content)
   menu.id = uniqueDomId('flyout-menu')
-  menu.classList.add('ytr-flyout__body')
   menu.setAttribute('role', 'menu')
   menu.setAttribute('aria-labelledby', heading.id)
-  menu.appendChild(options.content)
 
   panel.append(header)
   if (options.notice) panel.append(options.notice)

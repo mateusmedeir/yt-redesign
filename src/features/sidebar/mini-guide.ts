@@ -1,6 +1,7 @@
 import { createFlyout } from '../../components/flyout'
 import { translate } from '../../i18n'
 import { icons } from '../../utils/assets'
+import { createHtmlElement } from '../../utils/dom'
 import { notifyRouteRefresh } from '../../utils/page-state'
 import { createScope, type Scope } from '../../utils/scope'
 import { type Placement, placeElement } from '../../youtube/placement'
@@ -72,8 +73,7 @@ function dismissNativePopup(): void {
 }
 
 function createNotice(): HTMLParagraphElement {
-  const notice = document.createElement('p')
-  notice.classList.add('ytr-flyout__empty')
+  const notice = createHtmlElement('p', 'ytr-flyout__empty')
   notice.textContent = translate('noCollectionsYet')
   notice.hidden = true
   return notice
@@ -97,8 +97,7 @@ function createRailEntry(
   signal: AbortSignal,
 ): { element: HTMLElement; anchor: HTMLAnchorElement; trigger: HTMLButtonElement } {
   const title = translate('collections')
-  const element = document.createElement('div')
-  element.classList.add('ytr-mini-guide-entry')
+  const element = createHtmlElement('div', 'ytr-mini-guide-entry')
   element.dataset.ytrMiniCollections = ''
 
   const anchor = createEndpoint(
@@ -112,9 +111,8 @@ function createRailEntry(
   )
   anchor.setAttribute('aria-label', title)
 
-  const trigger = document.createElement('button')
+  const trigger = createHtmlElement('button', 'ytr-mini-guide-entry__trigger')
   trigger.type = 'button'
-  trigger.classList.add('ytr-mini-guide-entry__trigger')
   trigger.setAttribute('aria-label', translate('showCollections'))
 
   element.append(anchor, trigger)

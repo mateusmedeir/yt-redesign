@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
+import {
+  createHtmlElement,
+  createIconImage,
+  removeStyleProperty,
+  setTextContent,
+} from '../../src/utils/dom'
 import { removeHooks } from '../../src/utils/hooks'
 import {
   createScope,
@@ -93,5 +99,81 @@ describe('removeHooks', () => {
 
     expect(a.getAttributeNames()).toEqual(['data-keep'])
     expect(b.getAttributeNames()).toEqual([])
+  })
+})
+
+describe('createHtmlElement', () => {
+  it('creates the tag with the class and the children in order', () => {
+    const child = document.createElement('i')
+
+    const element = createHtmlElement('p', 'one two', 'text', child)
+
+    expect(element.tagName).toBe('P')
+    expect(element.className).toBe('one two')
+    expect([...element.childNodes]).toEqual([
+      document.createTextNode('text'),
+      child,
+    ])
+  })
+
+  it('leaves the element bare without a class or children', () => {
+    const element = createHtmlElement('span')
+
+    expect(element.hasAttribute('class')).toBe(false)
+    expect(element.childNodes.length).toBe(0)
+  })
+})
+
+describe('createIconImage', () => {
+  it('creates a decorative image with the source and the class', () => {
+    const image = createIconImage('data:image/gif;base64,AAAA', 'icon')
+
+    expect(image.getAttribute('src')).toBe('data:image/gif;base64,AAAA')
+    expect(image.getAttribute('alt')).toBe('')
+    expect(image.className).toBe('icon')
+  })
+
+  it('omits the class when none is given', () => {
+    expect(createIconImage('data:image/gif;base64,AAAA').hasAttribute('class')).toBe(
+      false,
+    )
+  })
+})
+
+describe('setTextContent', () => {
+  it('writes only when the text differs', () => {
+    const element = appendDiv(document.body)
+    element.textContent = 'old'
+    const observer = new MutationObserver(() => undefined)
+    observer.observe(element, { childList: true, characterData: true, subtree: true })
+
+    setTextContent(element, 'old')
+    expect(observer.takeRecords()).toHaveLength(0)
+
+    setTextContent(element, 'new')
+    expect(element.textContent).toBe('new')
+    expect(observer.takeRecords().length).toBeGreaterThan(0)
+  })
+})
+
+describe('removeStyleProperty', () => {
+  it('removes the property and the style attribute once it is empty', () => {
+    const element = appendDiv(document.body)
+    element.style.setProperty('--ytr-x', '1px')
+
+    removeStyleProperty(element, '--ytr-x')
+
+    expect(element.hasAttribute('style')).toBe(false)
+  })
+
+  it('keeps the style attribute while other properties remain', () => {
+    const element = appendDiv(document.body)
+    element.style.setProperty('--ytr-x', '1px')
+    element.style.order = '2'
+
+    removeStyleProperty(element, '--ytr-x')
+
+    expect(element.style.order).toBe('2')
+    expect(element.style.getPropertyValue('--ytr-x')).toBe('')
   })
 })

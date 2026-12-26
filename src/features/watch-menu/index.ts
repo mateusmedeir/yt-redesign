@@ -1,4 +1,9 @@
 import { icons } from '../../utils/assets'
+import {
+  createHtmlElement,
+  createIconImage,
+  setTextContent,
+} from '../../utils/dom'
 import { queryHook, removeHooks } from '../../utils/hooks'
 import { hasAddedNodes, observeAncestors, observeUntil } from '../../utils/observe'
 import { PROBE, q, qAll } from '../../youtube/selectors'
@@ -53,29 +58,26 @@ function findAnchors(): Anchors | null {
 }
 
 function createStat(icon: string): { root: HTMLElement; text: HTMLElement } {
-  const root = document.createElement('div')
-  root.className = 'ytr-watch-menu-data__stat'
-
-  const image = document.createElement('img')
-  image.src = icon
-  image.alt = ''
-
   const text = document.createElement('span')
-  root.append(image, text)
+  const root = createHtmlElement(
+    'div',
+    'ytr-watch-menu-data__stat',
+    createIconImage(icon),
+    text,
+  )
   return { root, text }
 }
 
 function createStatsBlock(): StatsBlock {
   const views = createStat(icons.views())
   const date = createStat(icons.calendar())
-  const root = document.createElement('div')
-  root.className = 'ytr-watch-menu-data'
-  root.append(views.root, date.root)
+  const root = createHtmlElement(
+    'div',
+    'ytr-watch-menu-data',
+    views.root,
+    date.root,
+  )
   return { root, views: views.text, date: date.text }
-}
-
-function setText(element: Element, text: string): void {
-  if (element.textContent !== text) element.textContent = text
 }
 
 function syncStats(
@@ -89,8 +91,8 @@ function syncStats(
     return
   }
 
-  setText(block.views, stats.views)
-  setText(block.date, stats.date)
+  setTextContent(block.views, stats.views)
+  setTextContent(block.date, stats.date)
   if (!block.root.isConnected) actions.before(block.root)
   infoText.setAttribute(HOOKS.infoText, '')
 }

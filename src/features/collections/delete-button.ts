@@ -1,6 +1,7 @@
 import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
 import { icons } from '../../utils/assets'
+import { createHtmlElement } from '../../utils/dom'
 import { uniqueDomId } from '../../utils/dom-id'
 
 function openDeleteConfirmation(
@@ -11,11 +12,11 @@ function openDeleteConfirmation(
 ): void {
   if (signal?.aborted) return
 
-  const message = document.createElement('p')
-  message.classList.add('ytr-collections__delete-message')
   const name = document.createElement('strong')
   name.textContent = collectionName
-  message.append(
+  const message = createHtmlElement(
+    'p',
+    'ytr-collections__delete-message',
     'Are you sure you want to delete the collection ',
     name,
     "? This can't be undone.",

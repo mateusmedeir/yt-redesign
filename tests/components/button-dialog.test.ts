@@ -76,7 +76,7 @@ describe('buttons and dialogs', () => {
     expect(button.hasAttribute('text-size')).toBe(false)
     expect(button.textContent).toBe('')
     expect(Array.from(button.children, (child) => child.outerHTML)).toEqual([
-      '<img class="ytr-button__icon" data-color="white" src="x.svg" alt="">',
+      '<img class="ytr-button__icon" src="x.svg" alt="" data-color="white">',
     ])
   })
 

@@ -1,5 +1,6 @@
 import type * as v from 'valibot'
 
+import { createHtmlElement } from '../../utils/dom'
 import { uniqueDomId } from '../../utils/dom-id'
 import type { FormSchema } from '../../utils/form-validation'
 import { bindFormValidation } from './validation'
@@ -25,8 +26,7 @@ export function createForm(options: PlainFormOptions): HTMLFormElement
 export function createForm<Schema extends FormSchema>(
   options: ValidatedFormOptions<Schema> | PlainFormOptions,
 ): HTMLFormElement {
-  const form = document.createElement('form')
-  form.classList.add('ytr-form')
+  const form = createHtmlElement('form', 'ytr-form')
   form.noValidate = true
   form.id = uniqueDomId('form')
 

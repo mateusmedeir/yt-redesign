@@ -1,8 +1,8 @@
+import { createHtmlElement, setTextContent } from '../../utils/dom'
 import { uniqueDomId } from '../../utils/dom-id'
 
 export function createFieldError(name: string): HTMLParagraphElement {
-  const error = document.createElement('p')
-  error.classList.add('ytr-field__error')
+  const error = createHtmlElement('p', 'ytr-field__error')
   error.id = uniqueDomId(`${name}-error`)
   error.setAttribute('aria-live', 'polite')
   return error
@@ -33,7 +33,7 @@ export function setFieldError(
   } else {
     control.removeAttribute('aria-describedby')
   }
-  if (error.textContent !== (message ?? '')) error.textContent = message ?? ''
+  setTextContent(error, message ?? '')
 }
 
 const fieldReaders = new WeakMap<Element, () => unknown>()

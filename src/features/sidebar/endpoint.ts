@@ -1,4 +1,8 @@
-import { queryOwnAll } from '../../utils/dom'
+import {
+  createHtmlElement,
+  createIconImage,
+  queryOwnAll,
+} from '../../utils/dom'
 import { notifyRouteRefresh, pageState } from '../../utils/page-state'
 import { navigateViaYouTube } from '../../youtube/navigation'
 import { PROBE, q, qAll } from '../../youtube/selectors'
@@ -84,11 +88,7 @@ export function fillEndpoint(
   endpoint.classList.add('ytr-endpoint')
 
   const appendIcon = (src: string, className: string) => {
-    const image = document.createElement('img')
-    image.src = src
-    image.alt = ''
-    image.classList.add(className)
-    endpoint.appendChild(image)
+    endpoint.appendChild(createIconImage(src, className))
   }
 
   if (icon) {
@@ -96,8 +96,7 @@ export function fillEndpoint(
     appendIcon(icon, 'ytr-endpoint__icon')
   }
 
-  const endpointText = document.createElement('p')
-  endpointText.classList.add('ytr-endpoint__text')
+  const endpointText = createHtmlElement('p', 'ytr-endpoint__text')
   endpointText.textContent = title
   endpoint.appendChild(endpointText)
 }
