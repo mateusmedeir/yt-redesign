@@ -79,7 +79,7 @@ export const SELECTOR_META = {
   'router.pageManager': { routes: ['all'], auth: 'public', required: true },
   'router.resultsPage': { routes: ['results'], auth: 'public', required: true, parent: 'router.pageManager' },
   'router.subscriptionsPage': { routes: ['subscriptions'], auth: 'logged-in', required: true, parent: 'router.pageManager' },
-  'router.channelPage': { routes: ['channel'], auth: 'public', required: true, parent: 'router.pageManager' },
+  'router.activePage': { routes: ['all'], auth: 'public', required: true, parent: 'router.pageManager' },
   'router.collectionsPage': { routes: ['collections'], auth: 'logged-in', required: true, parent: 'router.pageManager' },
   'collections.page': { routes: ['collections'], auth: 'logged-in', required: true },
   'collections.headerContainer': { routes: ['collections'], auth: 'logged-in', required: true, parent: 'collections.page' },

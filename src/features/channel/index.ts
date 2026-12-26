@@ -97,9 +97,13 @@ function startSession(
   observeUntil(
     (observer) => {
       if (header) observeAncestors(observer, header, browse)
-      else observer.observe(browse, { childList: true, subtree: true })
+      else observer.observe(browse, { childList: true })
     },
     (records) => {
+      if (!browse.isConnected) {
+        scope.dispose()
+        return true
+      }
       if (!hasAddedNodes(records)) return false
       const next = q('channel.header', browse, PROBE)
       if (next === header && header?.isConnected !== false) return false

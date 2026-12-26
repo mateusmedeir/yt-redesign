@@ -206,16 +206,15 @@ describe('channel hooks', () => {
 
   it('hooks the headline once the header appears in a bare page', async () => {
     const browse = $('ytd-browse')
-    const header = $('ytd-tabbed-page-header')
-    const parent = header.parentElement!
-    header.remove()
+    const container = $('ytd-browse > #header')
+    container.remove()
 
     expect(mount()).toBe(true)
     expect(allHooks()).toEqual([])
 
-    parent.append(header)
+    await afterMutations(browse, () => browse.append(container))
 
     await vi.waitFor(() => expect(hooked('title')).toHaveLength(1), WAIT)
-    expect(browse.contains(hooked('title')[0]!)).toBe(true)
+    expect(hooked('tab-group')).toHaveLength(1)
   })
 })

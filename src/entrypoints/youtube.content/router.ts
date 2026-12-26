@@ -24,6 +24,7 @@ export const PAGE_ROUTES: readonly {
   route: PageRoute
   matchesUrl(url: string): boolean
   element: SelectorKey
+  endsWithoutPage?: true
 }[] = [
   { route: 'results', matchesUrl: inPath('youtube.com/results'), element: 'router.resultsPage' },
   { route: 'watch', matchesUrl: inPath('youtube.com/watch'), element: 'player.watchPage' },
@@ -37,7 +38,12 @@ export const PAGE_ROUTES: readonly {
     matchesUrl: inPath('youtube.com/feed/channels'),
     element: 'router.collectionsPage',
   },
-  { route: 'channel', matchesUrl: isChannelUrl, element: 'router.channelPage' },
+  {
+    route: 'channel',
+    matchesUrl: isChannelUrl,
+    element: 'channel.browse',
+    endsWithoutPage: true,
+  },
 ]
 
 function onPageHandled(): void {
@@ -54,6 +60,13 @@ export function startRouter(
     features.filter(
       (feature) => feature.routes !== 'all' && feature.routes.includes(route),
     )
+
+  let navigating = false
+  let finishedUrl: string | null = null
+
+  const isSettled = (url: string, pageManager: Element): boolean =>
+    finishedUrl === url ||
+    (!navigating && q('router.activePage', pageManager, PROBE) !== null)
 
   function handleNavigation(): void {
     if (location.href === pageState.url) return
@@ -82,6 +95,13 @@ export function startRouter(
       else pageState.url = oldUrl
     } else if (!PAGE_ROUTES.some((page) => page.matchesUrl(url))) {
       onPageHandled()
+    } else if (
+      PAGE_ROUTES.filter((page) => page.matchesUrl(url)).every(
+        (page) => page.endsWithoutPage,
+      ) &&
+      isSettled(url, pageManager)
+    ) {
+      onPageHandled()
     } else {
       // A handled URL whose elements are not rendered yet: try again later.
       pageState.url = oldUrl
@@ -108,6 +128,27 @@ export function startRouter(
   })
 
   observer.observe(document.body, { childList: true, subtree: true })
+
+  window.addEventListener(
+    'yt-navigate-start',
+    () => {
+      navigating = true
+      finishedUrl = null
+    },
+    { signal },
+  )
+  window.addEventListener(
+    'yt-navigate-finish',
+    () => {
+      finishedUrl = location.href
+      try {
+        handleNavigation()
+      } catch (error) {
+        warnOncePerError(error)
+      }
+    },
+    { signal },
+  )
 
   return () => observer.disconnect()
 }

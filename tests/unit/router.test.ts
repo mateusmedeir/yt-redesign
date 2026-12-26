@@ -128,24 +128,73 @@ describe('parity router', () => {
     },
   )
 
-  it('handles a channel URL whose page is not a channel as soon as a page is shown', async () => {
-    visit('/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ')
-    await render(
-      '<ytd-browse page-subtype="home" hidden></ytd-browse><ytd-browse page-subtype="music"></ytd-browse>',
-    )
+  const CHANNEL_URL = 'https://www.youtube.com/@YouTube'
+  const HOME_PAGE = '<ytd-browse page-subtype="home"></ytd-browse>'
+  const CHANNEL_PAGE = '<ytd-browse page-subtype="channels" hidden></ytd-browse>'
 
-    expect(mounts).toEqual(['channel:channel'])
+  const navigationEvent = (name: 'yt-navigate-start' | 'yt-navigate-finish') =>
+    window.dispatchEvent(new Event(name))
+
+  it('handles a channel URL with no channel page on first load once a page is shown', async () => {
+    visit('/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ')
+    await render('<ytd-browse page-subtype="music"></ytd-browse>')
+
+    expect(mounts).toEqual([])
     expect(pageState.url).toBe(
       'https://www.youtube.com/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ',
     )
   })
 
-  it('does not route a channel URL while only a hidden page exists', async () => {
+  it('does not conclude a channel URL while only a hidden page exists', async () => {
     visit('/@YouTube')
     await render('<ytd-browse page-subtype="home" hidden></ytd-browse>')
 
     expect(mounts).toEqual([])
     expect(pageState.url).toBeNull()
+  })
+
+  it('keeps retrying while the previous page is shown and mounts the channel once it is', async () => {
+    navigationEvent('yt-navigate-start')
+    visit('/@YouTube')
+    await render(HOME_PAGE + CHANNEL_PAGE)
+
+    expect(mounts).toEqual([])
+    expect(pageState.url).toBeNull()
+
+    await render(
+      '<ytd-browse page-subtype="home" hidden></ytd-browse><ytd-browse page-subtype="channels"></ytd-browse>',
+    )
+
+    expect(mounts).toEqual(['channel:channel'])
+    expect(pageState.url).toBe(CHANNEL_URL)
+  })
+
+  it('concludes a channel URL with no channel page only after YouTube finished navigating', async () => {
+    navigationEvent('yt-navigate-start')
+    visit('/@YouTube/live')
+    await render(HOME_PAGE)
+    await mutate()
+
+    expect(pageState.url).toBeNull()
+
+    navigationEvent('yt-navigate-finish')
+
+    expect(mounts).toEqual([])
+    expect(pageState.url).toBe('https://www.youtube.com/@YouTube/live')
+  })
+
+  it('ignores a finish that belongs to another URL', async () => {
+    navigationEvent('yt-navigate-start')
+    visit('/@YouTube')
+    await render(HOME_PAGE)
+    navigationEvent('yt-navigate-finish')
+    expect(pageState.url).toBe(CHANNEL_URL)
+
+    navigationEvent('yt-navigate-start')
+    visit('/@LofiGirl/live')
+    await mutate()
+
+    expect(pageState.url).toBe(CHANNEL_URL)
   })
 
   it('waits for the page element before mounting', async () => {
