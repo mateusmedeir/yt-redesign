@@ -5,6 +5,12 @@ export interface TabOption {
   onClick?: (event: MouseEvent) => void
 }
 
+export function selectTab(root: ParentNode, value: string): void {
+  root.querySelectorAll<HTMLInputElement>('.ytr-tabs input').forEach((input) => {
+    if (input.value === value) input.checked = true
+  })
+}
+
 export function createTabs({
   name,
   options,

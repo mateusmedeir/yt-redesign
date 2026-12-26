@@ -1,3 +1,4 @@
+import { queryOwnAll } from '../../utils/dom'
 import { pageState } from '../../utils/page-state'
 import { PROBE, q, qAll } from '../../youtube/selectors'
 
@@ -19,10 +20,8 @@ function isCurrentPage(endpoint: HTMLAnchorElement): boolean {
 }
 
 export function updateEndpointsState(): void {
-  const endpoints =
-    document.querySelectorAll<HTMLAnchorElement>('a.ytr-endpoint')
-
-  endpoints.forEach((endpoint) => {
+  queryOwnAll('ytr-endpoint').forEach((endpoint) => {
+    if (!(endpoint instanceof HTMLAnchorElement)) return
     endpoint.classList.toggle('ytr-endpoint--active', isCurrentPage(endpoint))
   })
 }

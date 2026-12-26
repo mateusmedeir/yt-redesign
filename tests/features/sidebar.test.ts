@@ -356,6 +356,18 @@ describe('sidebar, signed in', () => {
     expect(activeLabels()).toEqual(['Liked videos'])
   })
 
+  it('leaves the toggle buttons that share the endpoint class alone', async () => {
+    await mounted()
+    const toggle = document.createElement('button')
+    toggle.classList.add('ytr-endpoint')
+    document.body.append(toggle)
+
+    pageState.url = 'https://www.youtube.com/undefined'
+    updateEndpointsState()
+
+    expect(toggle.classList.contains('ytr-endpoint--active')).toBe(false)
+  })
+
   it('clears every active endpoint when the URL is null', async () => {
     document.body.insertAdjacentHTML(
       'beforeend',

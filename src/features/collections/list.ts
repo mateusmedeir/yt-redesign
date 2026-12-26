@@ -1,7 +1,9 @@
 import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
 import { icons } from '../../utils/assets'
+import { queryOwn, queryOwnAll } from '../../utils/dom'
 import { replaceEntry } from '../../utils/object'
+import { PROBE, q } from '../../youtube/selectors'
 import { insertAsideCollectionsContent } from '../sidebar/collections-list'
 import { loadChannelToCollectionsMap } from '../subscriptions/channel-map'
 import { createDeleteButton } from './delete-button'
@@ -18,16 +20,12 @@ import {
 type CollectionEntry = [string, Record<string, ChannelData>]
 
 export function upsertCollectionCallback(): void {
-  const wrapper = document.querySelector(
-    "ytd-browse[page-subtype='subscriptions-channels']",
-  )
+  const wrapper = q('collections.page', document, PROBE)
   if (wrapper) {
     collectionsPageList(wrapper, true)
   }
 
-  const asideCollectionContent = document.querySelector(
-    '.ytr-collapsible__content .yt-collections__content',
-  )
+  const asideCollectionContent = queryOwn('yt-collections__content')
   if (asideCollectionContent) {
     asideCollectionContent.replaceChildren()
     insertAsideCollectionsContent(asideCollectionContent)
@@ -39,9 +37,10 @@ function manageButtonOf(
   scope: ParentNode,
   name: string,
 ): HTMLElement | null | undefined {
-  return Array.from(scope.querySelectorAll('.yt-collections__collection'))
-    .find((collection) => collection.getAttribute('collection-name') === name)
-    ?.querySelector<HTMLElement>('.yt-collection__header-manage button')
+  const collection = queryOwnAll('yt-collections__collection', scope).find(
+    (candidate) => candidate.getAttribute('collection-name') === name,
+  )
+  return collection && queryOwn<HTMLElement>('ytr-collection__manage-button', collection)
 }
 
 function focusCollectionControl(name: string | undefined): void {
@@ -49,7 +48,7 @@ function focusCollectionControl(name: string | undefined): void {
     name === undefined ? null : manageButtonOf(document, name)
   const control =
     manageButton ??
-    document.querySelector<HTMLElement>('.yt-collections__add-wrapper button')
+    queryOwn<HTMLElement>('ytr-collections__add-button')
   control?.focus()
 }
 
@@ -162,6 +161,7 @@ function createListItem(
 
   const collectionHeaderManageButton = createButton({
     text: 'Manage Collection',
+    className: 'ytr-collection__manage-button',
     textSize: 'small',
     onclick: (event) => {
       event.stopPropagation()
@@ -188,7 +188,7 @@ function createListItem(
     channelWrapper.classList.add('ytr-button-base')
     channelWrapper.classList.add('yt-collection__channel')
     channelWrapper.onclick = () => {
-      channelElement.querySelector<HTMLElement>('a#main-link')?.click()
+      q<HTMLElement>('collections.channelLink', channelElement, PROBE)?.click()
     }
 
     const channelAvatar = document.createElement('img')
@@ -208,8 +208,10 @@ function createListItem(
     channelName.textContent = name
     channelTitle.appendChild(channelName)
 
-    const verifiedBadge = channelElement.querySelector<HTMLElement>(
-      'ytd-badge-supported-renderer.ytd-channel-name',
+    const verifiedBadge = q<HTMLElement>(
+      'collections.verifiedBadge',
+      channelElement,
+      PROBE,
     )
     if (verifiedBadge && !verifiedBadge.hidden) {
       const channelVerified = document.createElement('img')
@@ -225,9 +227,11 @@ function createListItem(
     const channelSubscribers = document.createElement('p')
     channelSubscribers.classList.add('yt-collection__channel-subscribers')
     channelSubscribers.textContent =
-      channelElement
-        .querySelector('#metadata #video-count')
-        ?.textContent?.trim() || data.subscribers
+      q(
+        'collections.channelSubscribers',
+        channelElement,
+        PROBE,
+      )?.textContent?.trim() || data.subscribers
     channelMetadata.appendChild(channelSubscribers)
 
     channelInfo.appendChild(channelTitle)
@@ -261,12 +265,11 @@ export function collectionsPageList(
   const { collections } = collectionsState
   if (!collections) return true
 
-  const existingCollections = wrapper.querySelector(
-    '.yt-collections__collections',
-  )
+  const existingCollections = queryOwn('yt-collections__collections', wrapper)
   if (existingCollections && !isUpdate) return true
 
-  const container = wrapper.querySelector('#primary')?.firstElementChild
+  const container = q('collections.primaryContainer', wrapper, PROBE)
+    ?.firstElementChild
   if (!container) return false
 
   activeListController?.abort()
