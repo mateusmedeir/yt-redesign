@@ -1,8 +1,6 @@
-import { expect, vi } from 'vitest'
-
 import watchMenu from '../../src/features/watch-menu'
 import { readFixture, loadPage, parseHtml } from '../page'
-import { WAIT } from '../wait'
+import { afterMutations } from '../wait'
 
 function metadataOf(name: string): string {
   const page = readFixture(`watch/${name}.html`)
@@ -83,20 +81,8 @@ export function setVisibleLine(...segments: string[]): void {
   )
 }
 
-export async function afterEarlierObserversRan(change: () => void) {
-  const target = $('ytd-watch-metadata')
-  let notified = false
-  const sentinel = new MutationObserver(() => {
-    notified = true
-  })
-  sentinel.observe(target, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-  })
-  change()
-  await vi.waitFor(() => expect(notified).toBe(true), WAIT)
-  sentinel.disconnect()
+export function afterEarlierObserversRan(change: () => void) {
+  return afterMutations($('ytd-watch-metadata'), change)
 }
 
 export const metadata = () => $('ytd-watch-metadata')

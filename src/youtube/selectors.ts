@@ -167,6 +167,7 @@ export const SELECTORS = {
   'router.pageManager': ['ytd-page-manager#page-manager', '#page-manager'],
   'router.resultsPage': ['ytd-search'],
   'router.subscriptionsPage': ['ytd-browse[page-subtype="subscriptions"]'],
+  'router.activePage': [':scope > :not([hidden])'],
   'router.collectionsPage': ['ytd-browse[page-subtype="subscriptions-channels"]', 'ytd-browse'],
   'collections.page': ['ytd-browse[page-subtype="subscriptions-channels"]'],
   'collections.headerContainer': ['#header #page-header-container'],
@@ -203,6 +204,52 @@ export const SELECTORS = {
   'watchTabs.secondaryInner': ['ytd-watch-flexy #secondary-inner', '#secondary-inner'],
   'watchTabs.liveBadge': ['#movie_player .ytp-live', '.ytp-live'],
   'searchFilters.container': ['ytd-search #container'],
+  'channel.browse': ['ytd-browse[page-subtype="channels"]:not([hidden])'],
+  'channel.header': ['ytd-tabbed-page-header', '#header.ytd-browse'],
+  'channel.pageHeader': ['#page-header yt-page-header-view-model', '#page-header'],
+  'channel.avatar': [
+    'yt-decorated-avatar-view-model',
+    '.ytPageHeaderViewModelHeadlineImage',
+    '.yt-page-header-view-model__page-header-headline-image',
+  ],
+  'channel.headlineInfo': [
+    'div:has(> yt-dynamic-text-view-model)',
+    '.ytPageHeaderViewModelHeadline > .ytPageHeaderViewModelHeadlineInfo',
+    '.yt-page-header-view-model__page-header-headline-info',
+  ],
+  'channel.title': [
+    'yt-dynamic-text-view-model',
+    '.ytPageHeaderViewModelTitleLarge',
+    '.page-header-view-model-wiz__page-header-title--page-header-title-large',
+  ],
+  'channel.description': [
+    'yt-description-preview-view-model',
+    '.ytPageHeaderViewModelDescription',
+    '.page-header-view-model-wiz__page-header-description',
+  ],
+  'channel.attribution': [
+    'yt-attribution-view-model',
+    '.ytPageHeaderViewModelAttribution',
+    '.page-header-view-model-wiz__page-header-attribution',
+  ],
+  'channel.actions': [
+    'yt-flexible-actions-view-model',
+    '.ytPageHeaderViewModelFlexibleActions',
+  ],
+  'channel.tabGroup': [
+    '#header yt-tab-group-shape',
+    '#header #wrapper .yt-tab-group-shape-wiz',
+  ],
+  'channel.tabSlider': ['.tabGroupShapeSlider'],
+  'channel.tabBar': [
+    'yt-tab-shape .ytTabShapeTabBar',
+    '.yt-tab-shape .yt-tab-shape__tab-bar',
+  ],
+  'channel.searchTab': [
+    'yt-tab-shape:has(ytd-expandable-tab-renderer)',
+    '.ytTabShapeLastTab',
+    '.yt-tab-shape__tab--last-tab',
+  ],
 } as const satisfies Record<string, readonly string[]>
 
 export type SelectorKey = keyof typeof SELECTORS

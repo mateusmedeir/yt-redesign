@@ -7,26 +7,44 @@ import { updateEndpointsState } from '../../features/sidebar/endpoint'
 import type { Feature, PageRoute } from '../../features/types'
 import { logger } from '../../utils/logger'
 import { pageState } from '../../utils/page-state'
+import { isChannelPath } from '../../youtube/routes'
 import { PROBE, q, type SelectorKey } from '../../youtube/selectors'
 
-// In priority order: the first route whose element exists and whose path is in
-// the URL handles the page.
+const SETTLE_AFTER_FINISH_MS = 1000
+
+const inPath =
+  (path: string) =>
+  (url: string): boolean =>
+    url.includes(path)
+
+const isChannelUrl = (url: string): boolean =>
+  isChannelPath(new URL(url).pathname)
+
+// In priority order: the first route whose element exists and whose URL
+// matches handles the page.
 export const PAGE_ROUTES: readonly {
   route: PageRoute
-  path: string
+  matchesUrl(url: string): boolean
   element: SelectorKey
+  endsWithoutPage?: true
 }[] = [
-  { route: 'results', path: 'youtube.com/results', element: 'router.resultsPage' },
-  { route: 'watch', path: 'youtube.com/watch', element: 'player.watchPage' },
+  { route: 'results', matchesUrl: inPath('youtube.com/results'), element: 'router.resultsPage' },
+  { route: 'watch', matchesUrl: inPath('youtube.com/watch'), element: 'player.watchPage' },
   {
     route: 'subscriptions',
-    path: 'youtube.com/feed/subscriptions',
+    matchesUrl: inPath('youtube.com/feed/subscriptions'),
     element: 'router.subscriptionsPage',
   },
   {
     route: 'collections',
-    path: 'youtube.com/feed/channels',
+    matchesUrl: inPath('youtube.com/feed/channels'),
     element: 'router.collectionsPage',
+  },
+  {
+    route: 'channel',
+    matchesUrl: isChannelUrl,
+    element: 'channel.browse',
+    endsWithoutPage: true,
   },
 ]
 
@@ -45,6 +63,14 @@ export function startRouter(
       (feature) => feature.routes !== 'all' && feature.routes.includes(route),
     )
 
+  let navigating = false
+  let settledUrl: string | null = null
+  let settleTimer: ReturnType<typeof setTimeout> | undefined
+
+  const isSettled = (url: string, pageManager: Element): boolean =>
+    settledUrl === url ||
+    (!navigating && q('router.activePage', pageManager, PROBE) !== null)
+
   function handleNavigation(): void {
     if (location.href === pageState.url) return
 
@@ -60,7 +86,7 @@ export function startRouter(
     const url = location.href
     pageState.url = url
 
-    const current = matched.find((page) => page.found && url.includes(page.path))
+    const current = matched.find((page) => page.found && page.matchesUrl(url))
 
     if (current) {
       // Every feature of the route mounts, even after one of them fails.
@@ -70,7 +96,14 @@ export function startRouter(
 
       if (results.every(Boolean)) onPageHandled()
       else pageState.url = oldUrl
-    } else if (!PAGE_ROUTES.some((page) => url.includes(page.path))) {
+    } else if (!PAGE_ROUTES.some((page) => page.matchesUrl(url))) {
+      onPageHandled()
+    } else if (
+      PAGE_ROUTES.filter((page) => page.matchesUrl(url)).every(
+        (page) => page.endsWithoutPage,
+      ) &&
+      isSettled(url, pageManager)
+    ) {
       onPageHandled()
     } else {
       // A handled URL whose elements are not rendered yet: try again later.
@@ -98,6 +131,40 @@ export function startRouter(
   })
 
   observer.observe(document.body, { childList: true, subtree: true })
+
+  const handleSafely = (): void => {
+    try {
+      handleNavigation()
+    } catch (error) {
+      warnOncePerError(error)
+    }
+  }
+
+  window.addEventListener(
+    'yt-navigate-start',
+    () => {
+      navigating = true
+      settledUrl = null
+      clearTimeout(settleTimer)
+    },
+    { signal },
+  )
+  window.addEventListener(
+    'yt-navigate-finish',
+    () => {
+      const url = location.href
+      clearTimeout(settleTimer)
+      settleTimer = setTimeout(() => {
+        settledUrl = url
+        handleSafely()
+      }, SETTLE_AFTER_FINISH_MS)
+      handleSafely()
+    },
+    { signal },
+  )
+  signal.addEventListener('abort', () => clearTimeout(settleTimer), {
+    once: true,
+  })
 
   return () => observer.disconnect()
 }

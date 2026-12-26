@@ -1,5 +1,10 @@
 /** Routes whose features are mounted when the page is opened. */
-export type PageRoute = 'results' | 'watch' | 'subscriptions' | 'collections'
+export type PageRoute =
+  | 'results'
+  | 'watch'
+  | 'subscriptions'
+  | 'collections'
+  | 'channel'
 
 export type Route = PageRoute | 'other'
 
