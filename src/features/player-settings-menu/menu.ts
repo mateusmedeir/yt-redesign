@@ -148,7 +148,7 @@ function removeIcon(element: HTMLElement): void {
 }
 
 function createRow(
-  hook: string,
+  hook: HookAttribute,
   role: string,
   label: string,
   icon: () => string,
@@ -256,7 +256,7 @@ export function mountSettingsMenu(
     )
   }
 
-  function append(container: Element, ...nodes: Element[]): void {
+  function appendMissing(container: Element, ...nodes: Element[]): void {
     nodes
       .filter((node) => node.parentElement !== container)
       .forEach((node) => container.append(node))
@@ -269,7 +269,7 @@ export function mountSettingsMenu(
     rows.back.remove()
     rows.divider.remove()
     switchRows.forEach((row) => setRowHidden(row, false))
-    append(container, ...switchRows)
+    appendMissing(container, ...switchRows)
   }
 
   function organise(container: Element): void {
@@ -290,7 +290,7 @@ export function mountSettingsMenu(
       if (item?.icon && iconCell) setIcon(iconCell, item.icon)
     })
     container.setAttribute(LIST, '')
-    append(container, rows.more, rows.back, rows.divider, ...switchRows)
+    appendMissing(container, rows.more, rows.back, rows.divider, ...switchRows)
     applyView()
     redirectHiddenFocus(document.activeElement)
   }

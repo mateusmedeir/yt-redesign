@@ -1,13 +1,12 @@
-import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from 'wxt/testing/fake-browser'
 
 import stickyPlayer from '../../src/features/sticky-player'
-import { readFixture } from '../page'
+import { parseHtml, readFixture, readSource } from '../page'
 import { WAIT } from '../wait'
 
 const FIXTURE = readFixture('watch/2026-12-13-player.html')
-const STYLES = readFileSync('src/features/sticky-player/style.css', 'utf8')
+const STYLES = readSource('features/sticky-player/style.css')
 const PLAYER_HEIGHT = 560
 
 const $ = <E extends Element = HTMLElement>(selector: string) =>
@@ -83,9 +82,7 @@ function leaveTheater() {
 }
 
 function freshWatchPage() {
-  const template = document.createElement('template')
-  template.innerHTML = FIXTURE
-  return template.content.querySelector('ytd-watch-flexy')!
+  return parseHtml(FIXTURE).querySelector('ytd-watch-flexy')!
 }
 
 beforeEach(() => {

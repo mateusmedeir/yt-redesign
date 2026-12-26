@@ -3,14 +3,14 @@ import { PROBE, q } from '../../youtube/selectors'
 const SLOT = 'data-ytr-sticky-slot'
 const MASTHEAD_HEIGHT = 56
 
-interface SlotWatcher {
+interface WatchSlotOptions {
   element: HTMLElement
   signal: AbortSignal
   onScroll: (scrolledPast: number) => void
 }
 
 // The pinned player stays put, so a stand-in at its original top tells the scroll position.
-export function watchSlot({ element, signal, onScroll }: SlotWatcher): void {
+export function watchSlot({ element, signal, onScroll }: WatchSlotOptions): void {
   const slot = document.createElement('div')
   slot.setAttribute(SLOT, '')
   slot.setAttribute('aria-hidden', 'true')
