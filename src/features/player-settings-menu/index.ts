@@ -1,6 +1,6 @@
 import { createScope, type Scope } from '../../utils/scope'
+import { isWatchPage } from '../../youtube/routes'
 import { PROBE, q } from '../../youtube/selectors'
-import { isWatchPage } from '../../youtube/watch-page'
 import { defineFeature, type FeatureContext } from '../types'
 import { mountSettingsMenu } from './menu'
 
