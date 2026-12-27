@@ -20,14 +20,15 @@
     "test": "vitest run",
     "test:manifest": "vitest run --config vitest.manifest.config.ts",
     "lint": "eslint .",
+    "knip": "knip",
     "lint:firefox": "addons-linter .output/firefox-mv3"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.65.1",
     "addons-linter": "^10.16.0",
     "eslint": "^10.16.0",
     "happy-dom": "^21.0.4",
+    "knip": "^6.58.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2",

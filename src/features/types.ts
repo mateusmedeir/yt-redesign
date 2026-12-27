@@ -1,12 +1,6 @@
-/** Routes whose features are mounted when the page is opened. */
-export type PageRoute =
-  | 'results'
-  | 'watch'
-  | 'subscriptions'
-  | 'collections'
-  | 'channel'
+import type { PageRoute } from '../youtube/routes'
 
-export type Route = PageRoute | 'other'
+type Route = PageRoute | 'other'
 
 export interface FeatureContext {
   signal: AbortSignal

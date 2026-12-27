@@ -4,10 +4,10 @@
  * feature signal on every navigation.
  */
 import { updateEndpointsState } from '../../features/sidebar/endpoint'
-import type { Feature, PageRoute } from '../../features/types'
+import type { Feature } from '../../features/types'
 import { logger } from '../../utils/logger'
 import { pageState } from '../../utils/page-state'
-import { isChannelPath } from '../../youtube/routes'
+import { isChannelPath, type PageRoute } from '../../youtube/routes'
 import { PROBE, q, type SelectorKey } from '../../youtube/selectors'
 
 const SETTLE_AFTER_FINISH_MS = 1000

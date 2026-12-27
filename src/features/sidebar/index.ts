@@ -49,7 +49,7 @@ type SectionName =
   | 'more'
   | 'report'
 
-export const COLLECTIONS_PLACEMENT: Placement = {
+const COLLECTIONS_PLACEMENT: Placement = {
   find: 'aside.subscriptionsLink',
   climbTo: 'aside.guideItem',
   position: 'before',

@@ -1,6 +1,6 @@
 import type { SelectOption } from '../../components/select'
 
-export interface FilterOption extends SelectOption {
+interface FilterOption extends SelectOption {
   value2?: string
 }
 

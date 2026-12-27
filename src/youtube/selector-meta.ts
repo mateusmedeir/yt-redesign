@@ -1,15 +1,9 @@
+import type { PageRoute } from './routes'
 import { PROBE, qAll, type SelectorKey } from './selectors'
 
-export type SelectorRoute =
-  | 'all'
-  | 'home'
-  | 'watch'
-  | 'results'
-  | 'subscriptions'
-  | 'collections'
-  | 'channel'
+export type SelectorRoute = PageRoute | 'all' | 'home'
 
-export type SelectorAuth = 'public' | 'logged-in'
+type SelectorAuth = 'public' | 'logged-in'
 
 export interface SelectorMeta {
   readonly routes: readonly SelectorRoute[]

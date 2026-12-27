@@ -16,7 +16,7 @@ import { watchRailPopups } from './native-popup'
 
 const MASTHEAD_GAP_PX = 8
 
-export const MINI_COLLECTIONS_PLACEMENT: Placement = {
+const MINI_COLLECTIONS_PLACEMENT: Placement = {
   find: 'aside.miniGuideSubscriptionsLink',
   climbTo: 'aside.miniGuideItem',
   position: 'before',
