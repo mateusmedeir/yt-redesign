@@ -12,7 +12,6 @@ import {
 import { icons } from '../../utils/assets'
 import { createHtmlElement } from '../../utils/dom'
 import { logger } from '../../utils/logger'
-import { notifyRouteRefresh } from '../../utils/page-state'
 import { observeMutations, observeUntil } from '../../utils/observe'
 import {
   createScope,
@@ -20,6 +19,7 @@ import {
   type Scope,
   setScopedAttribute,
 } from '../../utils/scope'
+import { notifyRouteRefresh } from '../../youtube/navigation'
 import { type Placement, placeElement } from '../../youtube/placement'
 import {
   matches,
@@ -510,4 +510,5 @@ export default defineFeature({
   name: 'sidebar',
   routes: 'all',
   mount: mountSidebar,
+  onNavigate: updateEndpointsState,
 })

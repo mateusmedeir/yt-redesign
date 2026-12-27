@@ -70,11 +70,19 @@ export async function navigateViaYouTube(href: string): Promise<boolean> {
 export interface NavigationEvent {
   readonly url: string
   readonly route: Route
+  readonly isRefresh: boolean
+}
+
+const refreshListeners = new Set<() => void>()
+
+export function notifyRouteRefresh(): void {
+  refreshListeners.forEach((listener) => listener())
 }
 
 function readPageType(event: Event): string | undefined {
   try {
-    const { pageType } = (event as CustomEvent<{ pageType?: unknown }>).detail
+    const pageType = (event as CustomEvent<{ pageType?: unknown } | null>)
+      .detail?.pageType
     return typeof pageType === 'string' ? pageType : undefined
   } catch (error) {
     logger.debug('navigation: unreadable detail', error)
@@ -82,13 +90,17 @@ function readPageType(event: Event): string | undefined {
   }
 }
 
-function describeCurrentPage(pageType?: string): NavigationEvent {
+function describeCurrentPage(
+  pageType?: string,
+  isRefresh = false,
+): NavigationEvent {
   const url = location.href
   const route = resolveRouteFromUrl(url)
   return {
     url,
     route:
       route === 'other' ? (resolveRouteFromPageType(pageType) ?? route) : route,
+    isRefresh,
   }
 }
 
@@ -107,6 +119,10 @@ export function observeNavigation(
     )
   }
   window.addEventListener('popstate', () => onNavigate(describeCurrentPage()), options)
+
+  const refresh = () => onNavigate(describeCurrentPage(undefined, true))
+  refreshListeners.add(refresh)
+  scope.cleanups.push(() => refreshListeners.delete(refresh))
 
   onNavigate(describeCurrentPage())
   return scope.dispose

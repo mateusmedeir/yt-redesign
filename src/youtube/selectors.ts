@@ -290,7 +290,6 @@ export const SELECTORS = {
   'router.pageManager': ['ytd-page-manager#page-manager', '#page-manager'],
   'router.resultsPage': ['ytd-search'],
   'router.subscriptionsPage': ['ytd-browse[page-subtype="subscriptions"]'],
-  'router.activePage': [':scope > :not([hidden])'],
   'router.collectionsPage': ['ytd-browse[page-subtype="subscriptions-channels"]', 'ytd-browse'],
   'collections.page': ['ytd-browse[page-subtype="subscriptions-channels"]'],
   'collections.headerContainer': ['#header #page-header-container'],

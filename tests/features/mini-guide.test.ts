@@ -5,6 +5,7 @@ import { updateEndpointsState } from '../../src/features/sidebar/endpoint'
 import { takeCollectionsPageHandoff } from '../../src/storage/handoff'
 import { pageState } from '../../src/utils/page-state'
 import { cloneWithoutHooks, collectHookNames } from '../hooks'
+import { countRouteRefreshes, visitPage } from '../navigation'
 import { $, loadPage, parseFixture } from '../page'
 import { WAIT } from '../wait'
 
@@ -384,13 +385,13 @@ describe('mini guide Collections navigation', () => {
     await mounted()
     const nativeLink = $<HTMLAnchorElement>('a[href="/feed/subscriptions"]')
     nativeLink.addEventListener('click', (event) => event.preventDefault())
-    pageState.url = 'https://www.youtube.com/'
+    const refreshes = countRouteRefreshes()
 
     hover($('.ytr-mini-guide-entry'))
     expect(rows().map((row) => row.textContent)).toEqual(['Music', 'Gaming'])
     rows()[1]!.click()
 
-    await vi.waitFor(() => expect(pageState.url).toBeNull(), WAIT)
+    await vi.waitFor(() => expect(refreshes()).toBeGreaterThan(0), WAIT)
     expect(pageState.selectedCollection).toBe('Gaming')
     expect(panel().hidden).toBe(true)
   })
@@ -399,11 +400,11 @@ describe('mini guide Collections navigation', () => {
     storeCollections(['Music', 'Gaming'])
     await mounted()
 
-    pageState.url = 'https://www.youtube.com/feed/channels'
+    visitPage('/feed/channels')
     updateEndpointsState()
     expect(railLink().classList).toContain('ytr-endpoint--active')
 
-    pageState.url = 'https://www.youtube.com/feed/subscriptions'
+    visitPage('/feed/subscriptions')
     pageState.lastSelectedCollection = 'Gaming'
     hover($('.ytr-mini-guide-entry'))
     updateEndpointsState()
@@ -413,19 +414,19 @@ describe('mini guide Collections navigation', () => {
   })
 
   it.each([
-    ['a plain click', {}, null],
-    ['a ctrl-click', { ctrlKey: true }, 'https://www.youtube.com/'],
+    ['a plain click', {}, 1],
+    ['a ctrl-click', { ctrlKey: true }, 0],
   ])('resets the collection filter on %s of native Subscriptions', async (_, init, expected) => {
     await mounted()
     const nativeLink = $<HTMLAnchorElement>('a[href="/feed/subscriptions"]')
     nativeLink.addEventListener('click', (event) => event.preventDefault())
-    pageState.url = 'https://www.youtube.com/'
+    const refreshes = countRouteRefreshes()
 
     nativeLink.dispatchEvent(
       new MouseEvent('click', { bubbles: true, cancelable: true, ...init }),
     )
 
-    expect(pageState.url).toBe(expected)
+    expect(refreshes()).toBe(expected)
   })
 })
 

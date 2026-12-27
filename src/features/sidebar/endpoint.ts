@@ -3,8 +3,11 @@ import {
   createIconImage,
   queryOwnAll,
 } from '../../utils/dom'
-import { notifyRouteRefresh, pageState } from '../../utils/page-state'
-import { navigateViaYouTube } from '../../youtube/navigation'
+import { pageState } from '../../utils/page-state'
+import {
+  navigateViaYouTube,
+  notifyRouteRefresh,
+} from '../../youtube/navigation'
 import { PROBE, q, qAll } from '../../youtube/selectors'
 
 export function isPlainLeftClick(event: Event): boolean {
@@ -25,8 +28,7 @@ function pageKey(url: string): string {
 }
 
 function isCurrentPage(endpoint: HTMLAnchorElement): boolean {
-  if (!pageState.url) return false
-  if (pageKey(endpoint.href) !== pageKey(pageState.url)) return false
+  if (pageKey(endpoint.href) !== pageKey(location.href)) return false
   if (pageKey(endpoint.href) !== '/feed/subscriptions') return true
 
   const collection = endpoint.getAttribute('collection')

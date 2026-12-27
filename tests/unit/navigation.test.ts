@@ -4,12 +4,13 @@ import {
   createEndpoint,
   redirectToEndpoint,
 } from '../../src/features/sidebar/endpoint'
-import { pageState } from '../../src/utils/page-state'
 import {
   type NavigationEvent,
   navigateViaYouTube,
+  notifyRouteRefresh,
   observeNavigation,
 } from '../../src/youtube/navigation'
+import { countRouteRefreshes } from '../navigation'
 
 const CONFIRMATION_WINDOW_MS = 500
 
@@ -42,7 +43,6 @@ function stubLocationHref() {
 beforeEach(() => {
   vi.useFakeTimers()
   document.body.innerHTML = ''
-  pageState.url = null
 })
 
 afterEach(() => {
@@ -160,24 +160,24 @@ describe('navigateViaYouTube', () => {
 describe('redirectToEndpoint', () => {
   it('stays on the page and routes it again when YouTube accepts the navigation', async () => {
     mountApp('immediately')
-    pageState.url = location.href
+    const refreshes = countRouteRefreshes()
     const assign = stubLocationHref()
 
     expect(await redirectToEndpoint('/feed/channels')).toBe(true)
 
     expect(assign).not.toHaveBeenCalled()
-    expect(pageState.url).toBeNull()
+    expect(refreshes()).toBe(1)
   })
 
   it('never loads the page when the start arrives late', async () => {
     mountApp('after 100 ms')
-    pageState.url = location.href
+    const refreshes = countRouteRefreshes()
     const assign = stubLocationHref()
 
     expect(await settle(redirectToEndpoint('/feed/channels'))).toBe(true)
 
     expect(assign).not.toHaveBeenCalled()
-    expect(pageState.url).toBeNull()
+    expect(refreshes()).toBe(1)
   })
 
   it('does not load the page before the confirmation window ends', async () => {
@@ -194,15 +194,15 @@ describe('redirectToEndpoint', () => {
   it.each([
     ['ytd-app is missing', false],
     ['the navigation never starts', true],
-  ])('loads the page and keeps the leaving page handled when %s', async (_, withApp) => {
+  ])('loads the page and does not route the leaving page again when %s', async (_, withApp) => {
     if (withApp) mountApp('never')
-    pageState.url = location.href
+    const refreshes = countRouteRefreshes()
     const assign = stubLocationHref()
 
     expect(await settle(redirectToEndpoint('/feed/channels'))).toBe(false)
 
     expect(assign).toHaveBeenCalledWith('/feed/channels')
-    expect(pageState.url).toBe(location.href)
+    expect(refreshes()).toBe(0)
   })
 })
 
@@ -282,7 +282,11 @@ describe('observeNavigation', () => {
     observe()
 
     expect(events).toEqual([
-      { url: 'https://www.youtube.com/watch?v=a', route: 'watch' },
+      {
+        url: 'https://www.youtube.com/watch?v=a',
+        route: 'watch',
+        isRefresh: false,
+      },
     ])
   })
 
@@ -297,6 +301,7 @@ describe('observeNavigation', () => {
       expect(events.at(-1)).toEqual({
         url: 'https://www.youtube.com/feed/subscriptions',
         route: 'subscriptions',
+        isRefresh: false,
       })
     },
   )
@@ -350,12 +355,25 @@ describe('observeNavigation', () => {
     expect(events.at(-1)!.route).toBe('other')
   })
 
+  it('emits a refresh of the current page on notifyRouteRefresh', () => {
+    observe()
+
+    notifyRouteRefresh()
+
+    expect(events.at(-1)).toEqual({
+      url: 'https://www.youtube.com/watch?v=a',
+      route: 'watch',
+      isRefresh: true,
+    })
+  })
+
   it('stops listening when stopped, without the outer signal aborting', () => {
     const stop = observe()
     stop()
 
     dispatch('yt-navigate-finish')
     dispatch('popstate')
+    notifyRouteRefresh()
 
     expect(events).toHaveLength(1)
   })

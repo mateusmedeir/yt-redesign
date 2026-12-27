@@ -65,8 +65,10 @@ async function mountEnabled() {
 }
 
 function navigate(path: string) {
+  controller.abort()
+  controller = new AbortController()
   history.pushState({}, '', path)
-  document.dispatchEvent(new Event('yt-navigate-finish'))
+  if (path.startsWith('/watch')) mount()
 }
 
 function enterTheater() {
@@ -367,6 +369,7 @@ describe('sticky on scroll', () => {
     navigate('/watch?v=second')
 
     expect(marks()).toEqual([])
+    await vi.waitFor(() => expect(slot()).not.toBeNull(), WAIT)
     expect(document.querySelectorAll('[data-ytr-sticky-slot]')).toHaveLength(1)
   })
 

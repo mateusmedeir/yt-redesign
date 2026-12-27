@@ -1,11 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  PAGE_ROUTES,
-  startRouter,
-} from '../../src/entrypoints/youtube.content/router'
+import { startRouter } from '../../src/entrypoints/youtube.content/router'
 import { features } from '../../src/features/registry'
-import { triggerObserver } from '../../src/utils/page-state'
+import { visitPage } from '../navigation'
 import { WAIT } from '../wait'
 
 const PAGES = {
@@ -24,8 +21,6 @@ async function mountedOn(route: keyof typeof PAGES) {
   const [path, html] = PAGES[route]
   for (const feature of features) {
     vi.spyOn(feature, 'mount').mockImplementation((context) => {
-      // Each mount leaves a mark. In <head>, which the router does not
-      // observe: in <body> it would run the router again.
       const marker = document.createElement('meta')
       marker.dataset.ytrMounted = `${feature.name}:${context.route}`
       document.head.append(marker)
@@ -39,12 +34,11 @@ async function mountedOn(route: keyof typeof PAGES) {
       (marker) => marker.dataset.ytrMounted,
     )
 
-  history.pushState({}, '', path)
-  document.body.innerHTML = `<div id="page-manager">${html}</div>`
+  visitPage(path)
+  document.body.innerHTML = `<ytd-app><div id="page-manager">${html}</div></ytd-app>`
   const controller = new AbortController()
   const stop = startRouter(features, controller.signal)
   try {
-    triggerObserver()
     await vi.waitFor(
       () => expect(marks().length).toBeGreaterThan(1),
       WAIT,
@@ -57,7 +51,7 @@ async function mountedOn(route: keyof typeof PAGES) {
 }
 
 describe('feature registry', () => {
-  // The sidebar and header run first, on every mutation. The order of the
+  // The sidebar and header run first. The order of the
   // watch features is the order in which they change the page.
   it.each([
     ['results', ['search-filters:results']],
@@ -90,21 +84,6 @@ describe('feature registry', () => {
 
     expect(names.length).toBeGreaterThan(0)
     expect(new Set(names).size).toBe(names.length)
-  })
-
-  it('only uses routes the router can dispatch', () => {
-    const dispatched = PAGE_ROUTES.map((page) => page.route)
-
-    const invalid = features.flatMap(({ name, routes }) => {
-      if (routes === 'all') return []
-      if (routes.length === 0) return [`${name}: no route`]
-
-      return routes
-        .filter((route) => !dispatched.includes(route))
-        .map((route) => `${name}: ${route}`)
-    })
-
-    expect(invalid).toEqual([])
   })
 
   it('exposes mount on every feature', () => {

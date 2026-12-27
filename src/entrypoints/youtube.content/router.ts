@@ -1,115 +1,92 @@
-/**
- * MutationObserver router kept as it was before the migration.
- * TODO(phase-3): replace with YouTube's navigation events and abort the
- * feature signal on every navigation.
- */
-import { updateEndpointsState } from '../../features/sidebar/endpoint'
 import type { Feature } from '../../features/types'
 import { logger } from '../../utils/logger'
+import { observeUntil } from '../../utils/observe'
 import { pageState } from '../../utils/page-state'
-import { isChannelPath, type PageRoute } from '../../youtube/routes'
+import { createScope, type Scope } from '../../utils/scope'
+import { type NavigationEvent, observeNavigation } from '../../youtube/navigation'
+import type { PageRoute, Route } from '../../youtube/routes'
 import { PROBE, q, type SelectorKey } from '../../youtube/selectors'
 
-const SETTLE_AFTER_FINISH_MS = 1000
+const PAGE_CONTAINERS: Readonly<Record<PageRoute, SelectorKey>> = {
+  results: 'router.resultsPage',
+  watch: 'player.watchPage',
+  subscriptions: 'router.subscriptionsPage',
+  collections: 'router.collectionsPage',
+  channel: 'channel.browse',
+}
 
-const inPath =
-  (path: string) =>
-  (url: string): boolean =>
-    url.includes(path)
+const PAGE_ATTRIBUTES = ['hidden', 'page-subtype']
 
-const isChannelUrl = (url: string): boolean =>
-  isChannelPath(new URL(url).pathname)
+function observePageManager(observer: MutationObserver, pageManager: Element) {
+  const observeChild = (child: Element) =>
+    observer.observe(child, {
+      attributes: true,
+      attributeFilter: PAGE_ATTRIBUTES,
+    })
 
-// In priority order: the first route whose element exists and whose URL
-// matches handles the page.
-export const PAGE_ROUTES: readonly {
-  route: PageRoute
-  matchesUrl(url: string): boolean
-  element: SelectorKey
-  endsWithoutPage?: true
-}[] = [
-  { route: 'results', matchesUrl: inPath('youtube.com/results'), element: 'router.resultsPage' },
-  { route: 'watch', matchesUrl: inPath('youtube.com/watch'), element: 'player.watchPage' },
-  {
-    route: 'subscriptions',
-    matchesUrl: inPath('youtube.com/feed/subscriptions'),
-    element: 'router.subscriptionsPage',
-  },
-  {
-    route: 'collections',
-    matchesUrl: inPath('youtube.com/feed/channels'),
-    element: 'router.collectionsPage',
-  },
-  {
-    route: 'channel',
-    matchesUrl: isChannelUrl,
-    element: 'channel.browse',
-    endsWithoutPage: true,
-  },
-]
+  observer.observe(pageManager, { childList: true })
+  Array.from(pageManager.children).forEach(observeChild)
+  return (records: readonly MutationRecord[]) =>
+    records.forEach((record) =>
+      record.addedNodes.forEach(
+        (node) => node instanceof Element && observeChild(node),
+      ),
+    )
+}
 
-function onPageHandled(): void {
-  updateEndpointsState()
-  pageState.selectedCollection = null
+function retryOnAppMutations(
+  attempt: () => boolean,
+  signal: AbortSignal,
+): void {
+  if (attempt()) return
+
+  const app = q('player.app', document, PROBE)
+  if (app) {
+    observeUntil(
+      (observer) => observer.observe(app, { childList: true, subtree: true }),
+      attempt,
+      signal,
+    )
+  } else if (document.readyState === 'loading') {
+    document.addEventListener(
+      'DOMContentLoaded',
+      () => retryOnAppMutations(attempt, signal),
+      { once: true, signal },
+    )
+  }
+}
+
+function retryOnPageChanges(attempt: () => boolean, signal: AbortSignal): void {
+  const pageManager = q('router.pageManager', document, PROBE)
+  if (!pageManager) {
+    retryOnAppMutations(attempt, signal)
+    return
+  }
+  if (attempt()) return
+
+  let observeAdded: ReturnType<typeof observePageManager>
+  observeUntil(
+    (observer) => {
+      observeAdded = observePageManager(observer, pageManager)
+    },
+    (records) => {
+      observeAdded(records)
+      return attempt()
+    },
+    signal,
+  )
 }
 
 export function startRouter(
   features: readonly Feature[],
   signal: AbortSignal,
 ): () => void {
+  const scope = createScope(signal)
   const globalFeatures = features.filter((feature) => feature.routes === 'all')
   const featuresFor = (route: PageRoute) =>
     features.filter(
       (feature) => feature.routes !== 'all' && feature.routes.includes(route),
     )
-
-  let navigating = false
-  let settledUrl: string | null = null
-  let settleTimer: ReturnType<typeof setTimeout> | undefined
-
-  const isSettled = (url: string, pageManager: Element): boolean =>
-    settledUrl === url ||
-    (!navigating && q('router.activePage', pageManager, PROBE) !== null)
-
-  function handleNavigation(): void {
-    if (location.href === pageState.url) return
-
-    const pageManager = q('router.pageManager', document, PROBE)
-    if (!pageManager) return
-
-    const matched = PAGE_ROUTES.map((page) => ({
-      ...page,
-      found: q(page.element, pageManager, PROBE),
-    }))
-
-    const oldUrl = pageState.url
-    const url = location.href
-    pageState.url = url
-
-    const current = matched.find((page) => page.found && page.matchesUrl(url))
-
-    if (current) {
-      // Every feature of the route mounts, even after one of them fails.
-      const results = featuresFor(current.route).map((feature) =>
-        feature.mount({ signal, route: current.route }),
-      )
-
-      if (results.every(Boolean)) onPageHandled()
-      else pageState.url = oldUrl
-    } else if (!PAGE_ROUTES.some((page) => page.matchesUrl(url))) {
-      onPageHandled()
-    } else if (
-      PAGE_ROUTES.filter((page) => page.matchesUrl(url)).every(
-        (page) => page.endsWithoutPage,
-      ) &&
-      isSettled(url, pageManager)
-    ) {
-      onPageHandled()
-    } else {
-      // A handled URL whose elements are not rendered yet: try again later.
-      pageState.url = oldUrl
-    }
-  }
 
   const warnedErrors = new Set<string>()
   function warnOncePerError(error: unknown): void {
@@ -119,52 +96,124 @@ export function startRouter(
     logger.warn('router', error)
   }
 
-  const observer = new MutationObserver(() => {
+  function mountSafely(
+    feature: Feature,
+    mountSignal: AbortSignal,
+    route: Route,
+  ): boolean {
     try {
-      globalFeatures.forEach((feature) =>
-        feature.mount({ signal, route: 'other' }),
-      )
-      handleNavigation()
+      return feature.mount({ signal: mountSignal, route })
     } catch (error) {
       warnOncePerError(error)
-    }
-  })
-
-  observer.observe(document.body, { childList: true, subtree: true })
-
-  const handleSafely = (): void => {
-    try {
-      handleNavigation()
-    } catch (error) {
-      warnOncePerError(error)
+      return true
     }
   }
 
-  window.addEventListener(
-    'yt-navigate-start',
-    () => {
-      navigating = true
-      settledUrl = null
-      clearTimeout(settleTimer)
-    },
-    { signal },
-  )
-  window.addEventListener(
-    'yt-navigate-finish',
-    () => {
-      const url = location.href
-      clearTimeout(settleTimer)
-      settleTimer = setTimeout(() => {
-        settledUrl = url
-        handleSafely()
-      }, SETTLE_AFTER_FINISH_MS)
-      handleSafely()
-    },
-    { signal },
-  )
-  signal.addEventListener('abort', () => clearTimeout(settleTimer), {
-    once: true,
-  })
+  let pendingGlobals = globalFeatures
+  function mountGlobals(): boolean {
+    pendingGlobals = pendingGlobals.filter(
+      (feature) => !mountSafely(feature, scope.signal, 'other'),
+    )
+    return pendingGlobals.length === 0
+  }
 
-  return () => observer.disconnect()
+  function handlePage(): void {
+    pageState.selectedCollection = null
+    globalFeatures.forEach((feature) => {
+      try {
+        feature.onNavigate?.()
+      } catch (error) {
+        warnOncePerError(error)
+      }
+    })
+  }
+
+  function mountRoute(route: PageRoute, routeScope: Scope): void {
+    let pending = featuresFor(route)
+    const mountPending = (): boolean => {
+      pending = pending.filter(
+        (feature) => !mountSafely(feature, routeScope.signal, route),
+      )
+      if (pending.length > 0) return false
+      handlePage()
+      return true
+    }
+
+    retryOnPageChanges(() => {
+      const pageManager = q('router.pageManager', document, PROBE)
+      const container =
+        pageManager && q(PAGE_CONTAINERS[route], pageManager, PROBE)
+      if (!container) return false
+      if (mountPending()) return true
+
+      observeUntil(
+        (observer) =>
+          observer.observe(container, { childList: true, subtree: true }),
+        mountPending,
+        routeScope.signal,
+      )
+      return true
+    }, routeScope.signal)
+  }
+
+  let activeUrl: string | null = null
+  let activeRoute: Route | null = null
+  let routeScope: Scope | null = null
+
+  function promoteToChannel(currentScope: Scope): void {
+    activeRoute = 'channel'
+    mountRoute('channel', currentScope)
+  }
+
+  function watchForChannel(currentScope: Scope, cameFromChannel: boolean): void {
+    let isFirstCheck = true
+    retryOnPageChanges(() => {
+      const skipStalePage = isFirstCheck && cameFromChannel
+      isFirstCheck = false
+      if (routeScope !== currentScope || activeRoute !== 'other') return true
+      if (skipStalePage) return false
+      const pageManager = q('router.pageManager', document, PROBE)
+      if (!pageManager || !q('channel.browse', pageManager, PROBE)) return false
+      promoteToChannel(currentScope)
+      return true
+    }, currentScope.signal)
+  }
+
+  let isFirstEvent = true
+  function handleNavigation(event: NavigationEvent): void {
+    if (!isFirstEvent && pendingGlobals.length > 0) mountGlobals()
+    isFirstEvent = false
+
+    if (!event.isRefresh && event.url === activeUrl) {
+      if (activeRoute === 'other' && event.route === 'channel' && routeScope) {
+        promoteToChannel(routeScope)
+      }
+      return
+    }
+
+    const cameFromChannel = activeRoute === 'channel'
+    routeScope?.dispose()
+    const currentScope = createScope(scope.signal)
+    routeScope = currentScope
+    activeUrl = event.url
+    activeRoute = event.route
+
+    if (event.route === 'other') {
+      handlePage()
+      watchForChannel(currentScope, cameFromChannel)
+    } else {
+      mountRoute(event.route, currentScope)
+    }
+  }
+
+  retryOnAppMutations(mountGlobals, scope.signal)
+  observeNavigation((event) => {
+    try {
+      handleNavigation(event)
+    } catch (error) {
+      warnOncePerError(error)
+    }
+  }, scope.signal)
+
+  return scope.dispose
 }

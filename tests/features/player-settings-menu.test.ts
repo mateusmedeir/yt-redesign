@@ -406,13 +406,14 @@ describe('player settings menu', () => {
     const native = list().innerHTML
     mount()
 
+    controller.abort()
+    controller = new AbortController()
     history.pushState({}, '', '/')
-    document.dispatchEvent(new Event('yt-navigate-finish'))
 
     expect(list().innerHTML).toBe(native)
 
     history.pushState({}, '', '/watch?v=jNQXAC9IVRw')
-    document.dispatchEvent(new Event('yt-navigate-finish'))
+    mount()
 
     expect(visibleNames()).toEqual(MAIN_VIEW)
     expect(

@@ -11,6 +11,7 @@ import {
 } from '../../src/storage/sidebar'
 import { pageState } from '../../src/utils/page-state'
 import { cloneWithoutHooks, collectHookNames } from '../hooks'
+import { countRouteRefreshes, visitPage } from '../navigation'
 import { $, $$, loadPage, parseFixture, readSource } from '../page'
 import { afterMutations, WAIT } from '../wait'
 
@@ -259,14 +260,14 @@ describe('sidebar, signed in', () => {
     await mounted()
     const clicked = vi.fn((event: Event) => event.preventDefault())
     link('/feed/subscriptions').addEventListener('click', clicked)
-    pageState.url = location.href
+    const refreshes = countRouteRefreshes()
 
     collapsible('collections')
       .querySelector<HTMLElement>('a[collection="Gaming"]')!
       .click()
 
     expect(pageState.selectedCollection).toBe('Gaming')
-    expect(pageState.url).toBeNull()
+    expect(refreshes()).toBeGreaterThan(0)
     expect(clicked).toHaveBeenCalledOnce()
     expect(youtubeLocalStorageKeysBesidesCollectionsData()).toEqual([])
   })
@@ -274,7 +275,7 @@ describe('sidebar, signed in', () => {
   it('saves the Collections tab request before the full page load', async () => {
     await mounted()
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    pageState.url = location.href
+    const refreshes = countRouteRefreshes()
     let storedAtNavigation: Promise<Record<string, unknown>> | undefined
     const assign = vi
       .spyOn(window.location, 'href', 'set')
@@ -291,8 +292,7 @@ describe('sidebar, signed in', () => {
     )
 
     expect(await storedAtNavigation).toHaveProperty('collectionsPageHandoff')
-    const leavingPageIsNotRoutedAgain = pageState.url === location.href
-    expect(leavingPageIsNotRoutedAgain).toBe(true)
+    expect(refreshes()).toBe(0)
     expect(youtubeLocalStorageKeysBesidesCollectionsData()).toEqual([])
   })
 
@@ -303,12 +303,12 @@ describe('sidebar, signed in', () => {
     link('/feed/subscriptions').after(native)
     const clicked = vi.fn((event: Event) => event.preventDefault())
     native.addEventListener('click', clicked)
-    pageState.url = location.href
+    const refreshes = countRouteRefreshes()
 
     headerOf('collections').click()
     await vi.waitFor(() => expect(clicked).toHaveBeenCalledOnce(), WAIT)
 
-    expect(pageState.url).toBeNull()
+    expect(refreshes()).toBe(1)
     expect(await fakeBrowser.storage.local.get(null)).toHaveProperty(
       'collectionsPageHandoff',
     )
@@ -337,11 +337,11 @@ describe('sidebar, signed in', () => {
   it('marks the header active despite query strings and a trailing slash', async () => {
     await mounted()
 
-    pageState.url = 'https://www.youtube.com/feed/subscriptions/?flow=2'
+    visitPage('/feed/subscriptions/?flow=2')
     updateEndpointsState()
     expect(activeLabels()).toEqual(['Subscriptions'])
 
-    pageState.url = 'https://www.youtube.com/feed/channels?x=1'
+    visitPage('/feed/channels?x=1')
     updateEndpointsState()
     expect(activeLabels()).toEqual(['Collections'])
   })
@@ -350,7 +350,7 @@ describe('sidebar, signed in', () => {
     storeCollections()
     await mounted()
 
-    pageState.url = 'https://www.youtube.com/feed/subscriptions'
+    visitPage('/feed/subscriptions')
     pageState.lastSelectedCollection = 'Gaming'
     updateEndpointsState()
 
@@ -362,7 +362,7 @@ describe('sidebar, signed in', () => {
       <a class="ytr-endpoint" href="/playlist?list=WL">Watch later</a>
       <a class="ytr-endpoint" href="/playlist?list=LL">Liked videos</a>`
 
-    pageState.url = 'https://www.youtube.com/playlist?list=LL&si=abc'
+    visitPage('/playlist?list=LL&si=abc')
     updateEndpointsState()
 
     expect(activeLabels()).toEqual(['Liked videos'])
@@ -374,19 +374,18 @@ describe('sidebar, signed in', () => {
     toggle.classList.add('ytr-endpoint')
     document.body.append(toggle)
 
-    pageState.url = 'https://www.youtube.com/undefined'
+    visitPage('/undefined')
     updateEndpointsState()
 
     expect(toggle.classList.contains('ytr-endpoint--active')).toBe(false)
   })
 
-  it('clears every active endpoint when the URL is null', async () => {
+  it('clears every active endpoint that no longer matches the URL', async () => {
     document.body.insertAdjacentHTML(
       'beforeend',
       '<a class="ytr-endpoint ytr-endpoint--active" href="/null">null</a>',
     )
     await mounted()
-    pageState.url = null
     updateEndpointsState()
 
     expect(activeLabels()).toEqual([])
@@ -1042,15 +1041,14 @@ describe('sidebar, single-section layout', () => {
 
     it('resets the collection filter when the native Subscriptions link is clicked', async () => {
       await mounted()
-      pageState.url = location.href
+      const refreshes = countRouteRefreshes()
       link('/feed/subscriptions').addEventListener('click', (event) =>
         event.preventDefault(),
       )
 
       link('/feed/subscriptions').click()
 
-      expect(pageState.url).toBeNull()
-      expect(document.querySelector('#trigger-observer')).not.toBeNull()
+      expect(refreshes()).toBe(1)
     })
 
     it.each([
@@ -1060,7 +1058,7 @@ describe('sidebar, single-section layout', () => {
       ['middle', { button: 1 }],
     ])('keeps the collection filter on a %s click of the native Subscriptions link', async (_, init) => {
       await mounted()
-      pageState.url = location.href
+      const refreshes = countRouteRefreshes()
       link('/feed/subscriptions').addEventListener('click', (event) =>
         event.preventDefault(),
       )
@@ -1069,20 +1067,20 @@ describe('sidebar, single-section layout', () => {
         new MouseEvent('click', { bubbles: true, cancelable: true, ...init }),
       )
 
-      expect(pageState.url).toBe(location.href)
+      expect(refreshes()).toBe(0)
     })
 
     it('stops listening to the native Subscriptions link on abort', async () => {
       await mounted()
       controller.abort()
-      pageState.url = location.href
+      const refreshes = countRouteRefreshes()
       link('/feed/subscriptions').addEventListener('click', (event) =>
         event.preventDefault(),
       )
 
       link('/feed/subscriptions').click()
 
-      expect(pageState.url).toBe(location.href)
+      expect(refreshes()).toBe(0)
     })
 
     it('restores the page on abort and mounts again afterwards', async () => {
