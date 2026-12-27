@@ -15,3 +15,7 @@ export function countRouteRefreshes(): () => number {
 export function visitPage(path: string): void {
   history.pushState({}, '', path)
 }
+
+export async function flushRouteRefreshes(): Promise<void> {
+  await Promise.resolve()
+}

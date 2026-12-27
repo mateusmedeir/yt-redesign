@@ -6,7 +6,11 @@ import { pageState } from '../../src/utils/page-state'
 import { notifyRouteRefresh } from '../../src/youtube/navigation'
 import type { PageRoute } from '../../src/youtube/routes'
 import { $ } from '../page'
-import { countRouteRefreshes, visitPage } from '../navigation'
+import {
+  countRouteRefreshes,
+  flushRouteRefreshes,
+  visitPage,
+} from '../navigation'
 import { flushMutations } from '../wait'
 
 const RESULTS = '<ytd-search></ytd-search>'
@@ -275,25 +279,27 @@ describe('router', () => {
       expect(mounts).toEqual(['first:watch', 'second:watch'])
     })
 
-    it('routes the same URL again on notifyRouteRefresh', () => {
+    it('routes the same URL again on notifyRouteRefresh', async () => {
       render(RESULTS)
       start('/results?search_query=a')
       const previous = signals['results']![0]!
       mounts = []
 
       notifyRouteRefresh()
+      await flushRouteRefreshes()
 
       expect(previous.aborted).toBe(true)
       expect(mounts).toEqual(['results:results'])
     })
 
-    it('stops answering notifyRouteRefresh once stopped', () => {
+    it('stops answering notifyRouteRefresh once stopped', async () => {
       render(RESULTS)
       start('/results?search_query=a')
       stop()
       mounts = []
 
       notifyRouteRefresh()
+      await flushRouteRefreshes()
 
       expect(mounts).toEqual([])
     })
@@ -476,6 +482,24 @@ describe('router', () => {
     })
 
     it.each([
+      ['/', HOME, 'Gaming'],
+      ['/watch?v=a', WATCH, 'Gaming'],
+      ['/feed/subscriptions', SUBSCRIPTIONS, null],
+    ])(
+      'on a refresh of %s the selected collection becomes %s',
+      async (path, html, expected) => {
+        render(html)
+        start(path)
+        pageState.selectedCollection = 'Gaming'
+
+        notifyRouteRefresh()
+        await flushRouteRefreshes()
+
+        expect(pageState.selectedCollection).toBe(expected)
+      },
+    )
+
+    it.each([
       ['the page element is missing', '', true],
       ['a feature is not ready', WATCH, false],
     ])('keeps it while %s', (_title, html, succeeds) => {
@@ -548,11 +572,12 @@ describe('router', () => {
     })
   })
 
-  it('refreshes count as route refreshes for others listening', () => {
+  it('refreshes count as route refreshes for others listening', async () => {
     start('/')
     const refreshes = countRouteRefreshes()
 
     notifyRouteRefresh()
+    await flushRouteRefreshes()
 
     expect(refreshes()).toBe(1)
   })

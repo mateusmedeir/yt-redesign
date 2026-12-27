@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from 'wxt/testing/fake-browser'
 import { youtubeLocalStorageKeysBesidesCollectionsData } from './youtube-local-storage'
 
+import { startRouter } from '../../src/entrypoints/youtube.content/router'
 import { refreshCollections } from '../../src/features/collections/list'
 import sidebar from '../../src/features/sidebar'
 import { updateEndpointsState } from '../../src/features/sidebar/endpoint'
@@ -9,9 +10,14 @@ import {
   readSidebarCollapsibles,
   writeSidebarCollapsible,
 } from '../../src/storage/sidebar'
+import type { Feature } from '../../src/features/types'
 import { pageState } from '../../src/utils/page-state'
 import { cloneWithoutHooks, collectHookNames } from '../hooks'
-import { countRouteRefreshes, visitPage } from '../navigation'
+import {
+  countRouteRefreshes,
+  flushRouteRefreshes,
+  visitPage,
+} from '../navigation'
 import { $, $$, loadPage, parseFixture, readSource } from '../page'
 import { afterMutations, WAIT } from '../wait'
 
@@ -267,6 +273,7 @@ describe('sidebar, signed in', () => {
       .click()
 
     expect(pageState.selectedCollection).toBe('Gaming')
+    await flushRouteRefreshes()
     expect(refreshes()).toBeGreaterThan(0)
     expect(clicked).toHaveBeenCalledOnce()
     expect(youtubeLocalStorageKeysBesidesCollectionsData()).toEqual([])
@@ -308,6 +315,7 @@ describe('sidebar, signed in', () => {
     headerOf('collections').click()
     await vi.waitFor(() => expect(clicked).toHaveBeenCalledOnce(), WAIT)
 
+    await flushRouteRefreshes()
     expect(refreshes()).toBe(1)
     expect(await fakeBrowser.storage.local.get(null)).toHaveProperty(
       'collectionsPageHandoff',
@@ -1048,7 +1056,8 @@ describe('sidebar, single-section layout', () => {
 
       link('/feed/subscriptions').click()
 
-      expect(refreshes()).toBe(1)
+      await flushRouteRefreshes()
+    expect(refreshes()).toBe(1)
     })
 
     it.each([
@@ -1326,5 +1335,97 @@ describe('sidebar, single-section layout', () => {
       expect(mount()).toBe(true)
       expect(cloneWithoutHooks(document.body).innerHTML).toBe(html)
     })
+  })
+})
+
+describe('sidebar clicks with the router running', () => {
+  const PAGES =
+    '<ytd-browse page-subtype="subscriptions"></ytd-browse><ytd-browse page-subtype="subscriptions-channels"></ytd-browse>'
+  let subscriptionsSeen: (string | null)[]
+  let collectionsMounts: number
+
+  const subscriptions: Feature = {
+    name: 'subscriptions',
+    routes: ['subscriptions'],
+    mount: () => {
+      subscriptionsSeen.push(pageState.selectedCollection)
+      pageState.lastSelectedCollection = pageState.selectedCollection
+      return true
+    },
+  }
+  const collections: Feature = {
+    name: 'collections',
+    routes: ['collections'],
+    mount: () => {
+      collectionsMounts++
+      return true
+    },
+  }
+
+  async function mountedWithRouter(path: string) {
+    loadFixture('logged-in')
+    $('#page-manager').insertAdjacentHTML('beforeend', PAGES)
+    storeCollections()
+    visitPage(path)
+    startRouter([sidebar, subscriptions, collections], controller.signal)
+    await vi.waitFor(
+      () => expect(collapsible('collections')).not.toBeNull(),
+      WAIT,
+    )
+    await flushRouteRefreshes()
+    subscriptionsSeen = []
+    collectionsMounts = 0
+  }
+
+  const preventNativeNavigation = (href: string) =>
+    link(href).addEventListener('click', (event) => event.preventDefault())
+
+  const clickGaming = () =>
+    collapsible('collections')
+      .querySelector<HTMLElement>('a[collection="Gaming"]')!
+      .click()
+
+  it('mounts Subscriptions once with the clicked collection when already on it', async () => {
+    await mountedWithRouter('/feed/subscriptions')
+    preventNativeNavigation('/feed/subscriptions')
+
+    clickGaming()
+    await flushRouteRefreshes()
+
+    expect(subscriptionsSeen).toEqual(['Gaming'])
+    expect(pageState.lastSelectedCollection).toBe('Gaming')
+    expect(pageState.selectedCollection).toBeNull()
+  })
+
+  it('keeps the clicked collection for Subscriptions while leaving another page', async () => {
+    await mountedWithRouter('/')
+    preventNativeNavigation('/feed/subscriptions')
+
+    clickGaming()
+    await flushRouteRefreshes()
+    expect(pageState.selectedCollection).toBe('Gaming')
+
+    visitPage('/feed/subscriptions')
+    window.dispatchEvent(new Event('yt-navigate-finish'))
+
+    expect(subscriptionsSeen).toEqual(['Gaming'])
+    expect(pageState.lastSelectedCollection).toBe('Gaming')
+  })
+
+  it('routes the Collections page once and keeps the handoff when opening the Collections tab from it', async () => {
+    await mountedWithRouter('/feed/channels')
+    const native = link('/feed/subscriptions').cloneNode(true) as HTMLElement
+    native.setAttribute('href', '/feed/channels')
+    link('/feed/subscriptions').after(native)
+    native.addEventListener('click', (event) => event.preventDefault())
+
+    headerOf('collections').click()
+    await vi.waitFor(() => expect(collectionsMounts).toBe(1), WAIT)
+    await flushRouteRefreshes()
+
+    expect(collectionsMounts).toBe(1)
+    expect(await fakeBrowser.storage.local.get(null)).toHaveProperty(
+      'collectionsPageHandoff',
+    )
   })
 })

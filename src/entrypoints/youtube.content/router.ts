@@ -117,8 +117,8 @@ export function startRouter(
     return pendingGlobals.length === 0
   }
 
-  function handlePage(): void {
-    pageState.selectedCollection = null
+  function handlePage(clearsSelectedCollection: boolean): void {
+    if (clearsSelectedCollection) pageState.selectedCollection = null
     globalFeatures.forEach((feature) => {
       try {
         feature.onNavigate?.()
@@ -128,14 +128,18 @@ export function startRouter(
     })
   }
 
-  function mountRoute(route: PageRoute, routeScope: Scope): void {
+  function mountRoute(
+    route: PageRoute,
+    routeScope: Scope,
+    clearsSelection: boolean,
+  ): void {
     let pending = featuresFor(route)
     const mountPending = (): boolean => {
       pending = pending.filter(
         (feature) => !mountSafely(feature, routeScope.signal, route),
       )
       if (pending.length > 0) return false
-      handlePage()
+      handlePage(clearsSelection)
       return true
     }
 
@@ -159,10 +163,11 @@ export function startRouter(
   let activeUrl: string | null = null
   let activeRoute: Route | null = null
   let routeScope: Scope | null = null
+  let clearsSelectedCollection = true
 
   function promoteToChannel(currentScope: Scope): void {
     activeRoute = 'channel'
-    mountRoute('channel', currentScope)
+    mountRoute('channel', currentScope, clearsSelectedCollection)
   }
 
   function watchForChannel(currentScope: Scope, cameFromChannel: boolean): void {
@@ -197,12 +202,13 @@ export function startRouter(
     routeScope = currentScope
     activeUrl = event.url
     activeRoute = event.route
+    clearsSelectedCollection = !event.isRefresh || event.route === 'subscriptions'
 
     if (event.route === 'other') {
-      handlePage()
+      handlePage(clearsSelectedCollection)
       watchForChannel(currentScope, cameFromChannel)
     } else {
-      mountRoute(event.route, currentScope)
+      mountRoute(event.route, currentScope, clearsSelectedCollection)
     }
   }
 

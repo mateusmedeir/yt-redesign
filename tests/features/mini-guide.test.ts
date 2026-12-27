@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { startRouter } from '../../src/entrypoints/youtube.content/router'
 import sidebar from '../../src/features/sidebar'
 import { updateEndpointsState } from '../../src/features/sidebar/endpoint'
 import { takeCollectionsPageHandoff } from '../../src/storage/handoff'
 import { pageState } from '../../src/utils/page-state'
 import { cloneWithoutHooks, collectHookNames } from '../hooks'
-import { countRouteRefreshes, visitPage } from '../navigation'
+import {
+  countRouteRefreshes,
+  flushRouteRefreshes,
+  visitPage,
+} from '../navigation'
 import { $, loadPage, parseFixture } from '../page'
 import { WAIT } from '../wait'
 
@@ -396,6 +401,43 @@ describe('mini guide Collections navigation', () => {
     expect(panel().hidden).toBe(true)
   })
 
+  it('mounts Subscriptions once with the collection picked in the popup when already on it', async () => {
+    storeCollections(['Music', 'Gaming'])
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div id="page-manager"><ytd-browse page-subtype="subscriptions"></ytd-browse></div>',
+    )
+    visitPage('/feed/subscriptions')
+    const seen: (string | null)[] = []
+    startRouter(
+      [
+        sidebar,
+        {
+          name: 'subscriptions',
+          routes: ['subscriptions'],
+          mount: () => {
+            seen.push(pageState.selectedCollection)
+            return true
+          },
+        },
+      ],
+      controller.signal,
+    )
+    await vi.waitFor(() => expect(ours()).toHaveLength(1), WAIT)
+    await flushRouteRefreshes()
+    seen.length = 0
+    $<HTMLAnchorElement>('a[href="/feed/subscriptions"]').addEventListener(
+      'click',
+      (event) => event.preventDefault(),
+    )
+
+    hover($('.ytr-mini-guide-entry'))
+    rows()[1]!.click()
+    await flushRouteRefreshes()
+
+    expect(seen).toEqual(['Gaming'])
+  })
+
   it('marks the icon active on the Collections page and the open collection in the popup', async () => {
     storeCollections(['Music', 'Gaming'])
     await mounted()
@@ -426,6 +468,7 @@ describe('mini guide Collections navigation', () => {
       new MouseEvent('click', { bubbles: true, cancelable: true, ...init }),
     )
 
+    await flushRouteRefreshes()
     expect(refreshes()).toBe(expected)
   })
 })

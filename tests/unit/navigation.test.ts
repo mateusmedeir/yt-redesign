@@ -10,7 +10,7 @@ import {
   notifyRouteRefresh,
   observeNavigation,
 } from '../../src/youtube/navigation'
-import { countRouteRefreshes } from '../navigation'
+import { countRouteRefreshes, flushRouteRefreshes } from '../navigation'
 
 const CONFIRMATION_WINDOW_MS = 500
 
@@ -166,6 +166,7 @@ describe('redirectToEndpoint', () => {
     expect(await redirectToEndpoint('/feed/channels')).toBe(true)
 
     expect(assign).not.toHaveBeenCalled()
+    await flushRouteRefreshes()
     expect(refreshes()).toBe(1)
   })
 
@@ -177,6 +178,7 @@ describe('redirectToEndpoint', () => {
     expect(await settle(redirectToEndpoint('/feed/channels'))).toBe(true)
 
     expect(assign).not.toHaveBeenCalled()
+    await flushRouteRefreshes()
     expect(refreshes()).toBe(1)
   })
 
@@ -355,10 +357,11 @@ describe('observeNavigation', () => {
     expect(events.at(-1)!.route).toBe('other')
   })
 
-  it('emits a refresh of the current page on notifyRouteRefresh', () => {
+  it('emits a refresh of the current page on notifyRouteRefresh', async () => {
     observe()
 
     notifyRouteRefresh()
+    await flushRouteRefreshes()
 
     expect(events.at(-1)).toEqual({
       url: 'https://www.youtube.com/watch?v=a',
@@ -367,13 +370,24 @@ describe('observeNavigation', () => {
     })
   })
 
-  it('stops listening when stopped, without the outer signal aborting', () => {
+  it('emits one refresh for refreshes requested together', async () => {
+    observe()
+
+    notifyRouteRefresh()
+    notifyRouteRefresh()
+    await flushRouteRefreshes()
+
+    expect(events.filter((event) => event.isRefresh)).toHaveLength(1)
+  })
+
+  it('stops listening when stopped, without the outer signal aborting', async () => {
     const stop = observe()
     stop()
 
     dispatch('yt-navigate-finish')
     dispatch('popstate')
     notifyRouteRefresh()
+    await flushRouteRefreshes()
 
     expect(events).toHaveLength(1)
   })

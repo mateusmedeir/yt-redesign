@@ -75,8 +75,15 @@ export interface NavigationEvent {
 
 const refreshListeners = new Set<() => void>()
 
+let refreshQueued = false
+
 export function notifyRouteRefresh(): void {
-  refreshListeners.forEach((listener) => listener())
+  if (refreshQueued) return
+  refreshQueued = true
+  queueMicrotask(() => {
+    refreshQueued = false
+    refreshListeners.forEach((listener) => listener())
+  })
 }
 
 function readPageType(event: Event): string | undefined {
