@@ -401,18 +401,19 @@ describe('router', () => {
   })
 
   describe('global features', () => {
-    it('mounts them once and tells them about every handled page', () => {
+    it('mounts them on the cold load and again on every navigation', () => {
       render(WATCH)
       start('/watch?v=a')
+      expect(globalMounts).toBe(1)
 
       navigate('/')
       navigate('/watch?v=b')
 
-      expect(globalMounts).toBe(1)
+      expect(globalMounts).toBe(3)
       expect(globalNavigations).toBe(3)
     })
 
-    it('keeps trying inside the app until they are ready', async () => {
+    it('keeps trying inside the app until they are ready, then stops', async () => {
       globalReady = false
       start('/')
       expect(globalMounts).toBe(1)
@@ -424,6 +425,35 @@ describe('router', () => {
 
       $('ytd-app').append(document.createElement('div'))
       await flushMutations()
+      expect(globalMounts).toBe(2)
+    })
+
+    it.each(['#content', '#masthead-container'])(
+      'retries when YouTube adds an anchor under %s',
+      async (container) => {
+        document.body.innerHTML =
+          '<ytd-app><div id="content"><div id="masthead-container"></div><div id="page-manager"></div></div></ytd-app>'
+        globalReady = false
+        start('/')
+
+        globalReady = true
+        $(container).append(document.createElement('div'))
+        await flushMutations()
+
+        expect(globalMounts).toBe(2)
+      },
+    )
+
+    it('does not retry on changes deep inside the app or the page', async () => {
+      document.body.innerHTML =
+        '<ytd-app><div id="content"><div id="masthead-container"></div><div id="page-manager"><div id="deep"></div></div></div></ytd-app>'
+      globalReady = false
+      start('/')
+
+      $('#deep').append(document.createElement('div'))
+      $('#masthead-container').append(document.createElement('div'))
+      await flushMutations()
+
       expect(globalMounts).toBe(2)
     })
 

@@ -129,6 +129,8 @@ export const SELECTOR_META = {
   'player.settingsAnnotationsItem': { routes: ['watch'], auth: 'public', required: false, parent: 'player.settingsMenuList' },
   'player.settingsStableVolumeItem': { routes: ['watch'], auth: 'public', required: false, parent: 'player.settingsMenuList' },
   'player.settingsAmbientItem': { routes: ['watch'], auth: 'public', required: false, parent: 'player.settingsMenuList' },
+  'router.appContent': { routes: ['all'], auth: 'public', required: true, parent: 'player.app' },
+  'router.mastheadContainer': { routes: ['all'], auth: 'public', required: true, parent: 'router.appContent' },
   'router.pageManager': { routes: ['all'], auth: 'public', required: true },
   'router.resultsPage': { routes: ['results'], auth: 'public', required: true, parent: 'router.pageManager' },
   'router.subscriptionsPage': { routes: ['subscriptions'], auth: 'logged-in', required: true, parent: 'router.pageManager' },

@@ -202,14 +202,27 @@ describe.each(['logged-in', 'logged-out'] as const)('header, %s', (auth) => {
     expect(hooked('create')).toHaveLength(auth === 'logged-in' ? 1 : 0)
   })
 
-  it('attaches a #center rendered after the mount on the next mount', () => {
+  it('attaches a #center rendered after the mount, without another mount', async () => {
     const renderCenter = detach('#center')
     mount()
-    renderCenter()
 
-    mount()
+    await afterMutations(document.body, renderCenter)
 
     expect(hooked('search-row')).toHaveLength(1)
+  })
+
+  it('attaches #center and #end both rendered after the mount', async () => {
+    const renderCenter = detach('#center')
+    const renderEnd = detach('#end')
+    mount()
+
+    await afterMutations(document.body, () => {
+      renderCenter()
+      renderEnd()
+    })
+
+    expect(hooked('search-row')).toHaveLength(1)
+    expect(hooked('create')).toHaveLength(auth === 'logged-in' ? 1 : 0)
   })
 
   it.each(['ytd-masthead', 'yt-searchbox'])(

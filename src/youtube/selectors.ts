@@ -287,6 +287,8 @@ export const SELECTORS = {
     '.ytp-menuitem:has(path[d^="M12 .99C5.92"])',
   ],
   'player.settingsAmbientItem': ['.ytp-menuitem:has(path[d^="M12 .5C11.73"])'],
+  'router.appContent': ['ytd-app > #content', '#content.ytd-app'],
+  'router.mastheadContainer': ['#masthead-container'],
   'router.pageManager': ['ytd-page-manager#page-manager', '#page-manager'],
   'router.resultsPage': ['ytd-search'],
   'router.subscriptionsPage': ['ytd-browse[page-subtype="subscriptions"]'],

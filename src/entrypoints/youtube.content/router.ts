@@ -34,32 +34,47 @@ function observePageManager(observer: MutationObserver, pageManager: Element) {
     )
 }
 
-function retryOnAppMutations(
-  attempt: () => boolean,
-  signal: AbortSignal,
-): void {
+function retryOnAppAnchors(attempt: () => boolean, signal: AbortSignal): void {
   if (attempt()) return
 
   const app = q('player.app', document, PROBE)
-  if (app) {
-    observeUntil(
-      (observer) => observer.observe(app, { childList: true, subtree: true }),
-      attempt,
-      signal,
-    )
-  } else if (document.readyState === 'loading') {
-    document.addEventListener(
-      'DOMContentLoaded',
-      () => retryOnAppMutations(attempt, signal),
-      { once: true, signal },
-    )
+  if (!app) {
+    if (document.readyState === 'loading') {
+      document.addEventListener(
+        'DOMContentLoaded',
+        () => retryOnAppAnchors(attempt, signal),
+        { once: true, signal },
+      )
+    }
+    return
   }
+
+  let watcher: MutationObserver
+  const watchContainers = () =>
+    [
+      app,
+      q('router.appContent', app, PROBE),
+      q('router.mastheadContainer', app, PROBE),
+    ].forEach((container) => container && watcher.observe(container, { childList: true }))
+
+  observeUntil(
+    (observer) => {
+      watcher = observer
+      watchContainers()
+    },
+    () => {
+      if (attempt()) return true
+      watchContainers()
+      return false
+    },
+    signal,
+  )
 }
 
 function retryOnPageChanges(attempt: () => boolean, signal: AbortSignal): void {
   const pageManager = q('router.pageManager', document, PROBE)
   if (!pageManager) {
-    retryOnAppMutations(attempt, signal)
+    retryOnAppAnchors(attempt, signal)
     return
   }
   if (attempt()) return
@@ -115,6 +130,11 @@ export function startRouter(
       (feature) => !mountSafely(feature, scope.signal, 'other'),
     )
     return pendingGlobals.length === 0
+  }
+
+  function remountGlobals(): void {
+    pendingGlobals = globalFeatures
+    mountGlobals()
   }
 
   function handlePage(clearsSelectedCollection: boolean): void {
@@ -186,7 +206,7 @@ export function startRouter(
 
   let isFirstEvent = true
   function handleNavigation(event: NavigationEvent): void {
-    if (!isFirstEvent && pendingGlobals.length > 0) mountGlobals()
+    if (!isFirstEvent) remountGlobals()
     isFirstEvent = false
 
     if (!event.isRefresh && event.url === activeUrl) {
@@ -212,7 +232,7 @@ export function startRouter(
     }
   }
 
-  retryOnAppMutations(mountGlobals, scope.signal)
+  retryOnAppAnchors(mountGlobals, scope.signal)
   observeNavigation((event) => {
     try {
       handleNavigation(event)
