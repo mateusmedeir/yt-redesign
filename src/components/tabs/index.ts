@@ -1,10 +1,9 @@
 import { createHtmlElement } from '../../utils/dom'
 
-export interface TabOption {
+interface TabOption {
   label: string
   value: string
   checked?: boolean
-  onClick?: (event: MouseEvent) => void
 }
 
 export function selectTab(root: ParentNode, value: string): void {
@@ -29,14 +28,8 @@ export function createTabs({
     tabOptionInput.type = 'radio'
     tabOptionInput.name = name
     tabOptionInput.value = option.value
-    Object.assign(tabOptionInput, { 'data-label': option.label })
     tabOptionInput.checked = !!option.checked
     tabOption.appendChild(tabOptionInput)
-    tabOptionInput.onclick = (event) => {
-      if (option.onClick) {
-        option.onClick(event)
-      }
-    }
 
     const tabOptionSpan = document.createElement('span')
     tabOptionSpan.textContent = option.label

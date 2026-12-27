@@ -28,7 +28,28 @@ function loadFixture(auth: Auth): void {
 }
 
 const container = () => $('#sections')
-const collapsible = (name: string) => $(`[data-ytr-collapsible="${name}"]`)
+const COLLAPSIBLE_TITLES = {
+  explore: 'Explore',
+  collections: 'Collections',
+  subscriptions: 'Subscriptions',
+}
+const collapsibles = () => $$('.ytr-collapsible')
+const collapsibleName = (element: Element) =>
+  Object.entries(COLLAPSIBLE_TITLES).find(
+    ([, title]) =>
+      element.querySelector('.ytr-endpoint')?.textContent === title,
+  )?.[0]
+const collapsiblesNamed = (name: string) =>
+  collapsibles().filter((element) => collapsibleName(element) === name)
+const collapsible = (name: string) => {
+  const [found] = collapsiblesNamed(name)
+  if (!found) throw new Error(`No ${name} collapsible`)
+  return found
+}
+const isHookedNative = (native: Element) =>
+  native.querySelector('[data-ytr-native-collapsible-header]') !== null
+const natives = () =>
+  $$('ytd-guide-collapsible-section-entry-renderer').filter(isHookedNative)
 const chevron = (name: string) =>
   collapsible(name).querySelector<HTMLButtonElement>(
     '.ytr-collapsible__toggle',
@@ -63,8 +84,9 @@ const explorePosition = () => {
   const primary = section('primary').querySelector('#items')!
   return Array.from(primary.children).map(
     (child) =>
-      (child as HTMLElement).dataset.ytrCollapsible ??
-      child.querySelector('a')!.title,
+      (child.classList.contains('ytr-collapsible')
+        ? collapsibleName(child)
+        : undefined) ?? child.querySelector('a')!.title,
   )
 }
 
@@ -94,9 +116,9 @@ describe('sidebar, signed in', () => {
     expect(
       Array.from(
         section('subscriptions').querySelectorAll<HTMLElement>(
-          '[data-ytr-collapsible]',
+          '.ytr-collapsible',
         ),
-      ).map((el) => el.dataset.ytrCollapsible),
+      ).map(collapsibleName),
     ).toEqual(['collections', 'subscriptions'])
     expect(headerOf('explore').textContent).toBe('Explore')
     expect(headerOf('subscriptions').textContent).toBe('Subscriptions')
@@ -303,7 +325,7 @@ describe('sidebar, signed in', () => {
     refreshCollections()
     const list = $('.ytr-collapsible__content .yt-collections__content')
 
-    expect(list.closest('[data-ytr-collapsible]')).toBe(
+    expect(list.closest('.ytr-collapsible')).toBe(
       collapsible('collections'),
     )
     expect(list.querySelector('a[collection="Gaming"]')).not.toBeNull()
@@ -388,7 +410,7 @@ describe('sidebar, signed in', () => {
     mount()
     await mounted()
 
-    expect($$('[data-ytr-collapsible]')).toHaveLength(3)
+    expect(collapsibles()).toHaveLength(3)
     chevron('explore').click()
     expect(isOpen('explore')).toBe(true)
   })
@@ -406,7 +428,7 @@ describe('sidebar, signed in', () => {
 
     controller = new AbortController()
     await mounted()
-    expect($$('[data-ytr-collapsible]')).toHaveLength(3)
+    expect(collapsibles()).toHaveLength(3)
   })
 
   it('does nothing when aborted before the stored state is read', async () => {
@@ -424,7 +446,7 @@ describe('sidebar, signed in', () => {
     mount()
 
     expect(explore.hasAttribute('data-ytr-hidden')).toBe(true)
-    expect($$('[data-ytr-collapsible]')).toHaveLength(0)
+    expect(collapsibles()).toHaveLength(0)
     await mounted()
     expect(explore.hasAttribute('data-ytr-hidden')).toBe(true)
   })
@@ -474,8 +496,8 @@ describe('sidebar, signed in', () => {
       )
 
       expect(
-        $$('[data-ytr-collapsible]')
-          .map((el) => el.dataset.ytrCollapsible)
+        collapsibles()
+          .map(collapsibleName)
           .sort(),
       ).toEqual(['collections', 'explore', 'subscriptions'])
       expect(explorePosition()).toEqual(['Home', 'Shorts', 'explore'])
@@ -536,7 +558,7 @@ describe('sidebar, signed in', () => {
 
     await mounted()
 
-    expect($$('[data-ytr-collapsible]').map((el) => el.dataset.ytrCollapsible))
+    expect(collapsibles().map(collapsibleName))
       .toEqual(['collections', 'subscriptions'])
     $$('ytd-guide-section-renderer').forEach((el) =>
       expect(el.hasAttribute('data-ytr-hidden')).toBe(false),
@@ -567,7 +589,7 @@ describe('sidebar, signed in', () => {
     await mounted()
 
     expect(oldMarkup()).toBe(markup)
-    expect($$('[data-ytr-collapsible]')).toHaveLength(3)
+    expect(collapsibles()).toHaveLength(3)
   })
 
   it('keeps showing re-rendered channels and keeps the new native header hidden', async () => {
@@ -598,7 +620,7 @@ describe('sidebar, signed in', () => {
       WAIT,
     )
     mount()
-    expect($$('[data-ytr-collapsible]')).toHaveLength(3)
+    expect(collapsibles()).toHaveLength(3)
     expect(
       collapsible('subscriptions').querySelector('a[title="Channel New"]'),
     ).not.toBeNull()
@@ -609,13 +631,13 @@ describe('sidebar, signed in', () => {
     const next = late.nextSibling
     late.remove()
     await mounted()
-    expect($$('[data-ytr-collapsible]')).toHaveLength(1)
+    expect(collapsibles()).toHaveLength(1)
 
     await afterMutations(container(), () =>
       container().insertBefore(late, next),
     )
 
-    expect($$('[data-ytr-collapsible]')).toHaveLength(3)
+    expect(collapsibles()).toHaveLength(3)
   })
 
   it('rebuilds when YouTube replaces the guide inside the drawer', async () => {
@@ -626,7 +648,7 @@ describe('sidebar, signed in', () => {
     $('ytd-guide-renderer').outerHTML = markup
     await mounted()
 
-    expect($$('[data-ytr-collapsible]')).toHaveLength(3)
+    expect(collapsibles()).toHaveLength(3)
   })
 
   it('keeps one live session across two rebuilds, and abort cleans everything', async () => {
@@ -662,7 +684,7 @@ describe('sidebar, signed in', () => {
       stale.map((header) => header.hasAttribute('data-ytr-hidden')),
     ).toEqual([false, false])
     detached.forEach(({ guide }) => {
-      expect(guide.querySelector('[data-ytr-collapsible]')).toBeNull()
+      expect(guide.querySelector('.ytr-collapsible')).toBeNull()
       expect(guide.querySelector('[data-ytr-section]')).toBeNull()
     })
 
@@ -689,7 +711,7 @@ describe('sidebar, signed in', () => {
 
     sections.innerHTML = markup
     await vi.waitFor(
-      () => expect($$('[data-ytr-collapsible]')).toHaveLength(3),
+      () => expect(collapsibles()).toHaveLength(3),
       WAIT,
     )
     expect(disconnect).toHaveBeenCalled()
@@ -707,7 +729,7 @@ describe('sidebar, signed in', () => {
       sections.innerHTML = markup
     })
 
-    expect($$('[data-ytr-collapsible]')).toHaveLength(0)
+    expect(collapsibles()).toHaveLength(0)
     expect(container().hasAttribute('data-ytr-sidebar')).toBe(false)
   })
 })
@@ -807,7 +829,7 @@ describe('sidebar, signed out', () => {
   it('builds only Explore after Shorts and keeps the native entries visible', async () => {
     await mounted()
 
-    expect($$('[data-ytr-collapsible]')).toEqual([collapsible('explore')])
+    expect(collapsibles()).toEqual([collapsible('explore')])
     expect(
       collapsible('explore').previousElementSibling!.querySelector('a')!.title,
     ).toBe('Shorts')
@@ -863,8 +885,9 @@ describe('sidebar, single-section layout', () => {
     Array.from(
       $('#sections #items').children,
       (child) =>
-        (child as HTMLElement).dataset.ytrCollapsible ??
-        child.querySelector('a')!.title,
+        (child.classList.contains('ytr-collapsible')
+          ? collapsibleName(child)
+          : undefined) ?? child.querySelector('a')!.title,
     )
   const subscriptionsItem = () =>
     link('/feed/subscriptions').closest('#items > *')!
@@ -903,14 +926,14 @@ describe('sidebar, single-section layout', () => {
     it('leaves the native sections visible and unmarked, channels included', async () => {
       await mounted()
 
-      $$('#sections #items > :not([data-ytr-collapsible])').forEach((item) => {
+      $$('#sections #items > :not(.ytr-collapsible)').forEach((item) => {
         expect(hidden(item)).toBe(false)
         expect(item.hasAttribute('data-ytr-section')).toBe(false)
       })
       expect(container().hasAttribute('data-ytr-sidebar')).toBe(false)
       expect($$('[data-ytr-hidden]')).toHaveLength(0)
       expect($$('a[href^="/@channel-"]')).toHaveLength(7)
-      expect($$('[data-ytr-collapsible]')).toEqual([collapsible('collections')])
+      expect(collapsibles()).toEqual([collapsible('collections')])
     })
 
     it('anchors on the link, whatever element holds it', async () => {
@@ -980,7 +1003,7 @@ describe('sidebar, single-section layout', () => {
       await untilEarlierStorageReadsResolve()
 
       expect(document.body.innerHTML).toBe(html)
-      expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(1)
+      expect(collapsiblesNamed('collections')).toHaveLength(1)
     })
 
     it('builds Collections again when YouTube drops it from the guide', async () => {
@@ -990,7 +1013,7 @@ describe('sidebar, single-section layout', () => {
       await afterMutations(container(), () => dropped.remove())
 
       await vi.waitFor(
-        () => expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(1),
+        () => expect(collapsiblesNamed('collections')).toHaveLength(1),
         WAIT,
       )
       expect(collapsible('collections')).not.toBe(dropped)
@@ -1011,7 +1034,7 @@ describe('sidebar, single-section layout', () => {
         () => expect(collapsible('collections')).not.toBe(stale),
         WAIT,
       )
-      expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(1)
+      expect(collapsiblesNamed('collections')).toHaveLength(1)
       expect(collapsible('collections').nextElementSibling).toBe(
         subscriptionsItem(),
       )
@@ -1092,14 +1115,12 @@ describe('sidebar, single-section layout', () => {
         'data-ytr-native-collapsible-toggle',
         'data-ytr-native-collapsible-items',
       ]
-      const natives = () => $$('[data-ytr-native-collapsible]')
       const hookedParts = (native: Element) =>
         PART_HOOKS.filter((hook) => native.querySelector(`[${hook}]`))
 
       it('hooks every part of You, Subscriptions and More, and Show more', async () => {
         await mounted()
 
-        expect(container().hasAttribute('data-ytr-single-section-sidebar')).toBe(true)
         expect(natives()).toHaveLength(3)
         natives().forEach((native) =>
           expect(hookedParts(native)).toEqual(PART_HOOKS),
@@ -1204,7 +1225,7 @@ describe('sidebar, single-section layout', () => {
 
         expect(natives()).toHaveLength(2)
         const broken = $$('ytd-guide-collapsible-section-entry-renderer').find(
-          (native) => !native.hasAttribute('data-ytr-native-collapsible'),
+          (native) => !isHookedNative(native),
         )!
         expect(collectHookNames('data-ytr-', broken)).toEqual([])
       })
@@ -1235,7 +1256,7 @@ describe('sidebar, single-section layout', () => {
 
         await vi.waitFor(() => expect(natives()).toHaveLength(2), WAIT)
         expect(collectHookNames('data-ytr-native', broken)).toEqual([])
-        expect(broken.hasAttribute('data-ytr-native-collapsible')).toBe(false)
+        expect(isHookedNative(broken)).toBe(false)
       })
 
       it('hooks a collapsible YouTube renders later', async () => {
@@ -1264,7 +1285,7 @@ describe('sidebar, single-section layout', () => {
             expect(container().hasAttribute('data-ytr-sidebar')).toBe(true),
           WAIT,
         )
-        expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(0)
+        expect(collapsiblesNamed('collections')).toHaveLength(0)
         await afterMutations(container(), () =>
           container().append(...rest),
         )
@@ -1274,7 +1295,7 @@ describe('sidebar, single-section layout', () => {
             expect($$('[data-ytr-section]').length).toBeGreaterThan(1),
           WAIT,
         )
-        expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(
+        expect(collapsiblesNamed('collections')).toHaveLength(
           auth === 'logged-in' ? 1 : 0,
         )
         expect(container().hasAttribute('data-ytr-sidebar')).toBe(true)
@@ -1290,7 +1311,7 @@ describe('sidebar, single-section layout', () => {
       await untilEarlierStorageReadsResolve()
       mount()
 
-      expect($$('[data-ytr-native-collapsible]')).toHaveLength(1)
+      expect(natives()).toHaveLength(1)
 
       controller.abort()
 

@@ -24,13 +24,18 @@ export function setHook(
   }
 }
 
-export function removeHooks(
+export function removeHook(
+  element: Element | null,
+  hook: HookAttribute,
+): void {
+  element?.removeAttribute(hook)
+}
+
+export function removeHooksWithin(
   root: ParentNode,
   hooks: Readonly<Record<string, HookAttribute>>,
 ): void {
   Object.values(hooks).forEach((hook) => {
-    queryHookAll(hook, root).forEach((element) =>
-      element.removeAttribute(hook),
-    )
+    queryHookAll(hook, root).forEach((element) => removeHook(element, hook))
   })
 }

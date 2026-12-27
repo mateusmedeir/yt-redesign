@@ -1,4 +1,4 @@
-import { removeHooks, setHook, type HookAttribute } from '../../utils/hooks'
+import { removeHooksWithin, setHook, type HookAttribute } from '../../utils/hooks'
 import {
   hasAddedNodes,
   observeAncestors,
@@ -113,7 +113,7 @@ function startSession(
     scope.signal,
   )
   scope.cleanups.push(() => {
-    removeHooks(browse, HOOKS)
+    removeHooksWithin(browse, HOOKS)
     if (current === session) current = null
   })
   return session

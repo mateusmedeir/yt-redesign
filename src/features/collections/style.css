@@ -18,36 +18,6 @@ ytd-browse[page-subtype="subscriptions-channels"]:not(:has(.ytr-channel-collecti
     padding-top: 40px;
 }
 
-.yt-collections__dialog {
-    border-radius: 8px;
-    font-size: 18px;
-    color: rgb(var(--ytr-foreground));
-    background-color: var(--ytr-foreground-color);
-    border: none;
-}
-
-.yt-collections__dialog[open] {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-}
-
-.yt-collections__button {
-    display: flex;
-    color: rgb(var(--ytr-foreground));
-    background-color: var(--ytr-foreground-color);
-
-    width: fit-content;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 16px;
-    border-radius: 23.15px;
-}
-
-.yt-collections__form-channels {
-    max-height: 200px;
-    overflow-y: scroll;
-}
 ytd-browse[page-subtype="subscriptions-channels"] ytd-section-list-renderer[is-constrained-list][responsive-sizing=STANDARD] {
     max-width: 100% !important;
     max-width: -moz-available !important;

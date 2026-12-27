@@ -1,10 +1,9 @@
-import { type HookAttribute, removeHooks, setHook } from '../../utils/hooks'
+import { type HookAttribute, removeHooksWithin, setHook } from '../../utils/hooks'
 import { observeMutations } from '../../utils/observe'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q, qAll, type SelectorKey } from '../../youtube/selectors'
 
 const POPUP_HOOKS = {
-  popup: 'data-ytr-rail-popup',
   sheet: 'data-ytr-rail-popup-sheet',
   layout: 'data-ytr-rail-popup-layout',
   layoutPart: 'data-ytr-rail-popup-layout-part',
@@ -63,15 +62,13 @@ function isFullyHidden(popup: Element): boolean {
 }
 
 function hookPopup(popup: Element): void {
-  setHook(popup, POPUP_HOOKS.popup)
   PARTS.forEach(([key, hook]) =>
     qAll(key, popup, PROBE).forEach((element) => setHook(element, hook)),
   )
 }
 
 function unhookPopup(popup: Element): void {
-  removeHooks(popup, POPUP_HOOKS)
-  popup.removeAttribute(POPUP_HOOKS.popup)
+  removeHooksWithin(popup, POPUP_HOOKS)
 }
 
 export function watchRailPopups(

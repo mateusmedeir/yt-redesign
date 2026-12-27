@@ -1,4 +1,4 @@
-import { removeHooks, setHook } from '../../utils/hooks'
+import { removeHooksWithin, setHook } from '../../utils/hooks'
 import { observeUntil } from '../../utils/observe'
 import { createScope } from '../../utils/scope'
 import {
@@ -123,7 +123,7 @@ function createSession(masthead: Element, mountSignal: AbortSignal): Session {
 
   scope.cleanups.push(() => {
     session.keepInSync.disconnect()
-    removeHooks(masthead, HOOKS)
+    removeHooksWithin(masthead, HOOKS)
     if (current === session) current = null
   })
 

@@ -38,7 +38,7 @@ type LegacyOwnClass =
   | 'yt-results-filters'
   | 'secondary__tabs'
 
-export type OwnClass = `ytr-${string}` | LegacyOwnClass
+type OwnClass = `ytr-${string}` | LegacyOwnClass
 
 function ownSelector(className: OwnClass): string {
   return `.${CSS.escape(className)}`

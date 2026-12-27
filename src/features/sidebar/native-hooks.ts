@@ -1,8 +1,7 @@
-import { type HookAttribute, removeHooks, setHook } from '../../utils/hooks'
+import { type HookAttribute, removeHooksWithin, setHook } from '../../utils/hooks'
 import { PROBE, q, qAll, type SelectorKey } from '../../youtube/selectors'
 
 const SINGLE_SECTION_HOOKS = {
-  sidebar: 'data-ytr-single-section-sidebar',
   entry: 'data-ytr-single-section-entry',
   entryLink: 'data-ytr-single-section-entry-link',
   entryContent: 'data-ytr-single-section-entry-content',
@@ -11,7 +10,6 @@ const SINGLE_SECTION_HOOKS = {
   entryDecoration: 'data-ytr-single-section-entry-decoration',
   itemsWrapper: 'data-ytr-native-collapsible-wrapper',
   toggleIcon: 'data-ytr-native-collapsible-toggle-icon',
-  collapsible: 'data-ytr-native-collapsible',
   header: 'data-ytr-native-collapsible-header',
   headerEntry: 'data-ytr-native-collapsible-entry',
   toggle: 'data-ytr-native-collapsible-toggle',
@@ -20,7 +18,6 @@ const SINGLE_SECTION_HOOKS = {
 } as const satisfies Record<string, HookAttribute>
 
 const RAIL_MINI_GUIDE_HOOKS = {
-  guide: 'data-ytr-rail-mini-guide',
   entry: 'data-ytr-rail-mini-entry',
   entryLink: 'data-ytr-rail-mini-entry-link',
   entryDecoration: 'data-ytr-rail-mini-entry-decoration',
@@ -56,13 +53,10 @@ function resolveCollapsible(collapsible: Element) {
 }
 
 function clearCollapsible(collapsible: Element): void {
-  removeHooks(collapsible, SINGLE_SECTION_HOOKS)
-  collapsible.removeAttribute(SINGLE_SECTION_HOOKS.collapsible)
+  removeHooksWithin(collapsible, SINGLE_SECTION_HOOKS)
 }
 
 export function hookSingleSectionSidebar(container: Element): void {
-  setHook(container, SINGLE_SECTION_HOOKS.sidebar)
-
   const leftNative = new Set<Element>()
   qAll('aside.collapsibleSection', container, PROBE).forEach((collapsible) => {
     const parts = resolveCollapsible(collapsible)
@@ -74,7 +68,6 @@ export function hookSingleSectionSidebar(container: Element): void {
       return
     }
 
-    setHook(collapsible, SINGLE_SECTION_HOOKS.collapsible)
     setHook(parts.header, SINGLE_SECTION_HOOKS.header)
     setHook(parts.headerEntry, SINGLE_SECTION_HOOKS.headerEntry)
     setHook(parts.toggle, SINGLE_SECTION_HOOKS.toggle)
@@ -90,12 +83,10 @@ export function hookSingleSectionSidebar(container: Element): void {
 }
 
 export function unhookSingleSectionSidebar(container: Element): void {
-  removeHooks(container, SINGLE_SECTION_HOOKS)
-  container.removeAttribute(SINGLE_SECTION_HOOKS.sidebar)
+  removeHooksWithin(container, SINGLE_SECTION_HOOKS)
 }
 
 export function hookRailMiniGuide(miniGuide: Element): void {
-  setHook(miniGuide, RAIL_MINI_GUIDE_HOOKS.guide)
   qAll('aside.miniGuideEntry', miniGuide, PROBE).forEach((entry) => {
     setHook(entry, RAIL_MINI_GUIDE_HOOKS.entry)
     setHook(
@@ -116,6 +107,5 @@ export function hookRailMiniGuide(miniGuide: Element): void {
 }
 
 export function unhookRailMiniGuide(miniGuide: Element): void {
-  removeHooks(miniGuide, RAIL_MINI_GUIDE_HOOKS)
-  miniGuide.removeAttribute(RAIL_MINI_GUIDE_HOOKS.guide)
+  removeHooksWithin(miniGuide, RAIL_MINI_GUIDE_HOOKS)
 }

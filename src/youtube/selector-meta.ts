@@ -1,15 +1,9 @@
+import type { PageRoute } from './routes'
 import { PROBE, qAll, type SelectorKey } from './selectors'
 
-export type SelectorRoute =
-  | 'all'
-  | 'home'
-  | 'watch'
-  | 'results'
-  | 'subscriptions'
-  | 'collections'
-  | 'channel'
+export type SelectorRoute = PageRoute | 'all' | 'home'
 
-export type SelectorAuth = 'public' | 'logged-in'
+type SelectorAuth = 'public' | 'logged-in'
 
 export interface SelectorMeta {
   readonly routes: readonly SelectorRoute[]
@@ -80,7 +74,6 @@ export const SELECTOR_META = {
   'aside.miniGuideEntry': { routes: ['all'], auth: 'public', required: false, parent: 'aside.miniGuide' },
   'aside.miniGuideEntryFeedback': { routes: ['all'], auth: 'public', required: false, parent: 'aside.miniGuideEntry' },
   'aside.miniGuideEntryRim': { routes: ['all'], auth: 'public', required: false, parent: 'aside.miniGuideEntry' },
-  'aside.expanderLink': { routes: ['all'], auth: 'logged-in', required: false },
   'aside.exploreAnchor': { routes: ['all'], auth: 'public', required: false },
   'aside.moreFromYouTubeAnchor': { routes: ['all'], auth: 'public', required: false },
   'watch.metadata': { routes: ['watch'], auth: 'public', required: true },

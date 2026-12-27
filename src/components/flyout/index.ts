@@ -1,6 +1,5 @@
 import { createHtmlElement, isShortcutIgnored } from '../../utils/dom'
 import { createDomId } from '../../utils/dom-id'
-import { setHook } from '../../utils/hooks'
 
 const CLOSE_DELAY_MS = 250
 const OFFSET_PX = 8
@@ -46,7 +45,6 @@ function createPanel(options: FlyoutOptions): {
 } {
   const panel = createHtmlElement('div', 'ytr-flyout')
   panel.id = createDomId('flyout')
-  setHook(panel, 'data-ytr-flyout')
   panel.hidden = true
 
   const heading = createHtmlElement('h2', 'ytr-flyout__title')

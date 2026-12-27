@@ -1,3 +1,4 @@
+import * as v from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createButton } from '../../src/components/button'
@@ -26,6 +27,7 @@ describe('component class prefix', () => {
   it('prefixes every class emitted by Dialog and Form', () => {
     const form = createForm({
       fields: [createInput({ label: 'Name', name: 'name' })],
+      schema: v.object({}),
       onSubmit: () => {},
     })
     const dialog = createDialog({
@@ -89,7 +91,7 @@ describe('component class prefix', () => {
       signal: new AbortController().signal,
     })
 
-    expect(unprefixedClasses(document.querySelector('[data-ytr-flyout]')!)).toEqual([])
+    expect(unprefixedClasses(document.querySelector('.ytr-flyout')!)).toEqual([])
   })
 
   it('prefixes every class emitted by Collapsible and exposes its content wrapper by prefixed class', () => {

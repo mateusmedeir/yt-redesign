@@ -1,3 +1,4 @@
+import * as v from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createButton } from '../../src/components/button'
@@ -41,6 +42,7 @@ function createFormDialog(headerActions: HTMLElement[] = []) {
         { label: 'Channel A', value: 'Channel A', checked: true },
       ]),
     ],
+    schema: v.object({}),
     onSubmit: () => {},
   })
   return createDialog({
@@ -295,6 +297,7 @@ describe('buttons and dialogs', () => {
     it('keeps the dialog open and the typed value', () => {
       const form = createForm({
         fields: [createInput({ label: 'Name', name: 'name' })],
+        schema: v.object({}),
         onSubmit: () => {},
       })
       const dialog = createDialog({ content: form, onClose: () => form.reset() })
@@ -351,9 +354,9 @@ describe('buttons and dialogs', () => {
       const controller = new AbortController()
       const dialog = createDialog({
         content: document.createElement('p'),
-        isOpen: true,
         signal: controller.signal,
       })
+      dialog.showModal()
       expect(dialog.open).toBe(true)
 
       controller.abort()
@@ -367,20 +370,19 @@ describe('buttons and dialogs', () => {
       const removeListener = vi.spyOn(controller.signal, 'removeEventListener')
       const dialog = createDialog({
         content: document.createElement('p'),
-        isOpen: true,
         signal: controller.signal,
         onClose: () => dialog.remove(),
       })
+      dialog.showModal()
 
       dialog.close()
 
       expect(removeListener).toHaveBeenCalledWith('abort', expect.any(Function))
     })
 
-    it('neither attaches nor opens a dialog for an aborted signal', () => {
+    it('leaves a dialog detached and closed for an aborted signal', () => {
       const dialog = createDialog({
         content: document.createElement('p'),
-        isOpen: true,
         signal: AbortSignal.abort(),
       })
 

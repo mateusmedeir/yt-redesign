@@ -1,3 +1,10 @@
+export type PageRoute =
+  | 'results'
+  | 'watch'
+  | 'subscriptions'
+  | 'collections'
+  | 'channel'
+
 const CHANNEL_PATH = /^\/(@|channel\/|c\/|user\/)[^/]/
 
 export function isChannelPath(pathname: string): boolean {

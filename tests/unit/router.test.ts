@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { startRouter } from '../../src/entrypoints/youtube.content/router'
-import type { Feature, PageRoute } from '../../src/features/types'
+import type { Feature } from '../../src/features/types'
+import type { PageRoute } from '../../src/youtube/routes'
 import {
   notifyRouteRefresh,
   pageState,

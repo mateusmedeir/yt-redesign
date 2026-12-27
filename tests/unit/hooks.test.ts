@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import {
   queryHook,
   queryHookAll,
-  removeHooks,
+  removeHook,
+  removeHooksWithin,
   setHook,
 } from '../../src/utils/hooks'
 
@@ -47,12 +48,32 @@ describe('queryHook and queryHookAll', () => {
   })
 })
 
-describe('removeHooks', () => {
+describe('removeHook', () => {
+  it('removes the hook from the element and leaves other attributes', () => {
+    const element = document.createElement('div')
+    element.setAttribute('data-ytr-a', 'value')
+    element.setAttribute('data-keep', '')
+
+    removeHook(element, 'data-ytr-a')
+
+    expect(element.getAttributeNames()).toEqual(['data-keep'])
+  })
+
+  it('does nothing for a null element or a hook that is not set', () => {
+    const element = document.createElement('div')
+
+    expect(() => removeHook(null, 'data-ytr-a')).not.toThrow()
+    expect(() => removeHook(element, 'data-ytr-a')).not.toThrow()
+    expect(element.getAttributeNames()).toEqual([])
+  })
+})
+
+describe('removeHooksWithin', () => {
   it('strips every listed hook under the root and leaves other attributes', () => {
     document.body.innerHTML =
       '<div id="root"><i id="inside" data-ytr-a data-ytr-b data-keep></i><i data-ytr-a></i></div><i data-ytr-a id="outside"></i>'
 
-    removeHooks(document.getElementById('root')!, {
+    removeHooksWithin(document.getElementById('root')!, {
       a: 'data-ytr-a',
       b: 'data-ytr-b',
     })

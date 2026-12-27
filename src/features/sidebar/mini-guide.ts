@@ -2,7 +2,6 @@ import { createFlyout } from '../../components/flyout'
 import { translate } from '../../i18n'
 import { icons } from '../../utils/assets'
 import { createHtmlElement } from '../../utils/dom'
-import { setHook } from '../../utils/hooks'
 import { observeMutations, observeUntil } from '../../utils/observe'
 import { notifyRouteRefresh } from '../../utils/page-state'
 import { createScope, type Scope } from '../../utils/scope'
@@ -16,7 +15,7 @@ import { watchRailPopups } from './native-popup'
 
 const MASTHEAD_GAP_PX = 8
 
-export const MINI_COLLECTIONS_PLACEMENT: Placement = {
+const MINI_COLLECTIONS_PLACEMENT: Placement = {
   find: 'aside.miniGuideSubscriptionsLink',
   climbTo: 'aside.miniGuideItem',
   position: 'before',
@@ -100,7 +99,6 @@ function createRailEntry(
 ): { element: HTMLElement; anchor: HTMLAnchorElement; trigger: HTMLButtonElement } {
   const title = translate('collections')
   const element = createHtmlElement('div', 'ytr-mini-guide-entry')
-  setHook(element, 'data-ytr-mini-collections')
 
   const anchor = createEndpoint(
     '/feed/channels',

@@ -13,9 +13,9 @@ import { type ChannelData, collectionsState, isNameTaken } from './state'
 
 const MAX_COLLECTION_NAME_LENGTH = 100
 
-export type CollectionIntent = 'create' | 'update'
+type CollectionIntent = 'create' | 'update'
 
-export interface CollectionSubmission {
+interface CollectionSubmission {
   name: string
   rawName: string
   oldName: string

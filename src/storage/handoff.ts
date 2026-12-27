@@ -1,7 +1,7 @@
 import { logger } from '../utils/logger'
 import { createLazyItem } from './item'
 
-export interface CollectionsPageHandoff {
+interface CollectionsPageHandoff {
   collectionToEdit: string | null
 }
 

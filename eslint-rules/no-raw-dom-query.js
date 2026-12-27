@@ -1,3 +1,5 @@
+import { staticPropertyName } from './ast.js'
+
 const MESSAGE =
   'Do not call raw DOM query methods here. Use q()/qAll()/matches() for YouTube, queryOwn()/findClosestOwn() for own nodes, or queryHook()/queryHookAll() for data-ytr-* hooks.'
 
@@ -13,15 +15,8 @@ const BANNED_METHODS = new Set([
   'getElementsByName',
 ])
 
-function methodName({ callee }) {
-  if (callee.type !== 'MemberExpression') return null
-  const { property, computed } = callee
-  if (!computed) return property.name
-  if (property.type === 'Literal') return property.value
-  return property.type === 'TemplateLiteral' && !property.expressions.length
-    ? property.quasis[0].value.cooked
-    : null
-}
+const methodName = ({ callee }) =>
+  callee.type === 'MemberExpression' ? staticPropertyName(callee) : null
 
 export default {
   meta: {

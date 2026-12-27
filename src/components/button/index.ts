@@ -1,7 +1,7 @@
 import { redirectToEndpoint } from '../../features/sidebar/endpoint'
 import { createHtmlElement, createIconImage } from '../../utils/dom'
 
-export type ButtonVariant = '' | 'default' | 'primary' | 'accent' | 'ghost'
+type ButtonVariant = '' | 'default' | 'accent' | 'ghost'
 
 interface ButtonBaseOptions {
   iconColor?: 'white' | 'black'
@@ -16,14 +16,14 @@ interface ButtonBaseOptions {
   onclick?: ((event: MouseEvent) => void) | null
 }
 
-export interface TextButtonOptions extends ButtonBaseOptions {
+interface TextButtonOptions extends ButtonBaseOptions {
   text: string
   icon?: string | null
-  size?: 'medium' | 'small'
+  size?: never
   textSize?: 'medium' | 'small'
 }
 
-export interface IconButtonOptions extends ButtonBaseOptions {
+interface IconButtonOptions extends ButtonBaseOptions {
   size: 'icon'
   icon: string
   ariaLabel: string
@@ -31,7 +31,7 @@ export interface IconButtonOptions extends ButtonBaseOptions {
   textSize?: never
 }
 
-export type ButtonOptions = TextButtonOptions | IconButtonOptions
+type ButtonOptions = TextButtonOptions | IconButtonOptions
 
 export function createButton(options: ButtonOptions): HTMLButtonElement {
   const {

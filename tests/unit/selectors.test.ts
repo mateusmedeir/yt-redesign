@@ -155,7 +155,6 @@ describe('selector map', () => {
         'aside.youLink',
         'aside.reportHistoryLink',
         'aside.collapsibleEntry',
-        'aside.expanderLink',
       ] as SelectorKey[],
     ],
   ])(
@@ -380,6 +379,11 @@ describe('selector metadata', () => {
       ['collections', 'router'],
     ],
     ['channel/2026-12-26.html', 'channel' as const, ['channel']],
+    [
+      'results/2026-12-26.html',
+      'results' as const,
+      ['searchFilters', 'router'],
+    ],
   ])('resolves every required key of %s through its parents', (name, route, areas) => {
     document.body.innerHTML = readFixture(name)
 

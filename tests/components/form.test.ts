@@ -332,15 +332,6 @@ describe('field readers', () => {
     expect(tags.querySelector('.ytr-mult-select__input')!.hasAttribute('name')).toBe(false)
   })
 
-  it('does not parse the default value of a multi-select when reading it', () => {
-    const tags = createMultSelect('Tags', 'tags', 'Search', [
-      { label: 'Alpha', value: 'Alpha', checked: true },
-    ])
-    tags.setAttribute('data-default-value', '{not json')
-
-    expect(readFieldValue(tags)).toEqual(['Alpha'])
-  })
-
   it('reads an input as the text it holds', () => {
     const name = createInput({ label: 'Name', name: 'name', defaultValue: 'Gaming' })
 
@@ -440,24 +431,10 @@ describe('createForm onSubmit', () => {
   })
 })
 
-describe('createForm without validation', () => {
-  it('hands the submit event to onSubmit with the default prevented', () => {
-    const events: SubmitEvent[] = []
-    const form = createForm({
-      fields: [createInput({ label: 'Name', name: 'name' })],
-      onSubmit: (event) => events.push(event),
-    })
-    document.body.appendChild(form)
-
-    form.requestSubmit()
-
-    expect(events).toHaveLength(1)
-    expect(events[0]!.defaultPrevented).toBe(true)
-  })
-
+describe('createForm fields', () => {
   it('gives each form its own id and marks it novalidate', () => {
     const forms = [1, 2].map(() =>
-      createForm({ fields: [], onSubmit: () => {} }),
+      createForm({ fields: [], schema: v.object({}), onSubmit: () => {} }),
     )
 
     expect(new Set(forms.map((form) => form.id)).size).toBe(2)
@@ -470,7 +447,11 @@ describe('createForm without validation', () => {
       { label: 'Alpha', value: 'Alpha', checked: true },
       { label: 'Beta', value: 'Beta' },
     ])
-    const form = createForm({ fields: [name, tags], onSubmit: () => {} })
+    const form = createForm({
+      fields: [name, tags],
+      schema: v.object({}),
+      onSubmit: () => {},
+    })
     document.body.appendChild(form)
     const search = tags.querySelector<HTMLInputElement>('.ytr-mult-select__input')!
     const checked = () =>

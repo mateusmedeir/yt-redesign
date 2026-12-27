@@ -1,4 +1,4 @@
-import { type HookAttribute, setHook } from '../../utils/hooks'
+import { type HookAttribute, removeHook, setHook } from '../../utils/hooks'
 import { observeMutations } from '../../utils/observe'
 import { matches } from '../../youtube/selectors'
 
@@ -14,7 +14,7 @@ export function watchGuideCollapse(
       (matches('aside.drawerCollapsing', drawer) ||
         !matches('aside.drawerExpanded', drawer))
     if (collapsed) setHook(drawer, COLLAPSED_HOOK)
-    else drawer.removeAttribute(COLLAPSED_HOOK)
+    else removeHook(drawer, COLLAPSED_HOOK)
   }
 
   observeMutations(
@@ -28,7 +28,7 @@ export function watchGuideCollapse(
   )
   signal.addEventListener(
     'abort',
-    () => drawer.removeAttribute(COLLAPSED_HOOK),
+    () => removeHook(drawer, COLLAPSED_HOOK),
     { once: true },
   )
   sync()

@@ -3,10 +3,9 @@ import { createHtmlElement } from '../../utils/dom'
 import { createDomId } from '../../utils/dom-id'
 import { createButton } from '../button'
 
-export interface DialogOptions {
+interface DialogOptions {
   title?: string
   content: HTMLElement
-  isOpen?: boolean
   headerActions?: HTMLElement[]
   footerActions?: HTMLElement[]
   size?: 'regular' | 'compact'
@@ -68,7 +67,6 @@ function createDialogFooter(footerActions: HTMLElement[]): HTMLElement {
 export function createDialog({
   title = '',
   content,
-  isOpen = false,
   headerActions = [],
   footerActions = [],
   size = 'regular',
@@ -134,6 +132,5 @@ export function createDialog({
   }
 
   document.body.appendChild(dialog)
-  if (isOpen) dialog.showModal()
   return dialog
 }

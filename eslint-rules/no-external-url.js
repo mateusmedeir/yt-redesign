@@ -1,5 +1,6 @@
 // Part of the network gate (see eslint.config.js). A rule, not selectors: a
 // selector cannot follow a value down to where it starts.
+import { findVariable, nameOf, unwrapTS } from './ast.js'
 
 // `http://`, `https://` and protocol-relative `//`.
 const EXTERNAL = /^\s*(https?:)?\/\//i
@@ -43,12 +44,6 @@ function startsExternal(node) {
   }
 }
 
-const nameOf = (key) => key?.name ?? key?.value
-
-/** The value under any TypeScript wrapper: `as`, `satisfies`, `!`, `<T>`. */
-const unwrapTS = (node) =>
-  node?.type.startsWith('TS') ? unwrapTS(node.expression) : node
-
 /** `createElement('link')` and `createElementNS(namespace, 'use')`. */
 function createsHrefLoader(node) {
   const method = node.callee?.property?.name
@@ -60,14 +55,6 @@ function createsHrefLoader(node) {
         : undefined
 
   return typeof tag?.value === 'string' && HREF_LOADERS.test(tag.value)
-}
-
-function findVariable(scope, name) {
-  for (let current = scope; current; current = current.upper) {
-    const variable = current.set.get(name)
-    if (variable) return variable
-  }
-  return undefined
 }
 
 export default {
