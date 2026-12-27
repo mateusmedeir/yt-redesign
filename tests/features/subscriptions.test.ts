@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { collectionsState } from '../../src/features/collections/state'
 import subscriptionsFeature from '../../src/features/subscriptions'
@@ -6,10 +6,18 @@ import { loadChannelToCollectionsMap } from '../../src/features/subscriptions/ch
 import { subscriptionsPageHeader } from '../../src/features/subscriptions/header'
 import { subscriptionsVideos } from '../../src/features/subscriptions/videos'
 import { pageState } from '../../src/utils/page-state'
-import { loadPage, parseFixture } from '../page'
+import { loadPage, parseFixture, readSource } from '../page'
 import { afterMutations, WAIT } from '../wait'
 
 const SUBSCRIPTIONS_PAGE = parseFixture('subscriptions/2026-11-28.html')
+const FIXTURES = {
+  'subscriptions/2026-11-28.html': SUBSCRIPTIONS_PAGE,
+  'subscriptions/2026-12-26.html': parseFixture('subscriptions/2026-12-26.html'),
+  'channel/2026-12-26.html': parseFixture('channel/2026-12-26.html'),
+  'home/2026-12-26-logged-out.html': parseFixture('home/2026-12-26-logged-out.html'),
+}
+
+const cached = (name: keyof typeof FIXTURES) => FIXTURES[name]
 
 function loadFixture(): void {
   loadPage(SUBSCRIPTIONS_PAGE)
@@ -405,5 +413,120 @@ describe('subscriptions feature null safety and resilient observers', () => {
       },
       WAIT,
     )
+  })
+})
+
+describe('subscriptions feature on the 2026-12-26 logged-in markup', () => {
+  const card = (channel: string) =>
+    Array.from(document.querySelectorAll('ytd-rich-item-renderer')).filter(
+      (item) =>
+        item.querySelector(`a[href="/@${channel}"]`) !== null,
+    )
+
+  it('marks the cards of the channels in the collection, read from the byline link', () => {
+    loadPage(cached('subscriptions/2026-12-26.html'))
+    collectionsState.collections = {
+      Focus: {
+        'Channel B': { subscribers: '100K', img: '', url: '/@channel-b' },
+      },
+    }
+
+    expect(subscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
+
+    const selected = card('channel-b')
+    expect(selected.length).toBeGreaterThan(0)
+    selected.forEach((item) =>
+      expect(item.getAttribute('is-collection-selected')).toBe('true'),
+    )
+    const others = [...card('channel-a'), ...card('channel-c'), ...card('channel-d')]
+    expect(others.length).toBeGreaterThan(0)
+    others.forEach((item) =>
+      expect(item.getAttribute('is-collection-selected')).toBe('false'),
+    )
+  })
+})
+
+describe('subscriptions grid styles', () => {
+  const FEEDS = [
+    ['the 2026-11-28 markup', 'subscriptions/2026-11-28.html'],
+    ['the 2026-12-26 markup', 'channel/2026-12-26.html'],
+    ['the 2026-12-26 logged-in subscriptions markup', 'subscriptions/2026-12-26.html'],
+  ] as const
+  let stylesheet: HTMLStyleElement
+
+  beforeEach(() => {
+    stylesheet = document.createElement('style')
+    stylesheet.textContent = readSource('features/subscriptions/style.css')
+    document.head.appendChild(stylesheet)
+  })
+
+  afterEach(() => {
+    stylesheet.remove()
+  })
+
+  const display = (element: Element) => getComputedStyle(element).display
+  const marginLeft = (element: Element) => getComputedStyle(element).marginLeft
+
+  it.each(FEEDS)('removes the card margins on %s', (_name, fixture) => {
+    loadPage(cached(fixture))
+    const cards = Array.from(document.querySelectorAll('ytd-rich-item-renderer'))
+
+    expect(cards.length).toBeGreaterThan(0)
+    expect(cards.map(marginLeft)).toEqual(cards.map(() => '0px'))
+  })
+
+  it.each(FEEDS)('makes the cards fill their grid cell on %s', (_name, fixture) => {
+    loadPage(cached(fixture))
+    const cards = Array.from(document.querySelectorAll('ytd-rich-item-renderer'))
+
+    expect(cards.map((item) => getComputedStyle(item).width)).toEqual(
+      cards.map(() => '100%'),
+    )
+  })
+
+  it.each(FEEDS)('hides unselected cards on %s', (_name, fixture) => {
+    loadPage(cached(fixture))
+    const card = document.querySelector('ytd-rich-item-renderer')!
+
+    expect(display(card)).not.toBe('none')
+    card.setAttribute('is-collection-selected', 'false')
+    expect(display(card)).toBe('none')
+  })
+
+  it('leaves cards inside shelves alone', () => {
+    document.body.innerHTML =
+      '<ytd-rich-shelf-renderer><div id="contents" class="ytd-rich-shelf-renderer"><ytd-rich-item-renderer style="margin-left: 8px"></ytd-rich-item-renderer></div></ytd-rich-shelf-renderer>'
+
+    expect(marginLeft(document.querySelector('ytd-rich-item-renderer')!)).toBe(
+      '8px',
+    )
+  })
+
+  it.each([
+    'subscriptions/2026-11-28.html',
+    'subscriptions/2026-12-26.html',
+  ] as const)('hides the first section on the subscriptions feed %s', (fixture) => {
+    loadPage(cached(fixture))
+    const section = document.querySelector(
+      '#contents.ytd-rich-grid-renderer > ytd-rich-section-renderer',
+    )!
+
+    expect(display(section)).toBe('none')
+  })
+
+  it('keeps the first section visible on the home page', () => {
+    loadPage(cached('home/2026-12-26-logged-out.html'))
+    const section = document.querySelector('ytd-rich-section-renderer')!
+
+    expect(display(section)).not.toBe('none')
+  })
+
+  it('keeps the first section visible on a channel page', () => {
+    loadPage(cached('channel/2026-12-26.html'))
+    const grid = document.querySelector('#contents.ytd-rich-grid-renderer')!
+    const section = document.createElement('ytd-rich-section-renderer')
+    grid.prepend(section)
+
+    expect(display(section)).not.toBe('none')
   })
 })

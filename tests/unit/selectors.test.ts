@@ -21,10 +21,24 @@ const load = (name: string) => {
   document.body.innerHTML = readFixture(`home/${name}.html`)
 }
 
+const MINI_GUIDE_AREA = 'aside.miniGuide'
+
 const unresolved = (area: string) =>
   (Object.keys(SELECTORS) as SelectorKey[])
     .filter((key) => key.startsWith(area))
+    .filter((key) => area === MINI_GUIDE_AREA || !key.startsWith(MINI_GUIDE_AREA))
     .filter((key) => !q(key, document, PROBE))
+
+const playerMenuOnly: SelectorKey[] = [
+  'player.settingsSubmenuHeader',
+  'player.settingsSleepTimerItem',
+  'player.settingsSubtitlesItem',
+  'player.settingsSpeedItem',
+  'player.settingsQualityItem',
+  'player.settingsAudioTrackItem',
+  'player.settingsAnnotationsItem',
+  'player.settingsAmbientItem',
+]
 
 describe('selector map', () => {
   let warn: ReturnType<typeof vi.spyOn>
@@ -60,9 +74,9 @@ describe('selector map', () => {
 
   it('qAll() returns only the matches of the first entry that has any', () => {
     document.body.innerHTML = bothDrawers
-    expect(qAll('aside.drawer').map((el) => el.getAttribute('data-n'))).toEqual([
-      'new',
-    ])
+    expect(qAll('aside.drawer').map((el) => el.getAttribute('data-n'))).toEqual(
+      ['new'],
+    )
   })
 
   it('logs "[YTR] selector-miss <key>" at debug level on a miss', () => {
@@ -102,15 +116,114 @@ describe('selector map', () => {
     expect(keys.filter((key) => q(key, document, PROBE))).toEqual([])
   })
 
-  const signedInOnly: SelectorKey[] = ['aside.collapsibleSection']
+  const singleSectionOnly: SelectorKey[] = ['aside.singleSections']
+  const singleSectionLayers: SelectorKey[] = ['aside.entryLayers']
+  const transientOnly: SelectorKey[] = ['aside.drawerCollapsing']
+  const signedInOnly: SelectorKey[] = [
+    'aside.collapsibleSection',
+    'aside.collapsibleHeader',
+    'aside.collapsibleHeaderEntry',
+    'aside.collapsibleToggle',
+    'aside.collapsibleItems',
+    'aside.collapsibleItemsWrapper',
+    'aside.collapsibleToggleIcon',
+  ]
 
   it.each([
-    ['logged-in', [] as SelectorKey[]],
-    ['logged-out', signedInOnly],
-  ])('every aside.* key resolves on the %s fixture, except the expected', (name, absent) => {
-    load(`2026-11-28-${name}`)
+    ['logged-in', [...singleSectionOnly, ...singleSectionLayers, 'aside.entryRim']],
+    ['logged-out', [...singleSectionOnly, ...signedInOnly, ...singleSectionLayers]],
+  ])(
+    'every aside.* key resolves on the %s fixture, except the expected',
+    (name, absent) => {
+      load(`2026-11-28-${name}`)
 
-    expect(unresolved('aside.')).toEqual(absent)
+      expect(unresolved('aside.').sort()).toEqual(
+        [...absent, ...transientOnly].sort(),
+      )
+    },
+  )
+
+  it.each([
+    [
+      '2026-12-26-logged-in',
+      ['aside.sectionTitle', 'aside.reportHistoryLink'] as SelectorKey[],
+    ],
+    [
+      '2026-12-26-logged-out',
+      [
+        'aside.sectionTitle',
+        'aside.youLink',
+        'aside.reportHistoryLink',
+        'aside.collapsibleEntry',
+        'aside.expanderLink',
+      ] as SelectorKey[],
+    ],
+  ])(
+    'every aside.* key resolves on the single-section layout %s fixture, except the expected',
+    (name, absent) => {
+      load(name)
+
+      expect(unresolved('aside.').sort()).toEqual(
+        [...absent, ...transientOnly].sort(),
+      )
+    },
+  )
+
+  it.each(['2026-12-26-logged-in', '2026-12-26-logged-out'])(
+    'aside.shortsLink matches only Shorts on the %s fixture, not the More header',
+    (name) => {
+      load(name)
+
+      expect(
+        qAll('aside.shortsLink').map((link) => link.getAttribute('title')),
+      ).toEqual(['Shorts'])
+    },
+  )
+
+  it('every aside.miniGuide* key resolves on the mini guide fixtures, except the expected', () => {
+    const popupKeys = (Object.keys(SELECTORS) as SelectorKey[]).filter((key) =>
+      key.startsWith('aside.miniGuidePopup'),
+    )
+    load('2026-12-26-mini-guide-logged-in')
+    expect(unresolved(MINI_GUIDE_AREA)).toEqual([
+      'aside.miniGuideDrawerOpened',
+      'aside.miniGuideOpenPopup',
+      ...popupKeys,
+    ])
+
+    load('2026-12-26-mini-guide-flyout-logged-in')
+    expect(q('aside.miniGuideOpenPopup', document, PROBE)).not.toBeNull()
+    expect(unresolved('aside.miniGuidePopup')).toEqual([])
+  })
+
+  it.each([
+    ['2026-12-26-mini-guide-logged-in', true],
+    ['2026-12-26-logged-out', true],
+    ['2026-11-28-logged-in', false],
+    ['2026-11-28-logged-out', false],
+  ])('tells the rail from the classic mini guide on the %s fixture', (name, rail) => {
+    load(name)
+
+    expect(!!q('aside.miniGuideRail', document, PROBE)).toBe(rail)
+  })
+
+  it('finds the You link only in the signed-in mini guide', () => {
+    load('2026-12-26-mini-guide-logged-in')
+    expect(q('aside.miniGuideYouLink', document, PROBE)).not.toBeNull()
+
+    load('2026-12-26-logged-out')
+    expect(q('aside.miniGuideYouLink', document, PROBE)).toBeNull()
+  })
+
+  it.each([
+    ['2026-11-28-logged-in', false],
+    ['2026-11-28-logged-out', false],
+    ['2026-12-26-logged-in', true],
+    ['2026-12-26-logged-out', true],
+  ])('tells the single-section layout from the legacy one on the %s fixture', (name, singleSection) => {
+    load(name)
+
+    expect(matches('aside.singleSections', q('aside.sectionsContainer')!)).toBe(singleSection)
   })
 
   const insertedOnFocus: SelectorKey = 'header.searchInnerIcon'
@@ -121,26 +234,58 @@ describe('selector map', () => {
       [insertedOnFocus, 'header.createButton'] as SelectorKey[],
     ],
     ['2026-11-29-masthead-logged-in', [] as SelectorKey[]],
-  ])('every header.* key resolves on the %s fixture, except the expected', (name, absent) => {
-    load(name)
+  ])(
+    'every header.* key resolves on the %s fixture, except the expected',
+    (name, absent) => {
+      load(name)
 
-    expect(unresolved('header.')).toEqual(absent)
-  })
+      expect(unresolved('header.')).toEqual(absent)
+    },
+  )
 
   it.each([
     ['2026-11-28', ['watch.sponsorButton'] as SelectorKey[]],
     ['2026-11-29-logged-in', ['watch.infoTooltip'] as SelectorKey[]],
-  ])('every watch.* key resolves on the %s watch fixture, except the expected', (name, absent) => {
-    document.body.innerHTML = readFixture(`watch/${name}.html`)
+  ])(
+    'every watch.* key resolves on the %s watch fixture, except the expected',
+    (name, absent) => {
+      document.body.innerHTML = readFixture(`watch/${name}.html`)
 
-    expect(unresolved('watch.')).toEqual(absent)
-  })
+      expect(unresolved('watch.')).toEqual(absent)
+    },
+  )
 
-  it('every player.* key resolves on the player fixture with Settings open', () => {
-    document.body.innerHTML = readFixture('watch/2026-11-29-player.html')
+  it.each([
+    ['2026-12-13-player', playerMenuOnly],
+    ['2026-12-13-theater', playerMenuOnly],
+  ])(
+    'every player.* key resolves on the %s fixture, except the menu rows it does not open',
+    (name, absent) => {
+      document.body.innerHTML = readFixture(`watch/${name}.html`)
 
-    expect(unresolved('player.')).toEqual([])
-  })
+      expect(unresolved('player.')).toEqual(absent)
+    },
+  )
+
+  it.each([
+    ['en', ['player.settingsSubmenuHeader'] as SelectorKey[]],
+    [
+      'pt',
+      [
+        'player.settingsSubmenuHeader',
+        'player.settingsAnnotationsItem',
+      ] as SelectorKey[],
+    ],
+  ])(
+    'every player.settings* key resolves on the %s settings menu fixture, except the expected',
+    (locale, absent) => {
+      document.body.innerHTML = readFixture(
+        `watch/2026-12-13-settings-menu-${locale}.html`,
+      )
+
+      expect(unresolved('player.settings')).toEqual(absent)
+    },
+  )
 })
 
 const ALL_KEYS = Object.keys(SELECTORS) as SelectorKey[]
@@ -240,6 +385,62 @@ describe('selector metadata', () => {
 
     expect(requiredMisses(route, areas)).toEqual([])
   })
+
+  it.each([
+    [
+      'watch/2026-11-29-player.html',
+      [
+        'player.app',
+        'player.theaterFullBleed',
+        'player.cinematics',
+        'player.settingsSubmenuHeader',
+        'player.settingsAudioTrackItem',
+        'player.settingsAmbientItem',
+      ],
+    ],
+    ['watch/2026-12-13-player.html', playerMenuOnly],
+    ['watch/2026-12-13-theater.html', ['player.container', ...playerMenuOnly]],
+    [
+      'watch/2026-12-13-settings-menu-en.html',
+      [
+        'player.app',
+        'player.watchPage',
+        'player.primaryInner',
+        'player.host',
+        'player.theaterFullBleed',
+        'player.container',
+        'player.containerInner',
+        'player.video',
+        'player.cinematics',
+        'player.settingsSubmenuHeader',
+      ],
+    ],
+    [
+      'watch/2026-12-13-settings-menu-pt.html',
+      [
+        'player.app',
+        'player.watchPage',
+        'player.primaryInner',
+        'player.host',
+        'player.theaterFullBleed',
+        'player.container',
+        'player.containerInner',
+        'player.video',
+        'player.cinematics',
+        'player.settingsSubmenuHeader',
+        'player.settingsAnnotationsItem',
+      ],
+    ],
+  ] as [string, SelectorKey[]][])(
+    'resolves every player.* key of %s through its parents, except the expected',
+    (name, absent) => {
+      document.body.innerHTML = readFixture(name)
+
+      expect(
+        ALL_KEYS.filter((key) => key.startsWith('player.') && !resolves(key)),
+      ).toEqual(absent)
+    },
+  )
 })
 
 describe('channel selectors', () => {

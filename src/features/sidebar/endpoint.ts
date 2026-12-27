@@ -1,6 +1,18 @@
 import { queryOwnAll } from '../../utils/dom'
-import { pageState } from '../../utils/page-state'
+import { notifyRouteRefresh, pageState } from '../../utils/page-state'
+import { navigateViaYouTube } from '../../youtube/navigation'
 import { PROBE, q, qAll } from '../../youtube/selectors'
+
+export function isPlainLeftClick(event: Event): boolean {
+  return (
+    event instanceof MouseEvent &&
+    event.button === 0 &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey &&
+    !event.altKey
+  )
+}
 
 function pageKey(url: string): string {
   const { pathname, searchParams } = new URL(url, location.origin)
@@ -26,22 +38,41 @@ export function updateEndpointsState(): void {
   })
 }
 
-export function findNativeLink(href: string): HTMLElement | undefined {
-  const drawer = q('aside.drawer', document, PROBE)
-  if (!drawer) return undefined
-  return qAll<HTMLElement>('aside.entryLink', drawer, PROBE).find(
+function findLinkIn(
+  rootKey: 'aside.drawer' | 'aside.miniGuide',
+  linkKey: 'aside.entryLink' | 'aside.miniGuideEntryLink',
+  href: string,
+): HTMLElement | undefined {
+  const root = q(rootKey, document, PROBE)
+  if (!root) return undefined
+  return qAll<HTMLElement>(linkKey, root, PROBE).find(
     (link) => link.getAttribute('href') === href,
   )
 }
 
-export function redirectToEndpoint(href: string): void {
-  const target = findNativeLink(href)
-  if (target) {
-    target.click()
+function findNativeLink(href: string): HTMLElement | undefined {
+  return (
+    findLinkIn('aside.drawer', 'aside.entryLink', href) ??
+    findLinkIn('aside.miniGuide', 'aside.miniGuideEntryLink', href)
+  )
+}
+
+export async function redirectToEndpoint(href: string): Promise<boolean> {
+  const stayedSinglePage =
+    clickNativeLink(href) || (await navigateViaYouTube(href))
+  if (stayedSinglePage) {
+    notifyRouteRefresh()
   } else {
     window.location.href = href
   }
   updateEndpointsState()
+  return stayedSinglePage
+}
+
+function clickNativeLink(href: string): boolean {
+  const target = findNativeLink(href)
+  target?.click()
+  return !!target
 }
 
 export function fillEndpoint(
@@ -92,10 +123,11 @@ export function createEndpoint(
   endpoint.addEventListener(
     'click',
     (event) => {
+      if (!isPlainLeftClick(event)) return
       event.preventDefault()
       const pending = onClick?.()
-      if (pending) void pending.then(() => redirectToEndpoint(href))
-      else redirectToEndpoint(href)
+      if (pending) void pending.then(() => void redirectToEndpoint(href))
+      else void redirectToEndpoint(href)
     },
     { signal },
   )

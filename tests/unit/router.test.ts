@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { startRouter } from '../../src/entrypoints/youtube.content/router'
 import type { Feature, PageRoute } from '../../src/features/types'
-import { pageState, triggerObserver } from '../../src/utils/page-state'
+import {
+  notifyRouteRefresh,
+  pageState,
+  triggerObserver,
+} from '../../src/utils/page-state'
 import { afterMutations, WAIT } from '../wait'
 
 const RESULTS = '<ytd-search></ytd-search>'
@@ -301,6 +305,17 @@ describe('parity router', () => {
     await mutate()
 
     expect(runs).toEqual(['other', 'other'])
+  })
+
+  it('handles the page again after notifyRouteRefresh', async () => {
+    visit('/results?search_query=a')
+    await render(RESULTS)
+    expect(pageState.url).not.toBeNull()
+    mounts.length = 0
+
+    await routerRunsAfter(notifyRouteRefresh)
+
+    expect(mounts).toEqual(['results:results'])
   })
 
   it('stops observing when stopped', async () => {

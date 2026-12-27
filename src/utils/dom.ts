@@ -38,3 +38,14 @@ export function isEditableTarget(target: EventTarget | null): boolean {
     (target.isContentEditable || target.matches('input, textarea, select'))
   )
 }
+
+export function isShortcutIgnored(event: KeyboardEvent): boolean {
+  return (
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    event.shiftKey ||
+    event.isComposing ||
+    isEditableTarget(event.target)
+  )
+}

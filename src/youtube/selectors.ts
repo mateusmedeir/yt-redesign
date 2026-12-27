@@ -6,6 +6,66 @@ export const SELECTORS = {
     'ytd-guide-renderer#guide-renderer #sections',
     'ytd-guide-renderer #sections',
   ],
+  'aside.miniGuide': ['ytd-mini-guide-renderer'],
+  'aside.miniGuideRail': ['ytd-mini-guide-renderer[rail]'],
+  'aside.miniGuideShown': [
+    'ytd-mini-guide-renderer[mini-guide-visible]:not([hidden])',
+  ],
+  'aside.miniGuideDrawerOpened': [
+    'tp-yt-app-drawer#guide[opened]',
+    '#content.ytd-app tp-yt-app-drawer[opened]',
+  ],
+  'aside.miniGuideItem': [
+    'ytd-mini-guide-renderer > #items > *',
+    'ytd-mini-guide-renderer #items > *',
+  ],
+  'aside.miniGuideEntryLink': [
+    'ytd-mini-guide-entry-renderer a#endpoint',
+    'ytd-mini-guide-entry-renderer a.yt-simple-endpoint',
+  ],
+  'aside.miniGuideSubscriptionsLink': [
+    'ytd-mini-guide-entry-renderer a#endpoint[href="/feed/subscriptions"]',
+    'ytd-mini-guide-entry-renderer a.yt-simple-endpoint[href="/feed/subscriptions"]',
+  ],
+  'aside.miniGuideYouLink': [
+    'ytd-mini-guide-entry-renderer a#endpoint[href="/feed/you"]',
+    'ytd-mini-guide-entry-renderer a.yt-simple-endpoint[href="/feed/you"]',
+  ],
+  'aside.miniGuideOpenPopup': [
+    'ytd-popup-container tp-yt-iron-dropdown:not([aria-hidden="true"]):has(yt-contextual-sheet-layout)',
+    'ytd-popup-container tp-yt-iron-dropdown:not([aria-hidden="true"])',
+  ],
+  'aside.miniGuideEntryMenuButton': [
+    'ytd-mini-guide-entry-renderer #ally-menu-button',
+  ],
+  'aside.miniGuidePopupContainer': ['ytd-popup-container'],
+  'aside.miniGuidePopupDropdown': ['ytd-popup-container > tp-yt-iron-dropdown'],
+  'aside.miniGuidePopupContent': [
+    'ytd-popup-container > tp-yt-iron-dropdown > #contentWrapper',
+  ],
+  'aside.miniGuidePopupTitle': [
+    'yt-contextual-sheet-layout yt-panel-header-view-model h2',
+  ],
+  'aside.miniGuidePopupSheet': ['yt-sheet-view-model'],
+  'aside.miniGuidePopupLayout': ['yt-contextual-sheet-layout'],
+  'aside.miniGuidePopupLayoutPart': ['yt-contextual-sheet-layout > div'],
+  'aside.miniGuidePopupHeader': ['yt-panel-header-view-model'],
+  'aside.miniGuidePopupList': ['yt-list-view-model'],
+  'aside.miniGuidePopupRow': ['yt-list-item-view-model'],
+  'aside.miniGuidePopupRowLayout': ['yt-list-item-view-model > div'],
+  'aside.miniGuidePopupRowMain': ['yt-list-item-view-model > div > div'],
+  'aside.miniGuidePopupRowLeading': [
+    'yt-list-item-view-model > div > div > :has(+ [role="menuitem"])',
+    'yt-list-item-view-model .ytListItemViewModelLeading',
+  ],
+  'aside.miniGuidePopupRowTrailing': [
+    'yt-list-item-view-model > div > div > [role="menuitem"] ~ div',
+    'yt-list-item-view-model .ytListItemViewModelTrailing',
+  ],
+  'aside.miniGuidePopupRowLink':['yt-list-item-view-model [role="menuitem"]'],
+  'aside.miniGuidePopupRowText': [
+    'yt-list-item-view-model [role="menuitem"] [role="text"]',
+  ],
   'aside.section': ['ytd-guide-section-renderer'],
   'aside.sectionTitle': [
     'ytd-guide-section-renderer h3:not([hidden]) #guide-section-title',
@@ -15,15 +75,20 @@ export const SELECTORS = {
     'ytd-guide-section-renderer > #items',
     'ytd-guide-section-renderer #items',
   ],
+  'aside.guideItem': [
+    'ytd-guide-section-renderer > #items > *',
+    'ytd-guide-section-renderer #items > *',
+  ],
+  'aside.singleSections': ['ytd-guide-renderer[fox-layout] #sections'],
   'aside.entry': ['ytd-guide-entry-renderer'],
   'aside.entryLink': [
     'ytd-guide-entry-renderer a#endpoint',
     'ytd-guide-entry-renderer a.yt-simple-endpoint',
   ],
-  // Shorts is the only guide entry whose link has no address.
+  // Shorts is the only top-level guide entry whose link has no address.
   'aside.shortsLink': [
-    'ytd-guide-entry-renderer a#endpoint:not([href])',
-    'ytd-guide-entry-renderer a.yt-simple-endpoint:not([href])',
+    '#items > ytd-guide-entry-renderer a#endpoint:not([href])',
+    '#items > ytd-guide-entry-renderer a.yt-simple-endpoint:not([href])',
   ],
   'aside.entryTitle': [
     'ytd-guide-entry-renderer yt-formatted-string.title',
@@ -46,7 +111,51 @@ export const SELECTORS = {
     'ytd-guide-entry-renderer a.yt-simple-endpoint[href="/reporthistory"]',
   ],
   'aside.collapsibleSection': ['ytd-guide-collapsible-section-entry-renderer'],
+  'aside.collapsibleHeader': [
+    'ytd-guide-collapsible-section-entry-renderer > #header',
+  ],
+  'aside.collapsibleHeaderEntry': [
+    'ytd-guide-collapsible-section-entry-renderer > #header > ytd-guide-entry-renderer#header-entry',
+    'ytd-guide-collapsible-section-entry-renderer #header-entry',
+  ],
+  'aside.collapsibleToggle': [
+    'ytd-guide-collapsible-section-entry-renderer > #header > button#expander-collapser-button',
+    'ytd-guide-collapsible-section-entry-renderer #expander-collapser-button',
+  ],
+  'aside.collapsibleItems': [
+    'ytd-guide-collapsible-section-entry-renderer #section-items-wrapper > #section-items',
+    'ytd-guide-collapsible-section-entry-renderer > #section-items',
+  ],
+  'aside.collapsibleItemsWrapper': [
+    'ytd-guide-collapsible-section-entry-renderer > #section-items-wrapper',
+  ],
+  'aside.collapsibleToggleIcon': [
+    'ytd-guide-collapsible-section-entry-renderer #expander-collapser-icon',
+  ],
+  'aside.entryIcon': ['ytd-guide-entry-renderer yt-icon.guide-icon'],
+  'aside.entryLabel': ['ytd-guide-entry-renderer yt-formatted-string'],
+  'aside.drawerPersistent': [
+    'tp-yt-app-drawer#guide[persistent]',
+    '#content.ytd-app tp-yt-app-drawer[persistent]',
+  ],
+  'aside.drawerCollapsing': [
+    'tp-yt-app-drawer#guide[mini-guide-transition="collapse"]',
+    '#content.ytd-app tp-yt-app-drawer[mini-guide-transition="collapse"]',
+  ],
+  'aside.drawerExpanded': [
+    'tp-yt-app-drawer#guide[opened]',
+    '#content.ytd-app tp-yt-app-drawer[opened]',
+  ],
+  'aside.entryAvatar': ['ytd-guide-entry-renderer yt-img-shadow'],
   'aside.collapsibleEntry': ['ytd-guide-collapsible-entry-renderer'],
+  'aside.entryContent': ['ytd-guide-entry-renderer > a > tp-yt-paper-item'],
+  'aside.entryLayers': ['ytd-guide-entry-renderer #interaction-layers'],
+  'aside.entryRim': ['ytd-guide-entry-renderer #brand-rim'],
+  'aside.miniGuideEntry': ['ytd-mini-guide-entry-renderer'],
+  'aside.miniGuideEntryFeedback': [
+    'ytd-mini-guide-entry-renderer yt-light-touch-feedback-shape',
+  ],
+  'aside.miniGuideEntryRim': ['ytd-mini-guide-entry-renderer #brand-rim'],
   'aside.expanderLink': [
     'ytd-guide-collapsible-entry-renderer #expander-item a#endpoint',
   ],
@@ -144,26 +253,43 @@ export const SELECTORS = {
     '.ytSpecButtonShapeNextButtonTextContent',
     '.yt-spec-button-shape-next__button-text-content',
   ],
+  'player.app': ['ytd-app'],
   'player.watchPage': ['ytd-watch-flexy'],
   'player.primaryInner': ['ytd-watch-flexy #primary-inner', '#primary-inner'],
   'player.host': ['ytd-watch-flexy #player', '#player'],
+  // No fallback: the inner full-bleed box is too short to stick inside.
+  'player.theaterFullBleed': ['#full-bleed-container'],
   // Query inside player.host: Theater and fullscreen move the container out.
   'player.container': ['#player-container'],
   'player.containerInner': ['#player-container-inner'],
   'player.moviePlayer': ['#movie_player', '.html5-video-player'],
   'player.video': ['video.html5-main-video', 'video'],
-  'player.rightControls': [
-    '#movie_player .ytp-right-controls',
-    '.ytp-right-controls',
+  // The stylesheet hides it while pinned; listed for the canary.
+  'player.cinematics': ['#cinematics'],
+  'player.settingsButton': ['.ytp-settings-button'],
+  'player.settingsMenu': ['.ytp-settings-menu'],
+  // Submenus reuse the list class; only the main panel has no header.
+  'player.settingsMenuList': [
+    '.ytp-settings-menu .ytp-panel:not(:has(.ytp-panel-header)) .ytp-panel-menu[role="menu"]',
   ],
-  'player.theaterButton': [
-    '#movie_player .ytp-size-button',
-    '.ytp-size-button',
+  'player.settingsMenuItem': ['.ytp-menuitem'],
+  'player.settingsMenuIcon': ['.ytp-menuitem-icon'],
+  'player.settingsSubmenuHeader': ['.ytp-panel-header'],
+  // Labels are translated and rows move; the icon paths are the same in every language.
+  'player.settingsSleepTimerItem': ['.ytp-menuitem:has(path[d^="M12.33 1.00"])'],
+  'player.settingsSubtitlesItem': ['.ytp-menuitem:has(path[d^="M21.20 3.01"])'],
+  'player.settingsSpeedItem': ['.ytp-menuitem:has(path[d^="M12 1c1.44 0"])'],
+  'player.settingsQualityItem': ['.ytp-menuitem:has(path[d^="M9 3C8.11 2.99"])'],
+  'player.settingsAudioTrackItem': [
+    '.ytp-audio-menu-item',
+    '.ytp-menuitem:has(path[d^="M19.4 .2C19.29"])',
   ],
-  'player.fullscreenButton': [
-    '#movie_player .ytp-fullscreen-button',
-    '.ytp-fullscreen-button',
+  'player.settingsAnnotationsItem': ['.ytp-menuitem:has(path[d^="M9.65 6.00"])'],
+  'player.settingsStableVolumeItem': [
+    '.ytp-drc-menu-item',
+    '.ytp-menuitem:has(path[d^="M12 .99C5.92"])',
   ],
+  'player.settingsAmbientItem': ['.ytp-menuitem:has(path[d^="M12 .5C11.73"])'],
   'router.pageManager': ['ytd-page-manager#page-manager', '#page-manager'],
   'router.resultsPage': ['ytd-search'],
   'router.subscriptionsPage': ['ytd-browse[page-subtype="subscriptions"]'],

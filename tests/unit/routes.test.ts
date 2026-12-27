@@ -1,6 +1,25 @@
 import { describe, expect, it } from 'vitest'
 
-import { isChannelPath } from '../../src/youtube/routes'
+import { isChannelPath, isWatchPage } from '../../src/youtube/routes'
+
+describe('isWatchPage', () => {
+  it('is true only for the watch path', () => {
+    expect(isWatchPage('/watch')).toBe(true)
+    expect(
+      ['/', '/watch/', '/shorts/abc', '/@handle', '/feed/channels'].some(
+        (pathname) => isWatchPage(pathname),
+      ),
+    ).toBe(false)
+  })
+
+  it('reads the current location when no path is given', () => {
+    history.pushState(null, '', '/watch?v=abc')
+    expect(isWatchPage()).toBe(true)
+
+    history.pushState(null, '', '/feed/subscriptions')
+    expect(isWatchPage()).toBe(false)
+  })
+})
 
 describe('isChannelPath', () => {
   it.each([

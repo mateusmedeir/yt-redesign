@@ -10,8 +10,11 @@ import {
   writeSidebarCollapsible,
 } from '../../src/storage/sidebar'
 import { pageState } from '../../src/utils/page-state'
+import { cloneWithoutHooks, collectHookNames } from '../hooks'
 import { loadPage, parseFixture, readSource } from '../page'
 import { afterMutations, WAIT } from '../wait'
+
+const START_CONFIRMATION_MS = 500
 
 type Auth = 'logged-in' | 'logged-out'
 
@@ -85,6 +88,7 @@ beforeEach(() => {
 
 afterEach(() => {
   controller.abort()
+  vi.useRealTimers()
 })
 
 describe('sidebar, signed in', () => {
@@ -256,6 +260,7 @@ describe('sidebar, signed in', () => {
 
   it('saves the Collections tab request before the full page load', async () => {
     await mounted()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     pageState.url = location.href
     let storedAtNavigation: Promise<Record<string, unknown>> | undefined
     const assign = vi
@@ -266,6 +271,7 @@ describe('sidebar, signed in', () => {
 
     headerOf('collections').click()
     expect(assign).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(START_CONFIRMATION_MS)
     await vi.waitFor(
       () => expect(assign).toHaveBeenCalledWith('/feed/channels'),
       WAIT,
@@ -858,5 +864,457 @@ describe('sidebar, degraded', () => {
 
     expect(collapsible('collections')).not.toBeNull()
     expect($$('a[collection]')).toHaveLength(0)
+  })
+})
+
+describe('sidebar, single-section layout', () => {
+  const guideItems = () =>
+    Array.from(
+      $('#sections #items').children,
+      (child) =>
+        (child as HTMLElement).dataset.ytrCollapsible ??
+        child.querySelector('a')!.title,
+    )
+  const subscriptionsItem = () =>
+    link('/feed/subscriptions').closest('#items > *')!
+
+  const SINGLE_SECTION_FIXTURES: Record<Auth, DocumentFragment> = {
+    'logged-in': parseFixture('home/2026-12-26-logged-in.html'),
+    'logged-out': parseFixture('home/2026-12-26-logged-out.html'),
+  }
+
+  function loadSingleSection(auth: Auth): void {
+    loadPage(SINGLE_SECTION_FIXTURES[auth])
+  }
+
+  describe('signed in', () => {
+    beforeEach(() => {
+      loadSingleSection('logged-in')
+    })
+
+    it('inserts Collections before Subscriptions and keeps the order YouTube ships', async () => {
+      await mounted()
+
+      expect(guideItems()).toEqual([
+        'Home',
+        'Shorts',
+        'You',
+        'collections',
+        'Subscriptions',
+        'More',
+      ])
+      expect(headerOf('collections').textContent).toBe('Collections')
+      expect(collapsible('collections').nextElementSibling).toBe(
+        subscriptionsItem(),
+      )
+    })
+
+    it('leaves the native sections visible and unmarked, channels included', async () => {
+      await mounted()
+
+      $$('#sections #items > :not([data-ytr-collapsible])').forEach((item) => {
+        expect(hidden(item)).toBe(false)
+        expect(item.hasAttribute('data-ytr-section')).toBe(false)
+      })
+      expect(container().hasAttribute('data-ytr-sidebar')).toBe(false)
+      expect($$('[data-ytr-hidden]')).toHaveLength(0)
+      expect($$('a[href^="/@channel-"]')).toHaveLength(7)
+      expect($$('[data-ytr-collapsible]')).toEqual([collapsible('collections')])
+    })
+
+    it('anchors on the link, whatever element holds it', async () => {
+      const plain = document.createElement('ytd-guide-entry-renderer')
+      const subscriptionsLink = link('/feed/subscriptions')
+      subscriptionsItem().replaceWith(plain)
+      plain.append(subscriptionsLink)
+
+      await mounted()
+
+      expect(collapsible('collections').nextElementSibling).toBe(plain)
+    })
+
+    it('builds the extension Collections row: link title, divider, chevron button', async () => {
+      await mounted()
+      const row = headerOf('collections')
+      const wrapper = collapsible('collections')
+      const trigger = wrapper.querySelector<HTMLButtonElement>(
+        '.ytr-collapsible__toggle',
+      )!
+
+      expect(row.parentElement?.className).toBe('ytr-collapsible__title')
+      expect(wrapper.querySelector('.ytr-collapsible__divider')).not.toBeNull()
+      expect(row.tagName).toBe('A')
+      expect(row.getAttribute('href')).toBe('/feed/channels')
+      expect(row.hasAttribute('aria-expanded')).toBe(false)
+      expect(trigger.getAttribute('type')).toBe('button')
+      expect(trigger.getAttribute('aria-label')).toBe('Collections')
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+
+      trigger.click()
+      expect(trigger.getAttribute('aria-expanded')).toBe('true')
+      trigger.click()
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    })
+
+    it('does not toggle Collections when its link is clicked', async () => {
+      await mounted()
+      vi.spyOn(window.location, 'href', 'set').mockImplementation(() => {})
+
+      headerOf('collections').click()
+
+      expect(isOpen('collections')).toBe(false)
+    })
+
+    it('toggles Collections from the chevron and stores its state', async () => {
+      await mounted()
+
+      collapsible('collections')
+        .querySelector<HTMLButtonElement>('.ytr-collapsible__toggle')!
+        .click()
+
+      expect(isOpen('collections')).toBe(true)
+      await vi.waitFor(
+        async () =>
+          expect((await readSidebarCollapsibles()).collections).toBe(true),
+        WAIT,
+      )
+    })
+
+    it('is idempotent: same DOM, one Collections', async () => {
+      await mounted()
+      const html = document.body.innerHTML
+
+      mount()
+      mount()
+      await untilEarlierStorageReadsResolve()
+
+      expect(document.body.innerHTML).toBe(html)
+      expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(1)
+    })
+
+    it('builds Collections again when YouTube drops it from the guide', async () => {
+      await mounted()
+      const dropped = collapsible('collections')
+
+      await afterEarlierObserversRan(container(), () => dropped.remove())
+
+      await vi.waitFor(
+        () => expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(1),
+        WAIT,
+      )
+      expect(collapsible('collections')).not.toBe(dropped)
+      expect(collapsible('collections').nextElementSibling).toBe(
+        subscriptionsItem(),
+      )
+    })
+
+    it('builds Collections again when YouTube moves Subscriptions away from it', async () => {
+      await mounted()
+      const stale = collapsible('collections')
+
+      await afterEarlierObserversRan(container(), () =>
+        subscriptionsItem().after(stale),
+      )
+
+      await vi.waitFor(
+        () => expect(collapsible('collections')).not.toBe(stale),
+        WAIT,
+      )
+      expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(1)
+      expect(collapsible('collections').nextElementSibling).toBe(
+        subscriptionsItem(),
+      )
+    })
+
+    it('resets the collection filter when the native Subscriptions link is clicked', async () => {
+      await mounted()
+      pageState.url = location.href
+      link('/feed/subscriptions').addEventListener('click', (event) =>
+        event.preventDefault(),
+      )
+
+      link('/feed/subscriptions').click()
+
+      expect(pageState.url).toBeNull()
+      expect(document.querySelector('#trigger-observer')).not.toBeNull()
+    })
+
+    it.each([
+      ['ctrl', { ctrlKey: true }],
+      ['meta', { metaKey: true }],
+      ['shift', { shiftKey: true }],
+      ['middle', { button: 1 }],
+    ])('keeps the collection filter on a %s click of the native Subscriptions link', async (_, init) => {
+      await mounted()
+      pageState.url = location.href
+      link('/feed/subscriptions').addEventListener('click', (event) =>
+        event.preventDefault(),
+      )
+
+      link('/feed/subscriptions').dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, ...init }),
+      )
+
+      expect(pageState.url).toBe(location.href)
+    })
+
+    it('stops listening to the native Subscriptions link on abort', async () => {
+      await mounted()
+      controller.abort()
+      pageState.url = location.href
+      link('/feed/subscriptions').addEventListener('click', (event) =>
+        event.preventDefault(),
+      )
+
+      link('/feed/subscriptions').click()
+
+      expect(pageState.url).toBe(location.href)
+    })
+
+    it('restores the page on abort and mounts again afterwards', async () => {
+      const original = document.body.innerHTML
+      await mounted()
+
+      controller.abort()
+
+      expect(document.body.innerHTML).toBe(original)
+      controller = new AbortController()
+      await mounted()
+      expect(guideItems()).toContain('collections')
+    })
+
+    it('adds nothing without the Subscriptions link', async () => {
+      link('/feed/subscriptions').removeAttribute('href')
+      const html = document.body.innerHTML
+
+      mount()
+      await untilEarlierStorageReadsResolve()
+
+      expect(mount()).toBe(true)
+      expect(cloneWithoutHooks(document.body).innerHTML).toBe(html)
+    })
+
+    describe('native collapsibles', () => {
+      const PART_HOOKS = [
+        'data-ytr-native-collapsible-header',
+        'data-ytr-native-collapsible-entry',
+        'data-ytr-native-collapsible-toggle',
+        'data-ytr-native-collapsible-items',
+      ]
+      const natives = () => $$('[data-ytr-native-collapsible]')
+      const hookedParts = (native: Element) =>
+        PART_HOOKS.filter((hook) => native.querySelector(`[${hook}]`))
+
+      it('hooks every part of You, Subscriptions and More, and Show more', async () => {
+        await mounted()
+
+        expect(container().hasAttribute('data-ytr-single-section-sidebar')).toBe(true)
+        expect(natives()).toHaveLength(3)
+        natives().forEach((native) =>
+          expect(hookedParts(native)).toEqual(PART_HOOKS),
+        )
+        expect($$('[data-ytr-native-collapsible-expander]')).toHaveLength(1)
+        expect($$('[data-ytr-native-collapsible-wrapper]')).toHaveLength(3)
+        expect($$('[data-ytr-native-collapsible-toggle-icon]')).toHaveLength(3)
+        expect(
+          $$('ytd-guide-entry-renderer [data-ytr-single-section-entry-icon]').length,
+        ).toBeGreaterThan(0)
+        expect($$('ytd-guide-entry-renderer[data-ytr-single-section-entry]').length).toBe(
+          $$('ytd-guide-entry-renderer').length,
+        )
+      })
+
+      it('hooks the entry labels and follows the drawer collapse state', async () => {
+        const drawer = $('tp-yt-app-drawer')
+        drawer.setAttribute('persistent', '')
+        drawer.setAttribute('opened', '')
+        await mounted()
+
+        expect($$('[data-ytr-single-section-entry-label]').length).toBeGreaterThan(0)
+        expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(false)
+
+        drawer.removeAttribute('opened')
+        await vi.waitFor(
+          () =>
+            expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(true),
+          WAIT,
+        )
+
+        drawer.setAttribute('opened', '')
+        await vi.waitFor(
+          () =>
+            expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(false),
+          WAIT,
+        )
+
+        drawer.removeAttribute('opened')
+        await vi.waitFor(
+          () =>
+            expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(true),
+          WAIT,
+        )
+        controller.abort()
+        expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(false)
+      })
+
+      it('marks the drawer collapsed as soon as YouTube starts collapsing it', async () => {
+        const drawer = $('tp-yt-app-drawer')
+        drawer.setAttribute('persistent', '')
+        drawer.setAttribute('opened', '')
+        await mounted()
+
+        drawer.setAttribute('mini-guide-transition', 'collapse')
+        await vi.waitFor(
+          () =>
+            expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(true),
+          WAIT,
+        )
+        expect(drawer.hasAttribute('opened')).toBe(true)
+
+        drawer.setAttribute('mini-guide-transition', 'expand')
+        await vi.waitFor(
+          () =>
+            expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(false),
+          WAIT,
+        )
+      })
+
+      it('does not mark an overlay drawer as collapsed when it is closed', async () => {
+        const drawer = $('tp-yt-app-drawer')
+        drawer.removeAttribute('persistent')
+        drawer.removeAttribute('opened')
+        await mounted()
+
+        expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(false)
+      })
+
+      it('leaves the native toggle and link to YouTube', async () => {
+        await mounted()
+        const toggle = $('[data-ytr-native-collapsible-toggle]')
+        const nativeHandler = vi.fn()
+        toggle.addEventListener('click', nativeHandler)
+
+        toggle.click()
+
+        expect(nativeHandler).toHaveBeenCalledTimes(1)
+        expect(toggle.getAttribute('aria-expanded')).toBe('false')
+
+        const youLink = link('/feed/you')
+        const linkHandler = vi.fn((event: Event) => event.preventDefault())
+        youLink.addEventListener('click', linkHandler)
+        youLink.click()
+        expect(linkHandler).toHaveBeenCalledTimes(1)
+      })
+
+      it('hooks nothing on a collapsible that is missing a part, while its siblings stay hooked', async () => {
+        $('#expander-collapser-button').remove()
+
+        await mounted()
+
+        expect(natives()).toHaveLength(2)
+        const broken = $$('ytd-guide-collapsible-section-entry-renderer').find(
+          (native) => !native.hasAttribute('data-ytr-native-collapsible'),
+        )!
+        expect(collectHookNames('data-ytr-', broken)).toEqual([])
+      })
+
+      it('hooks nothing on a collapsible whose toggle is hidden', async () => {
+        $('#expander-collapser-button').setAttribute('hidden', '')
+
+        await mounted()
+
+        expect(natives()).toHaveLength(2)
+        const hiddenToggle = $('#expander-collapser-button')
+        expect(
+          collectHookNames('data-ytr-', hiddenToggle.parentElement!),
+        ).toEqual([])
+      })
+
+      it('drops the hooks of a collapsible that breaks after being hooked, keeping its siblings', async () => {
+        await mounted()
+        expect(natives()).toHaveLength(3)
+        const toggle = natives()[0]!.querySelector('[data-ytr-native-collapsible-toggle]')!
+        const broken = natives()[0]!
+
+        await afterEarlierObserversRan(container(), () => {
+          toggle.setAttribute('hidden', '')
+          document.body.append(document.createElement('div'))
+          broken.append(document.createElement('div'))
+        })
+
+        await vi.waitFor(() => expect(natives()).toHaveLength(2), WAIT)
+        expect(collectHookNames('data-ytr-native', broken)).toEqual([])
+        expect(broken.hasAttribute('data-ytr-native-collapsible')).toBe(false)
+      })
+
+      it('hooks a collapsible YouTube renders later', async () => {
+        await mounted()
+        const more = natives()[2]!
+        const late = cloneWithoutHooks(more)
+
+        await afterEarlierObserversRan(container(), () => more.after(late))
+
+        await vi.waitFor(() => expect(natives()).toHaveLength(4), WAIT)
+      })
+    })
+  })
+
+  describe('a classic guide still rendering', () => {
+    it.each<Auth>(['logged-out', 'logged-in'])(
+      'builds no Collections while only the first section is there, and marks the sections once the rest arrives (%s)',
+      async (auth) => {
+        loadFixture(auth)
+        const rest = $$('#sections > ytd-guide-section-renderer').slice(1)
+        rest.forEach((item) => item.remove())
+
+        await mounted()
+        await vi.waitFor(
+          () =>
+            expect(container().hasAttribute('data-ytr-sidebar')).toBe(true),
+          WAIT,
+        )
+        expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(0)
+        await afterEarlierObserversRan(container(), () =>
+          container().append(...rest),
+        )
+
+        await vi.waitFor(
+          () =>
+            expect($$('[data-ytr-section]').length).toBeGreaterThan(1),
+          WAIT,
+        )
+        expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(
+          auth === 'logged-in' ? 1 : 0,
+        )
+        expect(container().hasAttribute('data-ytr-sidebar')).toBe(true)
+      },
+    )
+  })
+
+  describe('signed out', () => {
+    it('hooks More and drops every hook on abort', async () => {
+      loadSingleSection('logged-out')
+      const html = document.body.innerHTML
+      mount()
+      await untilEarlierStorageReadsResolve()
+      mount()
+
+      expect($$('[data-ytr-native-collapsible]')).toHaveLength(1)
+
+      controller.abort()
+
+      expect(document.body.innerHTML).toBe(html)
+    })
+
+    it('adds nothing and leaves YouTube untouched', async () => {
+      loadSingleSection('logged-out')
+      const html = document.body.innerHTML
+
+      mount()
+      await untilEarlierStorageReadsResolve()
+
+      expect(mount()).toBe(true)
+      expect(cloneWithoutHooks(document.body).innerHTML).toBe(html)
+    })
   })
 })

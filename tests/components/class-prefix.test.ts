@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createButton } from '../../src/components/button'
-import { createCollapsible } from '../../src/components/collapsible-button'
+import {
+  createCollapsible,
+  createCollapsibleToggle,
+} from '../../src/components/collapsible-button'
 import { createDialog } from '../../src/components/dialog'
+import { createFlyout } from '../../src/components/flyout'
 import { createForm } from '../../src/components/form'
 import { createInput } from '../../src/components/input'
 import { createSelect } from '../../src/components/select'
@@ -74,6 +78,20 @@ describe('component class prefix', () => {
     expect(unprefixedClasses(tabs)).toEqual([])
   })
 
+  it('prefixes every class emitted by Flyout', () => {
+    const anchor = document.createElement('div')
+    const content = document.createElement('div')
+    content.classList.add(CALLER_CLASS)
+    createFlyout({
+      anchor,
+      title: 'Collections',
+      content,
+      signal: new AbortController().signal,
+    })
+
+    expect(unprefixedClasses(document.querySelector('[data-ytr-flyout]')!)).toEqual([])
+  })
+
   it('prefixes every class emitted by Collapsible and exposes its content wrapper by prefixed class', () => {
     const header = document.createElement('div')
     header.classList.add(CALLER_CLASS)
@@ -84,5 +102,61 @@ describe('component class prefix', () => {
 
     expect(collapsible.querySelector('.ytr-collapsible__content')).not.toBeNull()
     expect(unprefixedClasses(collapsible)).toEqual([])
+  })
+})
+
+describe('collapsible', () => {
+  const content = () => document.createElement('div')
+  const row = (wrapper: HTMLElement) =>
+    wrapper.querySelector<HTMLElement>('.ytr-collapsible__header')!
+
+  it('builds the extension design: title, divider, then a chevron toggle, aria-expanded on the toggle and the toggle header only', () => {
+    const header = createCollapsibleToggle({ title: 'Explore' })
+    const wrapper = createCollapsible(header, content())
+    const toggle = wrapper.querySelector<HTMLButtonElement>(
+      '.ytr-collapsible__toggle',
+    )!
+
+    expect(Array.from(row(wrapper).children, (child) => child.className)).toEqual([
+      'ytr-collapsible__title',
+      'ytr-collapsible__divider',
+      'ytr-collapsible__toggle',
+    ])
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(header.getAttribute('aria-expanded')).toBe('false')
+
+    toggle.click()
+    expect(wrapper.classList).toContain('ytr-collapsible--open')
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(header.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('keeps a link header out of the legacy toggles', () => {
+    const header = document.createElement('a')
+    const wrapper = createCollapsible(header, content())
+
+    header.click()
+
+    expect(header.hasAttribute('aria-expanded')).toBe(false)
+    expect(wrapper.classList).not.toContain('ytr-collapsible--open')
+  })
+
+  it('toggles from the chevron button next to a link header and reports the new state', () => {
+    const header = document.createElement('a')
+    header.textContent = 'Collections'
+    const onToggle = vi.fn()
+    const wrapper = createCollapsible(header, content(), { onToggle })
+    const trigger = wrapper.querySelector<HTMLButtonElement>(
+      '.ytr-collapsible__toggle',
+    )!
+
+    expect(trigger.getAttribute('type')).toBe('button')
+    expect(trigger.getAttribute('aria-label')).toBe('Collections')
+
+    header.click()
+    expect(onToggle).not.toHaveBeenCalled()
+    trigger.click()
+    expect(onToggle).toHaveBeenCalledWith(true)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
   })
 })

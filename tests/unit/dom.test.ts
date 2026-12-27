@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   findClosestOwn,
   isEditableTarget,
+  isShortcutIgnored,
   queryOwn,
   queryOwnAll,
 } from '../../src/utils/dom'
@@ -65,6 +66,35 @@ describe('isEditableTarget', () => {
     expect(isEditableTarget(document.createElement('div'))).toBe(false)
     expect(isEditableTarget(document)).toBe(false)
     expect(isEditableTarget(null)).toBe(false)
+  })
+})
+
+describe('isShortcutIgnored', () => {
+  const press = (init: KeyboardEventInit, target?: Element) => {
+    const event = new KeyboardEvent('keydown', { bubbles: true, ...init })
+    ;(target ?? document.body).dispatchEvent(event)
+    return event
+  }
+
+  it('lets a bare key on a plain element through', () => {
+    expect(isShortcutIgnored(press({ key: 'ArrowDown' }))).toBe(false)
+  })
+
+  it.each([
+    ['ctrl', { ctrlKey: true }],
+    ['meta', { metaKey: true }],
+    ['alt', { altKey: true }],
+    ['shift', { shiftKey: true }],
+    ['IME composition', { isComposing: true }],
+  ])('ignores a key pressed with %s', (_, init) => {
+    expect(isShortcutIgnored(press({ key: 'ArrowDown', ...init }))).toBe(true)
+  })
+
+  it('ignores a key typed into an editable field', () => {
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+
+    expect(isShortcutIgnored(press({ key: 'ArrowDown' }, input))).toBe(true)
   })
 })
 

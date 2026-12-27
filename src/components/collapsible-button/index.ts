@@ -1,6 +1,6 @@
 import { createEndpoint, fillEndpoint } from '../../features/sidebar/endpoint'
 import { icons } from '../../utils/assets'
-import { pageState, triggerObserver } from '../../utils/page-state'
+import { notifyRouteRefresh } from '../../utils/page-state'
 
 const TOGGLE_HEADER_CLASS = 'ytr-endpoint--toggle'
 
@@ -8,6 +8,13 @@ export interface CollapsibleOptions {
   open?: boolean
   signal?: AbortSignal
   onToggle?: (open: boolean) => void
+}
+
+function createChevron(): HTMLImageElement {
+  const chevronIcon = document.createElement('img')
+  chevronIcon.src = icons.arrowDown()
+  chevronIcon.alt = ''
+  return chevronIcon
 }
 
 export function createCollapsible(
@@ -18,35 +25,16 @@ export function createCollapsible(
   const wrapper = document.createElement('div')
   wrapper.classList.add('ytr-collapsible')
 
-  const title = document.createElement('div')
-  title.classList.add('ytr-collapsible__title')
-  title.appendChild(header)
-
-  const divider = document.createElement('span')
-  divider.classList.add('ytr-collapsible__divider')
-
-  const chevron = document.createElement('button')
-  chevron.type = 'button'
-  chevron.classList.add('ytr-collapsible__toggle')
-  chevron.setAttribute('aria-label', header.textContent ?? '')
-
-  const chevronIcon = document.createElement('img')
-  chevronIcon.src = icons.arrowDown()
-  chevronIcon.alt = ''
-  chevron.appendChild(chevronIcon)
-
+  const toggles: HTMLElement[] = []
   const headerRow = document.createElement('div')
   headerRow.classList.add('ytr-collapsible__header')
-  headerRow.append(title, divider, chevron)
+  headerRow.append(...createHeaderParts(header, toggles))
 
   const contentWrapper = document.createElement('div')
   contentWrapper.classList.add('ytr-collapsible__content')
   if (content) contentWrapper.appendChild(content)
 
   wrapper.append(headerRow, contentWrapper)
-
-  const toggles: HTMLElement[] = [chevron]
-  if (header.classList.contains(TOGGLE_HEADER_CLASS)) toggles.push(header)
 
   const render = (isOpen: boolean) => {
     wrapper.classList.toggle('ytr-collapsible--open', isOpen)
@@ -69,6 +57,30 @@ export function createCollapsible(
   )
 
   return wrapper
+}
+
+function createHeaderParts(
+  header: HTMLElement,
+  toggles: HTMLElement[],
+): HTMLElement[] {
+  const title = document.createElement('div')
+  title.classList.add('ytr-collapsible__title')
+  title.appendChild(header)
+
+  const divider = document.createElement('span')
+  divider.classList.add('ytr-collapsible__divider')
+
+  const chevron = document.createElement('button')
+  chevron.type = 'button'
+  chevron.classList.add('ytr-collapsible__toggle')
+  chevron.setAttribute('aria-label', header.textContent ?? '')
+
+  chevron.appendChild(createChevron())
+
+  toggles.push(chevron)
+  if (header.classList.contains(TOGGLE_HEADER_CLASS)) toggles.push(header)
+
+  return [title, divider, chevron]
 }
 
 export function createCollapsibleButton({
@@ -95,8 +107,7 @@ export function createCollapsibleButton({
       if (onClick) {
         onClick()
       }
-      pageState.url = null
-      triggerObserver()
+      notifyRouteRefresh()
     },
     false,
     signal,
