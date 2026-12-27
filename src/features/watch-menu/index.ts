@@ -1,6 +1,17 @@
 import { icons } from '../../utils/assets'
-import { queryHook, removeHooks } from '../../utils/hooks'
-import { hasAddedNodes, observeAncestors, observeUntil } from '../../utils/observe'
+import {
+  createHtmlElement,
+  createIconImage,
+  setTextContent,
+} from '../../utils/dom'
+import { queryHook, removeHooks, setHook } from '../../utils/hooks'
+import {
+  hasAddedNodes,
+  observeAncestors,
+  observeMutations,
+  observeUntil,
+} from '../../utils/observe'
+import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q, qAll } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
 import { createStatsReader, type Stats } from './stats'
@@ -33,7 +44,7 @@ interface StatsBlock {
 }
 
 let current: Session | null = null
-let recovery: AbortController | null = null
+let recovery: Scope | null = null
 
 function anchorsIn(metadata: Element): Anchors | null {
   const topRow = q('watch.topRow', metadata, PROBE)
@@ -53,29 +64,26 @@ function findAnchors(): Anchors | null {
 }
 
 function createStat(icon: string): { root: HTMLElement; text: HTMLElement } {
-  const root = document.createElement('div')
-  root.className = 'ytr-watch-menu-data__stat'
-
-  const image = document.createElement('img')
-  image.src = icon
-  image.alt = ''
-
   const text = document.createElement('span')
-  root.append(image, text)
+  const root = createHtmlElement(
+    'div',
+    'ytr-watch-menu-data__stat',
+    createIconImage(icon),
+    text,
+  )
   return { root, text }
 }
 
 function createStatsBlock(): StatsBlock {
   const views = createStat(icons.views())
   const date = createStat(icons.calendar())
-  const root = document.createElement('div')
-  root.className = 'ytr-watch-menu-data'
-  root.append(views.root, date.root)
+  const root = createHtmlElement(
+    'div',
+    'ytr-watch-menu-data',
+    views.root,
+    date.root,
+  )
   return { root, views: views.text, date: date.text }
-}
-
-function setText(element: Element, text: string): void {
-  if (element.textContent !== text) element.textContent = text
 }
 
 function syncStats(
@@ -89,19 +97,19 @@ function syncStats(
     return
   }
 
-  setText(block.views, stats.views)
-  setText(block.date, stats.date)
+  setTextContent(block.views, stats.views)
+  setTextContent(block.date, stats.date)
   if (!block.root.isConnected) actions.before(block.root)
-  infoText.setAttribute(HOOKS.infoText, '')
+  setHook(infoText, HOOKS.infoText)
 }
 
 function collapseToIcon(button: Element): void {
   const icon = q('watch.buttonIcon', button, PROBE)
   if (!icon) return
 
-  button.setAttribute(HOOKS.iconButton, '')
-  icon.setAttribute(HOOKS.buttonIcon, '')
-  q('watch.buttonLabel', button, PROBE)?.setAttribute(HOOKS.buttonLabel, '')
+  setHook(button, HOOKS.iconButton)
+  setHook(icon, HOOKS.buttonIcon)
+  setHook(q('watch.buttonLabel', button, PROBE), HOOKS.buttonLabel)
 }
 
 function isCollapsed(button: Element): boolean {
@@ -139,7 +147,7 @@ function observeReplacements(
 }
 
 function startSession(anchors: Anchors, mountSignal: AbortSignal): void {
-  recovery?.abort()
+  recovery?.dispose()
   current?.dispose()
   current = createSession(anchors, mountSignal)
   current.sync()
@@ -149,26 +157,22 @@ function recoverWhenStamped(
   metadata: Element,
   mountSignal: AbortSignal,
 ): void {
-  const controller = new AbortController()
-  const { signal } = controller
-  recovery = controller
-  observeUntil(
-    (observer) =>
-      observer.observe(metadata, { childList: true, subtree: true }),
+  const scope = createScope(mountSignal)
+  recovery = scope
+  observeMutations(
+    metadata,
+    { childList: true, subtree: true },
     (records) => {
-      if (!hasAddedNodes(records)) return false
+      if (!hasAddedNodes(records)) return
       const anchors = anchorsIn(metadata)
       if (anchors) startSession(anchors, mountSignal)
-      return false
     },
-    signal,
+    scope.signal,
   )
-  mountSignal.addEventListener('abort', () => controller.abort(), { signal })
 }
 
 function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
-  const controller = new AbortController()
-  const { signal } = controller
+  const scope = createScope(mountSignal)
   const block = createStatsBlock()
   const readStats = createStatsReader(anchors.metadata)
   const countLabelObserver = new MutationObserver(() => refreshStats())
@@ -191,24 +195,33 @@ function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
     syncStats(anchors, block, readStats(anchors.infoText))
   }
 
-  const statsObserver = new MutationObserver(refreshStats)
-  statsObserver.observe(anchors.infoText, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-  })
+  observeMutations(
+    anchors.infoText,
+    { childList: true, subtree: true, characterData: true },
+    refreshStats,
+    scope.signal,
+  )
   // YouTube stamps the action buttons, and their content, after the row.
-  const buttonsObserver = new MutationObserver(() => syncButtons(anchors))
-  buttonsObserver.observe(anchors.actions, { childList: true, subtree: true })
+  observeMutations(
+    anchors.actions,
+    { childList: true, subtree: true },
+    () => syncButtons(anchors),
+    scope.signal,
+  )
   // YouTube may re-create the anchors without a navigation, so without a mount.
-  const replacementObserver = new MutationObserver(() => {
-    if (anchors.actions.isConnected && anchors.infoText.isConnected) return
-    session.dispose()
-    const replacements = findAnchors()
-    if (replacements) startSession(replacements, mountSignal)
-    else recoverWhenStamped(anchors.metadata, mountSignal)
-  })
-  observeReplacements(replacementObserver, anchors)
+  observeUntil(
+    (observer) => observeReplacements(observer, anchors),
+    () => {
+      if (anchors.actions.isConnected && anchors.infoText.isConnected)
+        return false
+      session.dispose()
+      const replacements = findAnchors()
+      if (replacements) startSession(replacements, mountSignal)
+      else recoverWhenStamped(anchors.metadata, mountSignal)
+      return true
+    },
+    scope.signal,
+  )
 
   const session: Session = {
     anchors,
@@ -217,14 +230,10 @@ function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
       refreshStats()
       syncButtons(anchors)
     },
-    dispose: () => controller.abort(),
+    dispose: scope.dispose,
   }
 
-  mountSignal.addEventListener('abort', session.dispose, { signal })
-  signal.addEventListener('abort', () => {
-    statsObserver.disconnect()
-    buttonsObserver.disconnect()
-    replacementObserver.disconnect()
+  scope.cleanups.push(() => {
     countLabelObserver.disconnect()
     block.root.remove()
     removeAnchorHooks(anchors)

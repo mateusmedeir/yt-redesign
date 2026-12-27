@@ -4,7 +4,7 @@ export function isPlainObject(
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function entriesWhere<T>(
+export function filterEntries<T>(
   record: Record<string, unknown>,
   isValid: (value: unknown) => value is T,
 ): Record<string, T> {

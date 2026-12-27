@@ -1,8 +1,8 @@
 import { logger } from '../../utils/logger'
 import { PROBE, q, qAll } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
-import { collectionsPageHeader } from './header'
-import { collectionsPageList } from './list'
+import { mountCollectionsHeader } from './header'
+import { renderCollectionsList } from './list'
 import {
   type ChannelData,
   collectionsState,
@@ -54,8 +54,8 @@ function mountCollectionsPage({ signal }: FeatureContext): boolean {
   if (!updateSubscribedChannels()) return false
 
   return (
-    collectionsPageHeader(wrapper, signal) &&
-    collectionsPageList(wrapper, false, signal)
+    mountCollectionsHeader(wrapper, signal) &&
+    renderCollectionsList(wrapper, false, signal)
   )
 }
 

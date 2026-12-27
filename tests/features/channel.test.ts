@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import channel from '../../src/features/channel'
 import { queryHookAll } from '../../src/utils/hooks'
 import { cloneWithoutHooks, collectHookNames } from '../hooks'
-import { loadPage, parseFixture } from '../page'
+import { $, loadPage, parseFixture } from '../page'
 import { afterMutations, WAIT } from '../wait'
 
-const PAGE = parseFixture('channel/2026-12-13.html')
+const PAGE = parseFixture('channel/2026-12-26.html')
 
 const HOOKS = {
   avatar: 'yt-decorated-avatar-view-model',
@@ -19,8 +19,6 @@ const HOOKS = {
   'tab-slider': '.tabGroupShapeSlider',
   'search-tab': 'yt-tab-shape:has(ytd-expandable-tab-renderer)',
 } as const
-
-const $ = (selector: string) => document.querySelector(selector)!
 
 const hooked = (hook: string) => queryHookAll(`data-ytr-channel-${hook}`)
 

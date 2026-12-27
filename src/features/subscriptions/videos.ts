@@ -1,8 +1,9 @@
+import { observeMutations } from '../../utils/observe'
 import { PROBE, q, qAll } from '../../youtube/selectors'
 import { collectionsState } from '../collections/state'
 import {
-  collectionsOfChannel,
-  collectionsOfCollaborator,
+  getCollectionsOfChannel,
+  getCollectionsOfCollaborator,
   loadChannelToCollectionsMap,
 } from './channel-map'
 
@@ -54,8 +55,8 @@ function collectionsOfVideo(video: Element): VideoCollections | null {
   if (!channels || !mainChannel) return null
 
   const collections = [
-    ...collectionsOfChannel(mainChannel),
-    ...collaborators.flatMap(collectionsOfCollaborator),
+    ...getCollectionsOfChannel(mainChannel),
+    ...collaborators.flatMap(getCollectionsOfCollaborator),
   ]
   return {
     collections: [...new Set(collections)],
@@ -92,7 +93,7 @@ function markVideos(videosWrapper: Element): void {
 
 const observedWrappers = new WeakSet<Element>()
 
-export function subscriptionsVideos(
+export function mountSubscriptionsVideos(
   selectedCollection: string | null,
   signal: AbortSignal,
 ): boolean {
@@ -115,20 +116,15 @@ export function subscriptionsVideos(
 
   observedWrappers.add(videosWrapper)
 
-  const videosObserver = new MutationObserver(() => {
-    markVideos(videosWrapper)
-  })
-
-  videosObserver.observe(videosWrapper, {
-    childList: true,
-    subtree: true,
-  })
+  observeMutations(
+    videosWrapper,
+    { childList: true, subtree: true },
+    () => markVideos(videosWrapper),
+    signal,
+  )
   signal.addEventListener(
     'abort',
-    () => {
-      videosObserver.disconnect()
-      observedWrappers.delete(videosWrapper)
-    },
+    () => observedWrappers.delete(videosWrapper),
     { once: true },
   )
   return true

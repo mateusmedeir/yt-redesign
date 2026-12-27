@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { collectionsState } from '../../src/features/collections/state'
 import subscriptionsFeature from '../../src/features/subscriptions'
 import { loadChannelToCollectionsMap } from '../../src/features/subscriptions/channel-map'
-import { subscriptionsPageHeader } from '../../src/features/subscriptions/header'
-import { subscriptionsVideos } from '../../src/features/subscriptions/videos'
+import { mountSubscriptionsHeader } from '../../src/features/subscriptions/header'
+import { mountSubscriptionsVideos } from '../../src/features/subscriptions/videos'
 import { pageState } from '../../src/utils/page-state'
 import { loadPage, parseFixture, readSource } from '../page'
 import { afterMutations, WAIT } from '../wait'
@@ -92,7 +92,7 @@ function selectionOfCard(
     ),
   }
   subscriptionsGrid().appendChild(card)
-  subscriptionsVideos(collection, new AbortController().signal)
+  mountSubscriptionsVideos(collection, new AbortController().signal)
   return card.getAttribute('is-collection-selected')
 }
 
@@ -163,7 +163,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
 
     pageState.selectedCollection = 'Tech'
 
-    expect(subscriptionsPageHeader()).toBe(true)
+    expect(mountSubscriptionsHeader()).toBe(true)
     expect(
       document.querySelectorAll('.ytr-subscriptions__header'),
     ).toHaveLength(1)
@@ -181,7 +181,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
       'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
     )!
 
-    expect(subscriptionsVideos('Late', new AbortController().signal)).toBe(true)
+    expect(mountSubscriptionsVideos('Late', new AbortController().signal)).toBe(true)
 
     grid.appendChild(createLockupCard('Channel A'))
     await Promise.resolve()
@@ -205,6 +205,25 @@ describe('subscriptions feature null safety and resilient observers', () => {
     )
   })
 
+  it('matches a channel name wrapped in Arabic letter marks', () => {
+    loadFixture()
+    const grid = document.querySelector(
+      'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
+    )!
+    collectionsState.collections = {
+      Late: {
+        'Channel A': { subscribers: '100K', img: '', url: '/@channel-a' },
+      },
+    }
+    loadChannelToCollectionsMap()
+    const card = createLockupCard('\u061cChannel A\u061c')
+    grid.appendChild(card)
+
+    mountSubscriptionsVideos('Late', new AbortController().signal)
+
+    expect(card.getAttribute('collections')).toBe('Late')
+  })
+
   it('stops marking new videos after the mount signal aborts', async () => {
     collectionsState.collections = {
       Focus: {
@@ -216,7 +235,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
       'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
     )!
     const controller = new AbortController()
-    expect(subscriptionsVideos('Focus', controller.signal)).toBe(true)
+    expect(mountSubscriptionsVideos('Focus', controller.signal)).toBe(true)
 
     const cardBeforeAbort = createLockupCard('Channel A')
     grid.appendChild(cardBeforeAbort)
@@ -227,10 +246,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
 
     controller.abort()
     const cardAfterAbort = createLockupCard('Channel A')
-    await afterMutations(grid, () => grid.appendChild(cardAfterAbort), {
-      childList: true,
-      subtree: true,
-    })
+    await afterMutations(grid, () => grid.appendChild(cardAfterAbort))
 
     expect(cardAfterAbort.hasAttribute('collections')).toBe(false)
   })
@@ -243,7 +259,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
       },
     }
 
-    expect(subscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
+    expect(mountSubscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
     expect(
       collaborationCardOfFixture().getAttribute('is-collection-selected'),
     ).toBe('true')
@@ -257,7 +273,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
       },
     }
 
-    expect(subscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
+    expect(mountSubscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
     expect(
       collaborationCardOfFixture().getAttribute('is-collection-selected'),
     ).toBe('false')
@@ -328,7 +344,7 @@ describe('subscriptions feature null safety and resilient observers', () => {
       Focus: { B: { subscribers: '1K', img: '', url: '/@b' } },
     }
 
-    subscriptionsVideos('Focus', new AbortController().signal)
+    mountSubscriptionsVideos('Focus', new AbortController().signal)
     expect(
       collaborationCardOfFixture().getAttribute('is-collection-selected'),
     ).toBe('false')
@@ -353,10 +369,10 @@ describe('subscriptions feature null safety and resilient observers', () => {
     }
     loadFixture()
     const firstMount = new AbortController()
-    subscriptionsVideos('Focus', firstMount.signal)
+    mountSubscriptionsVideos('Focus', firstMount.signal)
     firstMount.abort()
 
-    expect(subscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
+    expect(mountSubscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
     const cardAfterRemount = createLockupCard('Channel A')
     subscriptionsGrid().appendChild(cardAfterRemount)
 
@@ -375,13 +391,11 @@ describe('subscriptions feature null safety and resilient observers', () => {
     loadFixture()
     const aborted = new AbortController()
     aborted.abort()
-    subscriptionsVideos('Focus', aborted.signal)
+    mountSubscriptionsVideos('Focus', aborted.signal)
 
     const card = createLockupCard('Channel A')
-    await afterMutations(
-      subscriptionsGrid(),
-      () => subscriptionsGrid().appendChild(card),
-      { childList: true, subtree: true },
+    await afterMutations(subscriptionsGrid(), () =>
+      subscriptionsGrid().appendChild(card),
     )
 
     expect(card.hasAttribute('collections')).toBe(false)
@@ -395,13 +409,13 @@ describe('subscriptions feature null safety and resilient observers', () => {
     }
 
     loadFixture()
-    expect(subscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
+    expect(mountSubscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
 
     loadFixture()
     const recreatedGrid = document.querySelector(
       'ytd-browse[page-subtype="subscriptions"] #contents.ytd-rich-grid-renderer',
     )!
-    expect(subscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
+    expect(mountSubscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
 
     const newCard = createLockupCard('Channel B')
     recreatedGrid.appendChild(newCard)
@@ -431,7 +445,9 @@ describe('subscriptions feature on the 2026-12-26 logged-in markup', () => {
       },
     }
 
-    expect(subscriptionsVideos('Focus', new AbortController().signal)).toBe(true)
+    expect(
+      mountSubscriptionsVideos('Focus', new AbortController().signal),
+    ).toBe(true)
 
     const selected = card('channel-b')
     expect(selected.length).toBeGreaterThan(0)

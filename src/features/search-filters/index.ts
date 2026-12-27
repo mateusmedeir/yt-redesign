@@ -1,5 +1,5 @@
 import { createSelect } from '../../components/select'
-import { queryOwn } from '../../utils/dom'
+import { createHtmlElement, queryOwn } from '../../utils/dom'
 import { logger } from '../../utils/logger'
 import { PROBE, q } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
@@ -27,8 +27,7 @@ function createFilters(signal: AbortSignal): boolean {
       })
     }
 
-    const filtersContainer = document.createElement('div')
-    filtersContainer.classList.add('yt-results-filters')
+    const filtersContainer = createHtmlElement('div', 'yt-results-filters')
 
     for (const filter of Object.values(resultsFilters)) {
       const select = createSelect(

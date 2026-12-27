@@ -3,14 +3,12 @@ import { fakeBrowser } from 'wxt/testing/fake-browser'
 
 import playerSettingsMenu from '../../src/features/player-settings-menu'
 import stickyPlayer from '../../src/features/sticky-player'
-import { readFixture } from '../page'
-import { WAIT } from '../wait'
+import { $, readFixture } from '../page'
+import { flushMutations, WAIT } from '../wait'
 
 const fixture = (locale: string) =>
   readFixture(`watch/2026-12-13-settings-menu-${locale}.html`)
 
-const $ = <E extends Element = HTMLElement>(selector: string) =>
-  document.querySelector<E & HTMLElement>(selector)!
 const menu = () => $('.ytp-settings-menu')
 const list = () => $('.ytp-panel-menu')
 const more = () => $('[data-ytr-settings-more]')
@@ -431,5 +429,15 @@ describe('player settings menu', () => {
     controller.abort()
 
     expect(document.body.innerHTML).toBe(before)
+  })
+
+  it('stops reacting to the released menu after abort', async () => {
+    mount()
+    controller.abort()
+
+    list().append(document.createElement('div'))
+    await flushMutations()
+
+    expect(document.querySelector('[data-ytr-settings-more]')).toBeNull()
   })
 })

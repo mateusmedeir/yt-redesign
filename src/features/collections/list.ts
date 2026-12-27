@@ -1,8 +1,14 @@
 import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
 import { icons } from '../../utils/assets'
-import { queryOwn, queryOwnAll } from '../../utils/dom'
+import {
+  createHtmlElement,
+  createIconImage,
+  queryOwn,
+  queryOwnAll,
+} from '../../utils/dom'
 import { replaceEntry } from '../../utils/object'
+import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q } from '../../youtube/selectors'
 import { insertAsideCollectionsContent } from '../sidebar/collections-list'
 import { loadChannelToCollectionsMap } from '../subscriptions/channel-map'
@@ -19,10 +25,10 @@ import {
 
 type CollectionEntry = [string, Record<string, ChannelData>]
 
-export function upsertCollectionCallback(): void {
+export function refreshCollections(): void {
   const wrapper = q('collections.page', document, PROBE)
   if (wrapper) {
-    collectionsPageList(wrapper, true)
+    renderCollectionsList(wrapper, true)
   }
 
   const asideCollectionContent = queryOwn('yt-collections__content')
@@ -83,7 +89,7 @@ function createUpdateDialog(
         replaceEntry(collectionsState.collections!, oldName, key, channels),
       )
 
-      upsertCollectionCallback()
+      refreshCollections()
       dialog.close()
       focusCollectionControl(key)
     },
@@ -95,7 +101,7 @@ function createUpdateDialog(
     () => {
       const neighbour = deleteCollection(collection[0])
       dialog.close()
-      upsertCollectionCallback()
+      refreshCollections()
       focusCollectionControl(neighbour)
     },
     signal,
@@ -128,34 +134,17 @@ function createListItem(
   collection: CollectionEntry,
   signal: AbortSignal,
 ): HTMLDivElement {
-  const collectionWrapper = document.createElement('div')
-  collectionWrapper.classList.add('yt-collections__collection')
+  const collectionWrapper = createHtmlElement(
+    'div',
+    'yt-collections__collection',
+  )
   collectionWrapper.setAttribute('collection-name', collection[0])
 
-  const collectionHeaderWrapper = document.createElement('button')
-  collectionHeaderWrapper.classList.add('ytr-button-base')
-  collectionHeaderWrapper.classList.add('yt-collection__header-wrapper')
-  collectionHeaderWrapper.onclick = () => {
-    collectionWrapper.classList.toggle('yt-collections__collection--collapsed')
-  }
-
-  const collectionHeader = document.createElement('div')
-  collectionHeader.classList.add('yt-collection__header')
-  collectionHeaderWrapper.appendChild(collectionHeader)
-
-  const collectionTitle = document.createElement('h3')
-  collectionTitle.classList.add('yt-collection__title')
-  collectionTitle.classList.add('ytr-text-lg')
+  const collectionTitle = createHtmlElement(
+    'h3',
+    'yt-collection__title ytr-text-lg',
+  )
   collectionTitle.textContent = collection[0]
-  collectionHeader.appendChild(collectionTitle)
-
-  const collectionHeaderActions = document.createElement('div')
-  collectionHeaderActions.classList.add('yt-collection__header-actions')
-  collectionHeaderWrapper.appendChild(collectionHeaderActions)
-
-  const collectionHeaderManage = document.createElement('div')
-  collectionHeaderManage.classList.add('yt-collection__header-manage')
-  collectionHeaderActions.appendChild(collectionHeaderManage)
 
   const collectionHeaderManageDialog = createUpdateDialog(collection, signal)
 
@@ -168,45 +157,50 @@ function createListItem(
       collectionHeaderManageDialog.showModal()
     },
   })
-  collectionHeaderManage.appendChild(collectionHeaderManageButton)
 
-  const collectionHeaderCollapse = document.createElement('img')
-  collectionHeaderCollapse.classList.add('yt-collection__header-collapse')
-  collectionHeaderCollapse.src = icons.arrowDown()
-  collectionHeaderActions.appendChild(collectionHeaderCollapse)
+  const collectionHeaderWrapper = createHtmlElement(
+    'button',
+    'ytr-button-base yt-collection__header-wrapper',
+    createHtmlElement('div', 'yt-collection__header', collectionTitle),
+    createHtmlElement(
+      'div',
+      'yt-collection__header-actions',
+      createHtmlElement(
+        'div',
+        'yt-collection__header-manage',
+        collectionHeaderManageButton,
+      ),
+      createIconImage(icons.arrowDown(), 'yt-collection__header-collapse'),
+    ),
+  )
+  collectionHeaderWrapper.onclick = () => {
+    collectionWrapper.classList.toggle('yt-collections__collection--collapsed')
+  }
 
   collectionWrapper.appendChild(collectionHeaderWrapper)
 
-  const collectionChannels = document.createElement('div')
-  collectionChannels.classList.add('yt-collection__channels')
+  const collectionChannels = createHtmlElement('div', 'yt-collection__channels')
 
   Object.entries(collection[1]).forEach(([name, data]) => {
     const channelElement = findSubscribedChannelElement(name)
     if (!channelElement) return
 
-    const channelWrapper = document.createElement('button')
-    channelWrapper.classList.add('ytr-button-base')
-    channelWrapper.classList.add('yt-collection__channel')
-    channelWrapper.onclick = () => {
-      q<HTMLElement>('collections.channelLink', channelElement, PROBE)?.click()
-    }
-
-    const channelAvatar = document.createElement('img')
-    channelAvatar.classList.add('yt-collection__channel-avatar')
+    const channelAvatar = createHtmlElement(
+      'img',
+      'yt-collection__channel-avatar',
+    )
     channelAvatar.src = data.img
-    channelWrapper.appendChild(channelAvatar)
 
-    const channelInfo = document.createElement('div')
-    channelInfo.classList.add('yt-collection__channel-info')
-
-    const channelTitle = document.createElement('div')
-    channelTitle.classList.add('yt-collection__channel-title')
-
-    const channelName = document.createElement('p')
-    channelName.classList.add('yt-collection__channel-name')
-    channelName.classList.add('ytr-text-lg')
+    const channelName = createHtmlElement(
+      'p',
+      'yt-collection__channel-name ytr-text-lg',
+    )
     channelName.textContent = name
-    channelTitle.appendChild(channelName)
+    const channelTitle = createHtmlElement(
+      'div',
+      'yt-collection__channel-title',
+      channelName,
+    )
 
     const verifiedBadge = q<HTMLElement>(
       'collections.verifiedBadge',
@@ -214,30 +208,40 @@ function createListItem(
       PROBE,
     )
     if (verifiedBadge && !verifiedBadge.hidden) {
-      const channelVerified = document.createElement('img')
-      channelVerified.classList.add('yt-collection__channel-verified')
-      channelVerified.src = icons.verified()
-      channelTitle.appendChild(channelVerified)
+      channelTitle.appendChild(
+        createIconImage(icons.verified(), 'yt-collection__channel-verified'),
+      )
     }
 
-    const channelMetadata = document.createElement('div')
-    channelMetadata.classList.add('yt-collection__channel-metadata')
-    channelMetadata.classList.add('ytr-text-sm')
-
-    const channelSubscribers = document.createElement('p')
-    channelSubscribers.classList.add('yt-collection__channel-subscribers')
+    const channelSubscribers = createHtmlElement(
+      'p',
+      'yt-collection__channel-subscribers',
+    )
     channelSubscribers.textContent =
       q(
         'collections.channelSubscribers',
         channelElement,
         PROBE,
       )?.textContent?.trim() || data.subscribers
-    channelMetadata.appendChild(channelSubscribers)
 
-    channelInfo.appendChild(channelTitle)
-    channelInfo.appendChild(channelMetadata)
-
-    channelWrapper.appendChild(channelInfo)
+    const channelWrapper = createHtmlElement(
+      'button',
+      'ytr-button-base yt-collection__channel',
+      channelAvatar,
+      createHtmlElement(
+        'div',
+        'yt-collection__channel-info',
+        channelTitle,
+        createHtmlElement(
+          'div',
+          'yt-collection__channel-metadata ytr-text-sm',
+          channelSubscribers,
+        ),
+      ),
+    )
+    channelWrapper.onclick = () => {
+      q<HTMLElement>('collections.channelLink', channelElement, PROBE)?.click()
+    }
 
     collectionChannels.appendChild(channelWrapper)
   })
@@ -251,10 +255,10 @@ export function openCollectionEditor(page: Element, name: string): void {
   manageButtonOf(page, name)?.click()
 }
 
-let activeListController: AbortController | null = null
+let activeListScope: Scope | null = null
 let activeFeatureSignal: AbortSignal | undefined
 
-export function collectionsPageList(
+export function renderCollectionsList(
   wrapper: Element,
   isUpdate = false,
   signal?: AbortSignal,
@@ -272,36 +276,27 @@ export function collectionsPageList(
     ?.firstElementChild
   if (!container) return false
 
-  activeListController?.abort()
+  activeListScope?.dispose()
   if (existingCollections && isUpdate) {
     existingCollections.remove()
   }
 
-  const renderController = new AbortController()
-  activeListController = renderController
+  const scope = createScope(featureSignal)
+  activeListScope = scope
   activeFeatureSignal = featureSignal
-  featureSignal?.addEventListener(
-    'abort',
-    () => {
-      renderController.abort()
-      if (activeListController === renderController) {
-        activeListController = null
-      }
-    },
-    { signal: renderController.signal },
-  )
+  scope.cleanups.push(() => {
+    if (activeListScope === scope) activeListScope = null
+  })
 
-  const collectionsWrapper = document.createElement('div')
-  collectionsWrapper.classList.add('yt-collections__collections')
-  renderController.signal.addEventListener(
-    'abort',
-    () => collectionsWrapper.remove(),
-    { once: true },
+  const collectionsWrapper = createHtmlElement(
+    'div',
+    'yt-collections__collections',
   )
+  scope.cleanups.push(() => collectionsWrapper.remove())
 
   Object.entries(collections).forEach((collection) => {
     collectionsWrapper.appendChild(
-      createListItem(collection, renderController.signal),
+      createListItem(collection, scope.signal),
     )
   })
 

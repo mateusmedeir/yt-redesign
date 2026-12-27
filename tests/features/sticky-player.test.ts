@@ -2,15 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from 'wxt/testing/fake-browser'
 
 import stickyPlayer from '../../src/features/sticky-player'
-import { parseHtml, readFixture, readSource } from '../page'
+import { $, parseHtml, readFixture, readSource } from '../page'
 import { WAIT } from '../wait'
 
 const FIXTURE = readFixture('watch/2026-12-13-player.html')
 const STYLES = readSource('features/sticky-player/style.css')
 const PLAYER_HEIGHT = 560
 
-const $ = <E extends Element = HTMLElement>(selector: string) =>
-  document.querySelector<E & HTMLElement>(selector)!
 const marks = () =>
   Array.from(document.querySelectorAll<HTMLElement>('[data-ytr-sticky]')).map(
     (element) =>

@@ -1,3 +1,36 @@
+export function createHtmlElement<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  ...children: (Node | string)[]
+): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag)
+  if (className) element.className = className
+  if (children.length > 0) element.append(...children)
+  return element
+}
+
+export function createIconImage(
+  src: string,
+  className?: string,
+): HTMLImageElement {
+  const image = createHtmlElement('img', className)
+  image.src = src
+  image.alt = ''
+  return image
+}
+
+export function setTextContent(element: Element, text: string): void {
+  if (element.textContent !== text) element.textContent = text
+}
+
+export function removeStyleProperty(
+  element: HTMLElement,
+  property: string,
+): void {
+  element.style.removeProperty(property)
+  if (element.getAttribute('style') === '') element.removeAttribute('style')
+}
+
 type LegacyOwnClass =
   | `yt-collections__${string}`
   | 'yt-watch-comment'

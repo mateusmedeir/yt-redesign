@@ -2,9 +2,10 @@
 // Policy gate for the files ESLint cannot read: no stylesheet or HTML page in
 // src/ loads anything from another origin. Scripts are covered by the network
 // rules in eslint.config.js.
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+
+import { readSource } from '../page'
 
 type Rules = Record<string, RegExp>
 
@@ -26,7 +27,7 @@ const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter(
 )
 
 function violationsIn(file: string): string[] {
-  const source = readFileSync(join('src', file), 'utf8')
+  const source = readSource(file)
   const rules = file.endsWith('.html') ? HTML_RULES : CSS_RULES
 
   return Object.entries(rules)

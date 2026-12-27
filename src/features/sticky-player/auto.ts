@@ -117,13 +117,18 @@ export function createAutoSticky(signal: AbortSignal): { refresh(): void } {
     if (!watchPage) return
 
     const scope = createScope(signal)
-    const observer = new MutationObserver(() => {
-      syncSlot()
-      pin?.fit()
-    })
-    observer.observe(watchPage, { attributeFilter: LAYOUT_ATTRIBUTES })
-    if (app) observer.observe(app, { attributeFilter: [MINIPLAYER_ACTIVE] })
-    scope.cleanups.push(() => observer.disconnect())
+    observeUntil(
+      (observer) => {
+        observer.observe(watchPage, { attributeFilter: LAYOUT_ATTRIBUTES })
+        if (app) observer.observe(app, { attributeFilter: [MINIPLAYER_ACTIVE] })
+      },
+      () => {
+        syncSlot()
+        pin?.fit()
+        return false
+      },
+      scope.signal,
+    )
     layout = { scope, element: watchPage, app }
   }
 

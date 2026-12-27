@@ -10,9 +10,11 @@ import {
   writeSidebarCollapsible,
 } from '../../storage/sidebar'
 import { icons } from '../../utils/assets'
+import { createHtmlElement } from '../../utils/dom'
+import { setHook } from '../../utils/hooks'
 import { logger } from '../../utils/logger'
 import { notifyRouteRefresh } from '../../utils/page-state'
-import { observeUntil } from '../../utils/observe'
+import { observeMutations, observeUntil } from '../../utils/observe'
 import {
   createScope,
   detachScoped,
@@ -109,7 +111,7 @@ function buildCollapsible(
       void writeSidebarCollapsible(name, open)
     },
   })
-  collapsible.dataset.ytrCollapsible = name
+  setHook(collapsible, 'data-ytr-collapsible', name)
   scope.cleanups.push(() => collapsible.remove())
   return collapsible
 }
@@ -224,8 +226,7 @@ function createCollectionsHeader(signal: AbortSignal): HTMLAnchorElement {
 }
 
 function createCollectionsContent(signal: AbortSignal): HTMLElement {
-  const content = document.createElement('div')
-  content.classList.add('yt-collections__content')
+  const content = createHtmlElement('div', 'yt-collections__content')
   insertAsideCollectionsContent(content, signal)
   return content
 }
@@ -426,13 +427,14 @@ function reconcile(session: Session, container: Element) {
 }
 
 function keepInSync(session: Session, container: Element): void {
-  const observer = new MutationObserver(() => {
-    if (reconcile(session, container).addedEndpoints) updateEndpointsState()
-  })
-  observer.observe(container, { childList: true, subtree: true })
-  session.signal.addEventListener('abort', () => observer.disconnect(), {
-    once: true,
-  })
+  observeMutations(
+    container,
+    { childList: true, subtree: true },
+    () => {
+      if (reconcile(session, container).addedEndpoints) updateEndpointsState()
+    },
+    session.signal,
+  )
 }
 
 function build(session: Session, options: QueryOptions): boolean {

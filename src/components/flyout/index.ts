@@ -1,5 +1,6 @@
-import { isShortcutIgnored } from '../../utils/dom'
-import { uniqueDomId } from '../../utils/dom-id'
+import { createHtmlElement, isShortcutIgnored } from '../../utils/dom'
+import { createDomId } from '../../utils/dom-id'
+import { setHook } from '../../utils/hooks'
 
 const CLOSE_DELAY_MS = 250
 const OFFSET_PX = 8
@@ -43,26 +44,20 @@ function createPanel(options: FlyoutOptions): {
   panel: HTMLDivElement
   menu: HTMLDivElement
 } {
-  const panel = document.createElement('div')
-  panel.id = uniqueDomId('flyout')
-  panel.classList.add('ytr-flyout')
-  panel.dataset.ytrFlyout = ''
+  const panel = createHtmlElement('div', 'ytr-flyout')
+  panel.id = createDomId('flyout')
+  setHook(panel, 'data-ytr-flyout')
   panel.hidden = true
 
-  const header = document.createElement('div')
-  header.classList.add('ytr-flyout__header')
-  const heading = document.createElement('h2')
-  heading.id = uniqueDomId('flyout-title')
-  heading.classList.add('ytr-flyout__title')
+  const heading = createHtmlElement('h2', 'ytr-flyout__title')
+  heading.id = createDomId('flyout-title')
   heading.textContent = options.title
-  header.appendChild(heading)
+  const header = createHtmlElement('div', 'ytr-flyout__header', heading)
 
-  const menu = document.createElement('div')
-  menu.id = uniqueDomId('flyout-menu')
-  menu.classList.add('ytr-flyout__body')
+  const menu = createHtmlElement('div', 'ytr-flyout__body', options.content)
+  menu.id = createDomId('flyout-menu')
   menu.setAttribute('role', 'menu')
   menu.setAttribute('aria-labelledby', heading.id)
-  menu.appendChild(options.content)
 
   panel.append(header)
   if (options.notice) panel.append(options.notice)
@@ -190,10 +185,8 @@ export function createFlyout(options: FlyoutOptions): FlyoutController {
         close()
         if (trigger) {
           trigger.focus()
-        } else if (event.shiftKey) {
-          event.preventDefault()
-          firstFocusable().focus()
         } else {
+          if (event.shiftKey) event.preventDefault()
           firstFocusable().focus()
         }
         return

@@ -1,19 +1,15 @@
 import watchMenu from '../../src/features/watch-menu'
-import { readFixture, loadPage, parseHtml } from '../page'
+import { $, $$, loadPage, parseFixtureSection, parseHtml } from '../page'
 import { afterMutations } from '../wait'
 
-function metadataOf(name: string): string {
-  const page = readFixture(`watch/${name}.html`)
-  const end = '</ytd-watch-metadata>'
-  return page.slice(
-    page.indexOf('<ytd-watch-metadata'),
-    page.indexOf(end) + end.length,
-  )
-}
+export { $, $$ }
 
 const FIXTURES = {
-  public: parseHtml(metadataOf('2026-11-28')),
-  signedIn: parseHtml(metadataOf('2026-11-29-logged-in')),
+  public: parseFixtureSection('watch/2026-11-28.html', 'ytd-watch-metadata'),
+  signedIn: parseFixtureSection(
+    'watch/2026-11-29-logged-in.html',
+    'ytd-watch-metadata',
+  ),
 }
 
 export type FixtureName = keyof typeof FIXTURES
@@ -22,33 +18,46 @@ export function loadFixture(name: FixtureName): void {
   loadPage(FIXTURES[name])
 }
 
-export const $ = (selector: string, root: ParentNode = document) =>
-  root.querySelector<HTMLElement>(selector)!
-export const $$ = (selector: string) =>
-  Array.from(document.querySelectorAll<HTMLElement>(selector))
+export function getStatsBlocks() {
+  return $$('.ytr-watch-menu-data')
+}
 
-export const blocks = () => $$('.ytr-watch-menu-data')
-export const shownStats = () =>
-  $$('.ytr-watch-menu-data__stat span').map((span) => span.textContent)
-export const infoText = () => $('ytd-watch-metadata #ytd-watch-info-text')
-export const nativeLineIsHidable = () =>
-  infoText().hasAttribute('data-ytr-watch-info-text')
-export const hookedElements = () =>
-  $$('*').filter((element) =>
+export function getShownStats() {
+  return $$('.ytr-watch-menu-data__stat span').map((span) => span.textContent)
+}
+
+export function getInfoText() {
+  return $('ytd-watch-metadata #ytd-watch-info-text')
+}
+
+export function isNativeLineHidable() {
+  return getInfoText().hasAttribute('data-ytr-watch-info-text')
+}
+
+export function getHookedElements() {
+  return $$('*').filter((element) =>
     element.getAttributeNames().some((name) => name.startsWith('data-ytr-')),
   )
-export const collapsedButtons = () =>
-  $$('[data-ytr-watch-icon-button]').map((button) =>
+}
+
+export function getCollapsedButtonLabels() {
+  return $$('[data-ytr-watch-icon-button]').map((button) =>
     button.getAttribute('aria-label'),
   )
-export const likeDislikeButtons = () =>
-  $$('ytd-watch-metadata segmented-like-dislike-button-view-model button')
+}
 
-export const compact = (count: number) =>
-  new Intl.NumberFormat(undefined, {
+export function getLikeDislikeButtons() {
+  return $$(
+    'ytd-watch-metadata segmented-like-dislike-button-view-model button',
+  )
+}
+
+export function formatCompact(count: number) {
+  return new Intl.NumberFormat(undefined, {
     notation: 'compact',
     maximumFractionDigits: 1,
   }).format(count)
+}
 
 let controller: AbortController
 
@@ -56,23 +65,26 @@ export function startWatchPage(): void {
   controller = new AbortController()
 }
 
-export const stopWatchPage = () => controller.abort()
+export function stopWatchPage() {
+  controller.abort()
+}
 
-export const mount = (signal = controller.signal) =>
-  watchMenu.mount({ signal, route: 'watch' })
+export function mountWatchMenu(signal = controller.signal) {
+  return watchMenu.mount({ signal, route: 'watch' })
+}
 
 export function setTooltip(text: string): void {
-  $('#tooltip', infoText()).textContent = text
+  $('#tooltip', getInfoText()).textContent = text
 }
 
 export function showOnlyTooltip(text: string): void {
   setTooltip(text)
-  $('#info', infoText()).replaceChildren()
+  $('#info', getInfoText()).replaceChildren()
 }
 
 export function setVisibleLine(...segments: string[]): void {
-  $('#tooltip', infoText())?.closest('tp-yt-paper-tooltip')?.remove()
-  $('#info', infoText()).replaceChildren(
+  $('#tooltip', getInfoText())?.closest('tp-yt-paper-tooltip')?.remove()
+  $('#info', getInfoText()).replaceChildren(
     ...segments.map((segment) => {
       const span = document.createElement('span')
       span.textContent = segment
@@ -81,25 +93,21 @@ export function setVisibleLine(...segments: string[]): void {
   )
 }
 
-export function afterEarlierObserversRan(change: () => void) {
-  return afterMutations($('ytd-watch-metadata'), change)
+export function getMetadata() {
+  return $('ytd-watch-metadata')
 }
 
-export const metadata = () => $('ytd-watch-metadata')
-
 export async function expandDescription(...fullLine: string[]) {
-  await afterEarlierObserversRan(() => {
-    metadata().removeAttribute('description-collapsed')
+  await afterMutations(getMetadata(), () => {
+    getMetadata().removeAttribute('description-collapsed')
     setVisibleLine(...fullLine)
   })
 }
 
 export function createLabelledButton(label: string): HTMLElement {
-  const template = document.createElement('template')
-  template.innerHTML = `
+  return parseHtml(`
     <yt-button-view-model><button aria-label="${label}">
       <div class="ytSpecButtonShapeNextIcon"></div>
       <div class="ytSpecButtonShapeNextButtonTextContent">${label}</div>
-    </button></yt-button-view-model>`
-  return template.content.firstElementChild as HTMLElement
+    </button></yt-button-view-model>`).firstElementChild as HTMLElement
 }

@@ -7,8 +7,10 @@ import {
   type SafeParseResult,
   safeParseForm,
 } from '../../utils/form-validation'
+import { queryHook } from '../../utils/hooks'
 import { logger } from '../../utils/logger'
 import { readFieldValue, setFieldError } from './field-errors'
+import { FIELD_CONTROL_HOOK } from './hooks'
 
 export interface FormValidator<Output> {
   validate: () => SafeParseResult<Output>
@@ -87,9 +89,9 @@ export function bindFormValidation<Schema extends FormSchema>(
           const name = field.getAttribute('data-name')
           return name !== null && Object.hasOwn(result.errors, name)
         })
-        const control = firstInvalidField?.querySelector<HTMLElement>(
-          '[data-ytr-field-control]',
-        )
+        const control =
+          firstInvalidField &&
+          queryHook<HTMLElement>(FIELD_CONTROL_HOOK, firstInvalidField)
         control?.dispatchEvent(new Event(VALIDATION_FOCUS_EVENT))
         control?.focus()
       }

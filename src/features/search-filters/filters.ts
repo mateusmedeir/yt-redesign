@@ -1,8 +1,7 @@
-export interface FilterOption {
-  label: string
-  value: string
+import type { SelectOption } from '../../components/select'
+
+export interface FilterOption extends SelectOption {
   value2?: string
-  disabled?: boolean
 }
 
 export interface Filter {

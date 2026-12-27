@@ -4,16 +4,17 @@ export interface Scope {
   dispose(): void
 }
 
-export function createScope(parent: AbortSignal): Scope {
+export function createScope(parent?: AbortSignal): Scope {
   const controller = new AbortController()
   const { signal } = controller
   const cleanups: Scope['cleanups'] = []
-  parent.addEventListener('abort', () => controller.abort(), { signal })
   signal.addEventListener(
     'abort',
     () => cleanups.splice(0).reverse().forEach((revert) => revert()),
     { once: true },
   )
+  if (parent?.aborted) controller.abort()
+  else parent?.addEventListener('abort', () => controller.abort(), { signal })
   return { signal, cleanups, dispose: () => controller.abort() }
 }
 

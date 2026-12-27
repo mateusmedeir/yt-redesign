@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  entriesWhere,
+  filterEntries,
   isPlainObject,
   replaceEntry,
 } from '../../src/utils/object'
@@ -23,19 +23,19 @@ describe('isPlainObject', () => {
   )
 })
 
-describe('entriesWhere', () => {
+describe('filterEntries', () => {
   const isNumber = (value: unknown): value is number =>
     typeof value === 'number'
 
   it('keeps only the entries whose value passes the guard, without mutating the input', () => {
     const record = { a: 1, b: 'two', c: 3, d: null }
 
-    expect(entriesWhere(record, isNumber)).toEqual({ a: 1, c: 3 })
+    expect(filterEntries(record, isNumber)).toEqual({ a: 1, c: 3 })
     expect(record).toEqual({ a: 1, b: 'two', c: 3, d: null })
   })
 
   it('returns an empty record for an empty input', () => {
-    expect(entriesWhere({}, isNumber)).toEqual({})
+    expect(filterEntries({}, isNumber)).toEqual({})
   })
 })
 

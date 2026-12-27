@@ -1,5 +1,6 @@
+import { stripBidiMarks } from '../../utils/text'
+
 const MENTIONS = /@\S+/gu
-const BIDI_MARKS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g
 
 const NUMBER = String.raw`\p{Nd}+(?:[.,'’\u00a0\u202f\u066b\u066c]\p{Nd}+)*`
 const FRACTION_ENDING = /(?:\u066b\p{Nd}+|[.,'’\u00a0\u202f\u066c]\p{Nd}{1,2})$/u
@@ -32,7 +33,7 @@ export function parseReplyCount(
 ): string | null {
   if (!text) return null
 
-  const label = text.replace(BIDI_MARKS, '').replace(MENTIONS, ' ')
+  const label = stripBidiMarks(text).replace(MENTIONS, ' ')
   const match = label.match(REPLY_COUNT)
   if (!match?.groups) return null
 

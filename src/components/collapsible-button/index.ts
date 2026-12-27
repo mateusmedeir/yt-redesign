@@ -1,5 +1,6 @@
 import { createEndpoint, fillEndpoint } from '../../features/sidebar/endpoint'
 import { icons } from '../../utils/assets'
+import { createHtmlElement, createIconImage } from '../../utils/dom'
 import { notifyRouteRefresh } from '../../utils/page-state'
 
 const TOGGLE_HEADER_CLASS = 'ytr-endpoint--toggle'
@@ -10,31 +11,26 @@ export interface CollapsibleOptions {
   onToggle?: (open: boolean) => void
 }
 
-function createChevron(): HTMLImageElement {
-  const chevronIcon = document.createElement('img')
-  chevronIcon.src = icons.arrowDown()
-  chevronIcon.alt = ''
-  return chevronIcon
-}
-
 export function createCollapsible(
   header: HTMLElement,
   content: Node | null,
   { open = false, signal, onToggle }: CollapsibleOptions = {},
 ): HTMLDivElement {
-  const wrapper = document.createElement('div')
-  wrapper.classList.add('ytr-collapsible')
-
   const toggles: HTMLElement[] = []
-  const headerRow = document.createElement('div')
-  headerRow.classList.add('ytr-collapsible__header')
-  headerRow.append(...createHeaderParts(header, toggles))
-
-  const contentWrapper = document.createElement('div')
-  contentWrapper.classList.add('ytr-collapsible__content')
+  const headerRow = createHtmlElement(
+    'div',
+    'ytr-collapsible__header',
+    ...createHeaderParts(header, toggles),
+  )
+  const contentWrapper = createHtmlElement('div', 'ytr-collapsible__content')
   if (content) contentWrapper.appendChild(content)
 
-  wrapper.append(headerRow, contentWrapper)
+  const wrapper = createHtmlElement(
+    'div',
+    'ytr-collapsible',
+    headerRow,
+    contentWrapper,
+  )
 
   const render = (isOpen: boolean) => {
     wrapper.classList.toggle('ytr-collapsible--open', isOpen)
@@ -63,19 +59,15 @@ function createHeaderParts(
   header: HTMLElement,
   toggles: HTMLElement[],
 ): HTMLElement[] {
-  const title = document.createElement('div')
-  title.classList.add('ytr-collapsible__title')
-  title.appendChild(header)
-
-  const divider = document.createElement('span')
-  divider.classList.add('ytr-collapsible__divider')
-
-  const chevron = document.createElement('button')
+  const title = createHtmlElement('div', 'ytr-collapsible__title', header)
+  const divider = createHtmlElement('span', 'ytr-collapsible__divider')
+  const chevron = createHtmlElement(
+    'button',
+    'ytr-collapsible__toggle',
+    createIconImage(icons.arrowDown()),
+  )
   chevron.type = 'button'
-  chevron.classList.add('ytr-collapsible__toggle')
   chevron.setAttribute('aria-label', header.textContent ?? '')
-
-  chevron.appendChild(createChevron())
 
   toggles.push(chevron)
   if (header.classList.contains(TOGGLE_HEADER_CLASS)) toggles.push(header)
@@ -121,9 +113,8 @@ export function createCollapsibleToggle({
   title: string
   icon?: string | null
 }): HTMLButtonElement {
-  const button = document.createElement('button')
+  const button = createHtmlElement('button', TOGGLE_HEADER_CLASS)
   button.type = 'button'
-  button.classList.add(TOGGLE_HEADER_CLASS)
   fillEndpoint(button, title, icon, null)
   return button
 }

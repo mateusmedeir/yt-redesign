@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from 'wxt/testing/fake-browser'
 import { youtubeLocalStorageKeysBesidesCollectionsData } from './youtube-local-storage'
 
-import { upsertCollectionCallback } from '../../src/features/collections/list'
+import { refreshCollections } from '../../src/features/collections/list'
 import sidebar from '../../src/features/sidebar'
 import { updateEndpointsState } from '../../src/features/sidebar/endpoint'
 import {
@@ -11,7 +11,7 @@ import {
 } from '../../src/storage/sidebar'
 import { pageState } from '../../src/utils/page-state'
 import { cloneWithoutHooks, collectHookNames } from '../hooks'
-import { loadPage, parseFixture, readSource } from '../page'
+import { $, $$, loadPage, parseFixture, readSource } from '../page'
 import { afterMutations, WAIT } from '../wait'
 
 const START_CONFIRMATION_MS = 500
@@ -26,11 +26,6 @@ const FIXTURES: Record<Auth, DocumentFragment> = {
 function loadFixture(auth: Auth): void {
   loadPage(FIXTURES[auth])
 }
-
-const $ = <E extends Element = HTMLElement>(selector: string) =>
-  document.querySelector<E & HTMLElement>(selector)!
-const $$ = (selector: string) =>
-  Array.from(document.querySelectorAll<HTMLElement>(selector))
 
 const container = () => $('#sections')
 const collapsible = (name: string) => $(`[data-ytr-collapsible="${name}"]`)
@@ -59,10 +54,6 @@ async function mounted() {
 }
 
 const untilEarlierStorageReadsResolve = () => readSidebarCollapsibles()
-
-function afterEarlierObserversRan(target: Element, change: () => void) {
-  return afterMutations(target, change, { childList: true, subtree: true })
-}
 
 function storeCollections() {
   localStorage.setItem('yt-collections', JSON.stringify({ Gaming: {} }))
@@ -309,7 +300,7 @@ describe('sidebar, signed in', () => {
       '<ytd-browse page-subtype="subscriptions-channels"><div id="primary"><div></div></div></ytd-browse>',
     )
 
-    upsertCollectionCallback()
+    refreshCollections()
     const list = $('.ytr-collapsible__content .yt-collections__content')
 
     expect(list.closest('[data-ytr-collapsible]')).toBe(
@@ -443,7 +434,7 @@ describe('sidebar, signed in', () => {
     container().innerHTML = ''
     mount()
 
-    await afterEarlierObserversRan(container(), () => {
+    await afterMutations(container(), () => {
       container().innerHTML = markup
     })
 
@@ -478,7 +469,7 @@ describe('sidebar, signed in', () => {
       const fresh = nativeSection(index).cloneNode(true) as Element
       await mounted()
 
-      await afterEarlierObserversRan(container(), () =>
+      await afterMutations(container(), () =>
         nativeSection(index).replaceWith(fresh),
       )
 
@@ -507,7 +498,7 @@ describe('sidebar, signed in', () => {
       items.querySelectorAll(':scope > ytd-guide-entry-renderer'),
     )
 
-    await afterEarlierObserversRan(container(), () => items.replaceChildren(...entries))
+    await afterMutations(container(), () => items.replaceChildren(...entries))
 
     expect(explorePosition()).toEqual(['Home', 'Shorts', 'explore'])
     expect(collapsible('explore').querySelector('a[title="Music"]')).not.toBeNull()
@@ -558,7 +549,7 @@ describe('sidebar, signed in', () => {
     late.remove()
     await mounted()
 
-    await afterEarlierObserversRan(container(), () =>
+    await afterMutations(container(), () =>
       container().insertBefore(late, next),
     )
 
@@ -620,7 +611,7 @@ describe('sidebar, signed in', () => {
     await mounted()
     expect($$('[data-ytr-collapsible]')).toHaveLength(1)
 
-    await afterEarlierObserversRan(container(), () =>
+    await afterMutations(container(), () =>
       container().insertBefore(late, next),
     )
 
@@ -681,7 +672,7 @@ describe('sidebar, signed in', () => {
 
     expect(document.body.innerHTML).toBe(original)
     let afterAbort!: Element
-    await afterEarlierObserversRan(liveItems, () => {
+    await afterMutations(liveItems, () => {
       afterAbort = restamp(liveItems)
     })
     expect(afterAbort.hasAttribute('data-ytr-hidden')).toBe(false)
@@ -712,7 +703,7 @@ describe('sidebar, signed in', () => {
     await untilEarlierStorageReadsResolve()
 
     controller.abort()
-    await afterEarlierObserversRan(sections, () => {
+    await afterMutations(sections, () => {
       sections.innerHTML = markup
     })
 
@@ -793,7 +784,7 @@ describe('sidebar, stored state', () => {
     await mounted()
     chevron('explore').click()
 
-    await afterEarlierObserversRan(container(), () =>
+    await afterMutations(container(), () =>
       nativeSection(0).replaceWith(nativeSection(0).cloneNode(true)),
     )
 
@@ -996,7 +987,7 @@ describe('sidebar, single-section layout', () => {
       await mounted()
       const dropped = collapsible('collections')
 
-      await afterEarlierObserversRan(container(), () => dropped.remove())
+      await afterMutations(container(), () => dropped.remove())
 
       await vi.waitFor(
         () => expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(1),
@@ -1012,7 +1003,7 @@ describe('sidebar, single-section layout', () => {
       await mounted()
       const stale = collapsible('collections')
 
-      await afterEarlierObserversRan(container(), () =>
+      await afterMutations(container(), () =>
         subscriptionsItem().after(stale),
       )
 
@@ -1236,7 +1227,7 @@ describe('sidebar, single-section layout', () => {
         const toggle = natives()[0]!.querySelector('[data-ytr-native-collapsible-toggle]')!
         const broken = natives()[0]!
 
-        await afterEarlierObserversRan(container(), () => {
+        await afterMutations(container(), () => {
           toggle.setAttribute('hidden', '')
           document.body.append(document.createElement('div'))
           broken.append(document.createElement('div'))
@@ -1252,7 +1243,7 @@ describe('sidebar, single-section layout', () => {
         const more = natives()[2]!
         const late = cloneWithoutHooks(more)
 
-        await afterEarlierObserversRan(container(), () => more.after(late))
+        await afterMutations(container(), () => more.after(late))
 
         await vi.waitFor(() => expect(natives()).toHaveLength(4), WAIT)
       })
@@ -1274,7 +1265,7 @@ describe('sidebar, single-section layout', () => {
           WAIT,
         )
         expect($$('[data-ytr-collapsible="collections"]')).toHaveLength(0)
-        await afterEarlierObserversRan(container(), () =>
+        await afterMutations(container(), () =>
           container().append(...rest),
         )
 

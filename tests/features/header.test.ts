@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import header from '../../src/features/header'
 import { queryHookAll } from '../../src/utils/hooks'
 import { SELECTORS } from '../../src/youtube/selectors'
-import { readFixture, parseHtml } from '../page'
 import { collectHookNames } from '../hooks'
+import { $, $$, loadPage, parseFixtureSection } from '../page'
 import { afterMutations } from '../wait'
 
 const FIXTURES = {
@@ -14,17 +14,8 @@ const FIXTURES = {
 
 type Auth = keyof typeof FIXTURES
 
-function mastheadMarkup(auth: Auth): string {
-  const page = readFixture(`home/${FIXTURES[auth]}.html`)
-  const end = '</ytd-masthead>'
-  return page.slice(
-    page.indexOf('<ytd-masthead'),
-    page.indexOf(end) + end.length,
-  )
-}
-
 function parseMasthead(auth: Auth): DocumentFragment {
-  return parseHtml(mastheadMarkup(auth))
+  return parseFixtureSection(`home/${FIXTURES[auth]}.html`, 'ytd-masthead')
 }
 
 const MASTHEADS = {
@@ -32,14 +23,7 @@ const MASTHEADS = {
   'logged-out': parseMasthead('logged-out'),
 }
 
-const load = (auth: Auth) => {
-  document.body.replaceChildren(document.importNode(MASTHEADS[auth], true))
-}
-
-const $ = <E extends Element = HTMLElement>(selector: string) =>
-  document.querySelector<E & HTMLElement>(selector)!
-const $$ = (selector: string) =>
-  Array.from(document.querySelectorAll<HTMLElement>(selector))
+const load = (auth: Auth) => loadPage(MASTHEADS[auth])
 
 const hooked = (hook: string) =>
   queryHookAll<HTMLElement>(`data-ytr-header-${hook}`)
@@ -52,9 +36,6 @@ let controller: AbortController
 
 const mount = () =>
   header.mount({ signal: controller.signal, route: 'other' })
-
-const afterEarlierObserversRan = (change: () => void) =>
-  afterMutations(document.body, change, { childList: true, subtree: true })
 
 function innerSearchIcon(): HTMLElement {
   const icon = document.createElement('div')
@@ -122,7 +103,7 @@ describe.each(['logged-in', 'logged-out'] as const)('header, %s', (auth) => {
     mount()
 
     controller.abort()
-    await afterEarlierObserversRan(() => {
+    await afterMutations(document.body, () => {
       $('form[action="/results"]').prepend(innerSearchIcon())
     })
     $('form[action="/results"] > .ytSearchboxComponentInnerSearchIcon').remove()
@@ -135,7 +116,7 @@ describe.each(['logged-in', 'logged-out'] as const)('header, %s', (auth) => {
     mount()
     const icon = innerSearchIcon()
 
-    await afterEarlierObserversRan(() => {
+    await afterMutations(document.body, () => {
       $('form[action="/results"]').prepend(icon)
     })
 
@@ -146,7 +127,7 @@ describe.each(['logged-in', 'logged-out'] as const)('header, %s', (auth) => {
     const renderSuggestions = detach('yt-searchbox [role="listbox"]')
     mount()
 
-    await afterEarlierObserversRan(renderSuggestions)
+    await afterMutations(document.body, renderSuggestions)
 
     expect(hooked('search-suggestions')).toHaveLength(1)
   })
@@ -156,7 +137,7 @@ describe.each(['logged-in', 'logged-out'] as const)('header, %s', (auth) => {
     mount()
     expect(hooked('search-row')).toHaveLength(0)
 
-    await afterEarlierObserversRan(renderSearchbox)
+    await afterMutations(document.body, renderSearchbox)
 
     expect(hooked('search-row')).toHaveLength(1)
   })
@@ -188,10 +169,10 @@ describe.each(['logged-in', 'logged-out'] as const)('header, %s', (auth) => {
     const renderButtons = detach('#end #buttons')
     mount()
 
-    await afterEarlierObserversRan(renderSearchbox)
+    await afterMutations(document.body, renderSearchbox)
     expect(hooked('search-row')).toHaveLength(1)
 
-    await afterEarlierObserversRan(renderButtons)
+    await afterMutations(document.body, renderButtons)
     expect(hooked('create')).toHaveLength(auth === 'logged-in' ? 1 : 0)
   })
 
@@ -200,7 +181,7 @@ describe.each(['logged-in', 'logged-out'] as const)('header, %s', (auth) => {
     searchbox.remove()
     mount()
 
-    await afterEarlierObserversRan(() => $('#start').append(searchbox))
+    await afterMutations(document.body, () => $('#start').append(searchbox))
 
     expect(hooked('search-row')).toHaveLength(0)
   })
@@ -312,7 +293,7 @@ describe('header buttons', () => {
     mount()
     expect(hooked('create')).toHaveLength(0)
 
-    await afterEarlierObserversRan(stamp)
+    await afterMutations(document.body, stamp)
 
     expect(hooked('create')).toHaveLength(1)
   })

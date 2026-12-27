@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { removeHooks } from '../../src/utils/hooks'
 import {
   createScope,
   detachScoped,
   setScopedAttribute,
 } from '../../src/utils/scope'
-
-function appendDiv(parent: Element): HTMLElement {
-  const child = document.createElement('div')
-  parent.append(child)
-  return child
-}
+import { appendDiv } from '../page'
 
 describe('createScope', () => {
   it('aborts with its parent and reverts the undo list in reverse order', () => {
@@ -24,6 +18,38 @@ describe('createScope', () => {
 
     expect(scope.signal.aborted).toBe(true)
     expect(order).toEqual([2, 1])
+  })
+
+  it('works without a parent and reverts its undo list on dispose', () => {
+    const scope = createScope()
+    const reverted: string[] = []
+    scope.cleanups.push(() => reverted.push('done'))
+
+    scope.dispose()
+
+    expect(scope.signal.aborted).toBe(true)
+    expect(reverted).toEqual(['done'])
+  })
+
+  it('aborts right away when its parent is already aborted', () => {
+    const parent = new AbortController()
+    parent.abort()
+
+    const scope = createScope(parent.signal)
+
+    expect(scope.signal.aborted).toBe(true)
+  })
+
+  it('does not run cleanups pushed after it was aborted by its parent', () => {
+    const parent = new AbortController()
+    parent.abort()
+    const scope = createScope(parent.signal)
+    const reverted: string[] = []
+
+    scope.cleanups.push(() => reverted.push('late'))
+    scope.dispose()
+
+    expect(reverted).toEqual([])
   })
 
   it('disposes without aborting its parent', () => {
@@ -77,21 +103,5 @@ describe('detachScoped', () => {
     scope.dispose()
 
     expect([...host.children]).toEqual([first])
-  })
-})
-
-describe('removeHooks', () => {
-  it('removes every listed hook below the root and leaves other attributes', () => {
-    const root = appendDiv(document.body)
-    const a = appendDiv(root)
-    const b = appendDiv(root)
-    a.setAttribute('data-ytr-a', '')
-    a.setAttribute('data-keep', '')
-    b.setAttribute('data-ytr-b', '')
-
-    removeHooks(root, { a: 'data-ytr-a', b: 'data-ytr-b' })
-
-    expect(a.getAttributeNames()).toEqual(['data-keep'])
-    expect(b.getAttributeNames()).toEqual([])
   })
 })

@@ -1,16 +1,16 @@
+import { stripBidiMarks } from '../../utils/text'
 import { collectionsState } from '../collections/state'
 
 let channelToCollectionsMap: Record<string, string[]> = {}
 
-const BIDI_MARKS = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g
 const SPACED_ONE_WORD_CONJUNCTION = /^\S+ $/u
 const UNSPACED_CJK_CONJUNCTION = /^[と和与與]$/u
 
 function normalizeChannelName(name: string): string {
-  return name.replace(BIDI_MARKS, '').replace(/\s+/g, ' ').trim()
+  return stripBidiMarks(name).replace(/\s+/g, ' ').trim()
 }
 
-export function collectionsOfChannel(channelName: string): string[] {
+export function getCollectionsOfChannel(channelName: string): string[] {
   return channelToCollectionsMap[normalizeChannelName(channelName)] || []
 }
 
@@ -26,14 +26,14 @@ function isNamePrecededByConjunction(
   )
 }
 
-export function collectionsOfCollaborator(bylineText: string): string[] {
+export function getCollectionsOfCollaborator(bylineText: string): string[] {
   const text = normalizeChannelName(bylineText)
-  const exactMatch = collectionsOfChannel(text)
+  const exactMatch = getCollectionsOfChannel(text)
   if (exactMatch.length) return exactMatch
 
   return Object.keys(channelToCollectionsMap)
     .filter((channelName) => isNamePrecededByConjunction(text, channelName))
-    .flatMap(collectionsOfChannel)
+    .flatMap(getCollectionsOfChannel)
 }
 
 export function loadChannelToCollectionsMap(): void {

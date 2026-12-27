@@ -1,4 +1,4 @@
-import { loadPage, parseFixture } from './page'
+import { $$, loadPage, parseFixture, PLACEHOLDER_AVATAR } from './page'
 
 const FULL_PAGE = parseFixture('channels/2026-11-28.html')
 const FOUR_PAGE = keepFirstChannels(FULL_PAGE, 4)
@@ -13,6 +13,12 @@ function keepFirstChannels(
     .forEach((card) => card.remove())
   copy.querySelectorAll('lottie-component').forEach((el) => el.remove())
   return copy
+}
+
+export function fillChannelAvatars(): void {
+  $$<HTMLImageElement>('ytd-channel-renderer #avatar img').forEach((img) => {
+    img.src = PLACEHOLDER_AVATAR
+  })
 }
 
 export function loadFullChannelsPage(): void {

@@ -1,4 +1,4 @@
-import { queryOwn, queryOwnAll } from '../../utils/dom'
+import { createHtmlElement, queryOwn, queryOwnAll } from '../../utils/dom'
 import { logger } from '../../utils/logger'
 import { PROBE, q } from '../../youtube/selectors'
 import { defineFeature } from '../types'
@@ -24,12 +24,10 @@ const watchTabs = {
 }
 
 function createTabOptions(): HTMLUListElement {
-  const tabOptions = document.createElement('ul')
-  tabOptions.classList.add('yt-watch-tabs__options')
+  const tabOptions = createHtmlElement('ul', 'yt-watch-tabs__options')
 
   watchTabs.options.forEach((option) => {
-    const tabOption = document.createElement('li')
-    tabOption.classList.add('yt-watch-tabs__option')
+    const tabOption = createHtmlElement('li', 'yt-watch-tabs__option')
 
     const tabOptionInput = document.createElement('input')
     tabOptionInput.type = 'radio'
@@ -81,9 +79,11 @@ function createWatchTabs(
 
   secondaryInner.classList.add('secondary-inner')
 
-  const wrapper = document.createElement('div')
-  wrapper.classList.add('ytr-text-base', 'secondary__tabs')
-  wrapper.appendChild(createTabOptions())
+  const wrapper = createHtmlElement(
+    'div',
+    'ytr-text-base secondary__tabs',
+    createTabOptions(),
+  )
 
   secondaryVideoWrapper.insertBefore(wrapper, secondaryVideoWrapper.firstChild)
 

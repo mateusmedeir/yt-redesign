@@ -4,7 +4,7 @@ import { PROBE, q } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
 import { mountSettingsMenu } from './menu'
 
-export { addSettingsSwitch } from './menu'
+export { addSettingsSwitch } from './rows'
 
 interface Host {
   signal: AbortSignal

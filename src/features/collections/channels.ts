@@ -31,7 +31,7 @@ export function buildCollectionChannels(
   return collectionChannels
 }
 
-export function channelsNotOffered(
+export function getStoredChannelsNotOffered(
   stored: Record<string, ChannelData>,
   offered: string[],
 ): string[] {
@@ -48,7 +48,7 @@ export function updateCollectionChannels(
     .map((channel) => channel.value)
     .filter((name) => !Object.hasOwn(fromPage, name))
   const keptNames = new Set([
-    ...channelsNotOffered(stored, offered),
+    ...getStoredChannelsNotOffered(stored, offered),
     ...selectedButGone,
   ])
   const kept = Object.entries(stored).filter(([name]) => keptNames.has(name))

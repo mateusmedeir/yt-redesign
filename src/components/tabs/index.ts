@@ -1,3 +1,5 @@
+import { createHtmlElement } from '../../utils/dom'
+
 export interface TabOption {
   label: string
   value: string
@@ -18,12 +20,10 @@ export function createTabs({
   name: string
   options: TabOption[]
 }): HTMLUListElement {
-  const tabs = document.createElement('ul')
-  tabs.classList.add('ytr-tabs')
+  const tabs = createHtmlElement('ul', 'ytr-tabs')
 
   options.forEach((option, index) => {
-    const tabOption = document.createElement('li')
-    tabOption.classList.add('ytr-tabs__option')
+    const tabOption = createHtmlElement('li', 'ytr-tabs__option')
 
     const tabOptionInput = document.createElement('input')
     tabOptionInput.type = 'radio'
@@ -45,10 +45,9 @@ export function createTabs({
     tabs.appendChild(tabOption)
 
     if (index < options.length - 1) {
-      const divider = document.createElement('hr')
-      divider.classList.add('ytr-divider--vertical')
-      divider.classList.add('ytr-divider--tabs')
-      tabs.appendChild(divider)
+      tabs.appendChild(
+        createHtmlElement('hr', 'ytr-divider--vertical ytr-divider--tabs'),
+      )
     }
   })
 

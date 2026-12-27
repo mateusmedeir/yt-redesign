@@ -1,17 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  createHtmlElement,
+  createIconImage,
   findClosestOwn,
   isEditableTarget,
   isShortcutIgnored,
   queryOwn,
   queryOwnAll,
+  removeStyleProperty,
+  setTextContent,
 } from '../../src/utils/dom'
-import {
-  queryHook,
-  queryHookAll,
-  removeHooks,
-} from '../../src/utils/hooks'
+import { queryHook } from '../../src/utils/hooks'
+import { appendDiv } from '../page'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -115,31 +116,79 @@ describe('selector escaping', () => {
   })
 })
 
-describe('hook helpers', () => {
-  it('finds hooked elements', () => {
-    document.body.innerHTML =
-      '<div data-ytr-x id="one"><p data-ytr-x id="two"></p></div>'
+describe('createHtmlElement', () => {
+  it('creates the tag with the class and the children in order', () => {
+    const child = document.createElement('i')
 
-    expect(queryHook('data-ytr-x')?.id).toBe('one')
-    expect(queryHookAll('data-ytr-x').map((element) => element.id)).toEqual([
-      'one',
-      'two',
+    const element = createHtmlElement('p', 'one two', 'text', child)
+
+    expect(element.tagName).toBe('P')
+    expect(element.className).toBe('one two')
+    expect([...element.childNodes]).toEqual([
+      document.createTextNode('text'),
+      child,
     ])
-    expect(queryHook('data-ytr-none')).toBeNull()
   })
 
-  it('removeHooks strips every listed hook under the root', () => {
-    document.body.innerHTML =
-      '<div id="root"><i data-ytr-a data-ytr-b></i><i data-ytr-a></i></div><i data-ytr-a id="outside"></i>'
+  it('leaves the element bare without a class or children', () => {
+    const element = createHtmlElement('span')
 
-    removeHooks(document.getElementById('root')!, {
-      a: 'data-ytr-a',
-      b: 'data-ytr-b',
-    })
+    expect(element.hasAttribute('class')).toBe(false)
+    expect(element.childNodes.length).toBe(0)
+  })
+})
 
-    expect(queryHookAll('data-ytr-a').map((element) => element.id)).toEqual([
-      'outside',
-    ])
-    expect(queryHookAll('data-ytr-b')).toEqual([])
+describe('createIconImage', () => {
+  it('creates a decorative image with the source and the class', () => {
+    const image = createIconImage('data:image/gif;base64,AAAA', 'icon')
+
+    expect(image.getAttribute('src')).toBe('data:image/gif;base64,AAAA')
+    expect(image.getAttribute('alt')).toBe('')
+    expect(image.className).toBe('icon')
+  })
+
+  it('omits the class when none is given', () => {
+    expect(createIconImage('data:image/gif;base64,AAAA').hasAttribute('class')).toBe(
+      false,
+    )
+  })
+})
+
+describe('setTextContent', () => {
+  it('writes only when the text differs', () => {
+    const element = appendDiv(document.body)
+    element.textContent = 'old'
+    const observer = new MutationObserver(() => undefined)
+    observer.observe(element, { childList: true, characterData: true, subtree: true })
+
+    setTextContent(element, 'old')
+    expect(observer.takeRecords()).toHaveLength(0)
+
+    setTextContent(element, 'new')
+    expect(element.textContent).toBe('new')
+    expect(observer.takeRecords().length).toBeGreaterThan(0)
+    observer.disconnect()
+  })
+})
+
+describe('removeStyleProperty', () => {
+  it('removes the property and the style attribute once it is empty', () => {
+    const element = appendDiv(document.body)
+    element.style.setProperty('--ytr-x', '1px')
+
+    removeStyleProperty(element, '--ytr-x')
+
+    expect(element.hasAttribute('style')).toBe(false)
+  })
+
+  it('keeps the style attribute while other properties remain', () => {
+    const element = appendDiv(document.body)
+    element.style.setProperty('--ytr-x', '1px')
+    element.style.order = '2'
+
+    removeStyleProperty(element, '--ytr-x')
+
+    expect(element.style.order).toBe('2')
+    expect(element.style.getPropertyValue('--ytr-x')).toBe('')
   })
 })

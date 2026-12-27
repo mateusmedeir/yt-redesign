@@ -1,6 +1,9 @@
 import { createFlyout } from '../../components/flyout'
 import { translate } from '../../i18n'
 import { icons } from '../../utils/assets'
+import { createHtmlElement } from '../../utils/dom'
+import { setHook } from '../../utils/hooks'
+import { observeMutations, observeUntil } from '../../utils/observe'
 import { notifyRouteRefresh } from '../../utils/page-state'
 import { createScope, type Scope } from '../../utils/scope'
 import { type Placement, placeElement } from '../../youtube/placement'
@@ -72,8 +75,7 @@ function dismissNativePopup(): void {
 }
 
 function createNotice(): HTMLParagraphElement {
-  const notice = document.createElement('p')
-  notice.classList.add('ytr-flyout__empty')
+  const notice = createHtmlElement('p', 'ytr-flyout__empty')
   notice.textContent = translate('noCollectionsYet')
   notice.hidden = true
   return notice
@@ -97,9 +99,8 @@ function createRailEntry(
   signal: AbortSignal,
 ): { element: HTMLElement; anchor: HTMLAnchorElement; trigger: HTMLButtonElement } {
   const title = translate('collections')
-  const element = document.createElement('div')
-  element.classList.add('ytr-mini-guide-entry')
-  element.dataset.ytrMiniCollections = ''
+  const element = createHtmlElement('div', 'ytr-mini-guide-entry')
+  setHook(element, 'data-ytr-mini-collections')
 
   const anchor = createEndpoint(
     '/feed/channels',
@@ -112,9 +113,8 @@ function createRailEntry(
   )
   anchor.setAttribute('aria-label', title)
 
-  const trigger = document.createElement('button')
+  const trigger = createHtmlElement('button', 'ytr-mini-guide-entry__trigger')
   trigger.type = 'button'
-  trigger.classList.add('ytr-mini-guide-entry__trigger')
   trigger.setAttribute('aria-label', translate('showCollections'))
 
   element.append(anchor, trigger)
@@ -178,13 +178,18 @@ function buildEntry(session: MiniSession): Entry | null {
     { signal },
   )
 
-  const closeWhenReplacedByDrawer = new MutationObserver(() => {
-    if (!isMiniGuideShown(miniGuide)) flyout.close()
-  })
-  closeWhenReplacedByDrawer.observe(miniGuide, { attributes: true })
-  const drawer = q('aside.drawer', document, PROBE)
-  if (drawer) closeWhenReplacedByDrawer.observe(drawer, { attributes: true })
-  scope.cleanups.push(() => closeWhenReplacedByDrawer.disconnect())
+  observeUntil(
+    (observer) => {
+      observer.observe(miniGuide, { attributes: true })
+      const drawer = q('aside.drawer', document, PROBE)
+      if (drawer) observer.observe(drawer, { attributes: true })
+    },
+    () => {
+      if (!isMiniGuideShown(miniGuide)) flyout.close()
+      return false
+    },
+    signal,
+  )
 
   return { scope, element }
 }
@@ -251,7 +256,10 @@ export function mountMiniGuide(signal: AbortSignal): void {
   current = session
   reconcile(session)
 
-  const observer = new MutationObserver(() => reconcile(session))
-  observer.observe(miniGuide, { childList: true, subtree: true })
-  session.cleanups.push(() => observer.disconnect())
+  observeMutations(
+    miniGuide,
+    { childList: true, subtree: true },
+    () => reconcile(session),
+    session.signal,
+  )
 }

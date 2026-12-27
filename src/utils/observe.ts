@@ -33,3 +33,19 @@ export function observeUntil(
   signal.addEventListener('abort', stop)
   return stop
 }
+
+export function observeMutations(
+  target: Node,
+  options: MutationObserverInit,
+  onMutation: (records: MutationRecord[]) => void,
+  signal: AbortSignal,
+): void {
+  observeUntil(
+    (observer) => observer.observe(target, options),
+    (records) => {
+      onMutation(records)
+      return false
+    },
+    signal,
+  )
+}

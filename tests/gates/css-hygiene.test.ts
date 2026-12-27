@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+
+import { readSource } from '../page'
 
 interface Rule {
   file: string
@@ -47,10 +48,7 @@ function parseDeclarations(body: string): Rule['declarations'] {
 }
 
 function parseRules(file: string): Rule[] {
-  const source = readFileSync(join('src', file), 'utf8').replace(
-    /\/\*[\s\S]*?\*\//g,
-    '',
-  )
+  const source = readSource(file).replace(/\/\*[\s\S]*?\*\//g, '')
 
   return Array.from(
     source.matchAll(/([^{};]+)\{([^{}]*)\}/g),

@@ -1,24 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { cloneWithoutHooks } from '../hooks'
-import { WAIT } from '../wait'
+import { afterMutations, WAIT } from '../wait'
 import {
   $,
   $$,
-  afterEarlierObserversRan,
-  blocks,
-  collapsedButtons,
-  compact,
+  getStatsBlocks,
+  getCollapsedButtonLabels,
+  formatCompact,
   createLabelledButton,
-  hookedElements,
-  infoText,
-  likeDislikeButtons,
+  getHookedElements,
+  getInfoText,
+  getLikeDislikeButtons,
   loadFixture,
-  metadata,
-  mount,
-  nativeLineIsHidable,
+  getMetadata,
+  mountWatchMenu,
+  isNativeLineHidable,
   setVisibleLine,
-  shownStats,
+  getShownStats,
   showOnlyTooltip,
   startWatchPage,
   stopWatchPage,
@@ -47,29 +46,29 @@ describe.each([
   })
 
   it('shows views and date right before the action buttons', () => {
-    expect(mount()).toBe(true)
+    expect(mountWatchMenu()).toBe(true)
 
-    expect(blocks()).toHaveLength(1)
-    expect(blocks()[0]!.nextElementSibling).toBe($('#top-row > #actions'))
-    expect(shownStats()).toEqual(stats)
-    expect(nativeLineIsHidable()).toBe(true)
+    expect(getStatsBlocks()).toHaveLength(1)
+    expect(getStatsBlocks()[0]!.nextElementSibling).toBe($('#top-row > #actions'))
+    expect(getShownStats()).toEqual(stats)
+    expect(isNativeLineHidable()).toBe(true)
   })
 
   it('collapses Share, every flexible button and More to icons', () => {
-    mount()
+    mountWatchMenu()
 
-    expect(collapsedButtons()).toEqual(buttons)
+    expect(getCollapsedButtonLabels()).toEqual(buttons)
     $$('[data-ytr-watch-icon-button]').forEach((button) => {
       expect($('[data-ytr-watch-button-icon]', button)).not.toBeNull()
     })
   })
 
   it('leaves the like and dislike buttons untouched', () => {
-    mount()
+    mountWatchMenu()
 
-    expect(likeDislikeButtons()).toHaveLength(2)
-    const hooked = hookedElements()
-    likeDislikeButtons().forEach((button) => {
+    expect(getLikeDislikeButtons()).toHaveLength(2)
+    const hooked = getHookedElements()
+    getLikeDislikeButtons().forEach((button) => {
       const touched = [button, ...button.querySelectorAll('*')].filter(
         (element) => hooked.includes(element as HTMLElement),
       )
@@ -78,34 +77,34 @@ describe.each([
   })
 
   it('does not collapse the Subscribe, bell or Join buttons', () => {
-    mount()
+    mountWatchMenu()
 
     expect($$('#owner [data-ytr-watch-icon-button]')).toEqual([])
     expect($$('#subscribe-button [data-ytr-watch-icon-button]')).toEqual([])
   })
 
   it('is idempotent across repeated mounts', () => {
-    mount()
-    const hooked = hookedElements()
-    mount()
-    mount()
+    mountWatchMenu()
+    const hooked = getHookedElements()
+    mountWatchMenu()
+    mountWatchMenu()
 
-    expect(blocks()).toHaveLength(1)
-    expect(hookedElements()).toEqual(hooked)
+    expect(getStatsBlocks()).toHaveLength(1)
+    expect(getHookedElements()).toEqual(hooked)
   })
 
   it('removes its block and hooks on abort and stops observing', async () => {
-    const hookedBefore = hookedElements()
-    mount()
+    const hookedBefore = getHookedElements()
+    mountWatchMenu()
 
     stopWatchPage()
-    await afterEarlierObserversRan(() => {
-      $('#info', infoText()).append(document.createElement('span'))
+    await afterMutations(getMetadata(), () => {
+      $('#info', getInfoText()).append(document.createElement('span'))
       $('#flexible-item-buttons').append(createLabelledButton('Clip'))
     })
 
-    expect(blocks()).toEqual([])
-    expect(hookedElements()).toEqual(hookedBefore)
+    expect(getStatsBlocks()).toEqual([])
+    expect(getHookedElements()).toEqual(hookedBefore)
   })
 })
 
@@ -115,62 +114,62 @@ describe('watch-menu while YouTube updates the page', () => {
   })
 
   it('keeps updating without throwing once the tooltip is removed', async () => {
-    mount()
+    mountWatchMenu()
 
     setVisibleLine('12K views', '2d ago')
 
     await vi.waitFor(
-      () => expect(shownStats()).toEqual(['12K', '2d ago']),
+      () => expect(getShownStats()).toEqual(['12K', '2d ago']),
       WAIT,
     )
   })
 
   it('takes the date from the tooltip once YouTube stamps it', async () => {
     loadFixture('signedIn')
-    mount()
+    mountWatchMenu()
 
     const tooltip = document.createElement('tp-yt-paper-tooltip')
     tooltip.innerHTML = '<div id="tooltip">7,345 views • Nov 23, 2026</div>'
-    infoText().append(tooltip)
+    getInfoText().append(tooltip)
 
     await vi.waitFor(
       () =>
-        expect(shownStats()).toEqual(['7K', 'Nov 23, 2026']),
+        expect(getShownStats()).toEqual(['7K', 'Nov 23, 2026']),
       WAIT,
     )
   })
 
   it('follows text changes inside the existing nodes', async () => {
-    mount()
+    mountWatchMenu()
 
-    $('#tooltip', infoText()).firstChild!.textContent =
+    $('#tooltip', getInfoText()).firstChild!.textContent =
       '1,200 views • May 1, 2026'
 
     await vi.waitFor(
       () =>
-        expect(shownStats()).toEqual(['449M', 'May 1, 2026']),
+        expect(getShownStats()).toEqual(['449M', 'May 1, 2026']),
       WAIT,
     )
   })
 
   it('hands the line back to YouTube when the next video cannot be read', async () => {
-    mount()
+    mountWatchMenu()
 
     setVisibleLine('Premieres in 3 hours')
 
-    await vi.waitFor(() => expect(blocks()).toEqual([]), WAIT)
-    expect(nativeLineIsHidable()).toBe(false)
+    await vi.waitFor(() => expect(getStatsBlocks()).toEqual([]), WAIT)
+    expect(isNativeLineHidable()).toBe(false)
   })
 
   it('collapses buttons stamped after the mount, with their labels', async () => {
-    mount()
+    mountWatchMenu()
 
     $('#flexible-item-buttons').append(createLabelledButton('Clip'))
     $('#top-level-buttons-computed').append(createLabelledButton('Thanks'))
 
     await vi.waitFor(
       () =>
-        expect(collapsedButtons()).toEqual(
+        expect(getCollapsedButtonLabels()).toEqual(
           expect.arrayContaining(['Clip', 'Thanks']),
         ),
       WAIT,
@@ -185,20 +184,20 @@ describe('watch-menu while YouTube updates the page', () => {
     $('.ytSpecButtonShapeNextIcon', textOnly).remove()
     $('#flexible-item-buttons').append(textOnly)
 
-    mount()
+    mountWatchMenu()
 
-    expect(collapsedButtons()).not.toContain('Ask')
+    expect(getCollapsedButtonLabels()).not.toContain('Ask')
     expect(textOnly.querySelector('[data-ytr-watch-button-label]')).toBeNull()
   })
 
   it('moves to the new elements when YouTube recreates the metadata', () => {
-    mount()
+    mountWatchMenu()
     const detached = $('ytd-watch-metadata')
 
     loadFixture('signedIn')
-    mount()
+    mountWatchMenu()
 
-    expect(blocks()).toHaveLength(1)
+    expect(getStatsBlocks()).toHaveLength(1)
     expect(detached.querySelector('.ytr-watch-menu-data')).toBeNull()
     expect(
       detached.querySelector('[data-ytr-watch-icon-button]'),
@@ -208,45 +207,45 @@ describe('watch-menu while YouTube updates the page', () => {
   it.each(['#ytd-watch-info-text', '#actions', '#bottom-row'])(
     'follows the new nodes when YouTube replaces %s without navigating',
     async (replaced) => {
-      mount()
+      mountWatchMenu()
       const old = $(`ytd-watch-metadata ${replaced}`)
       const clone = cloneWithoutHooks(old)
 
-      await afterEarlierObserversRan(() => old.replaceWith(clone))
+      await afterMutations(getMetadata(), () => old.replaceWith(clone))
       showOnlyTooltip('1,000 views • May 1, 2026')
 
       await vi.waitFor(
         () =>
-          expect(shownStats()).toEqual([compact(1000), 'May 1, 2026']),
+          expect(getShownStats()).toEqual([formatCompact(1000), 'May 1, 2026']),
         WAIT,
       )
-      expect(blocks()).toHaveLength(1)
-      expect(blocks()[0]!.nextElementSibling).toBe($('#top-row > #actions'))
-      expect(nativeLineIsHidable()).toBe(true)
-      expect(collapsedButtons()).toHaveLength(4)
+      expect(getStatsBlocks()).toHaveLength(1)
+      expect(getStatsBlocks()[0]!.nextElementSibling).toBe($('#top-row > #actions'))
+      expect(isNativeLineHidable()).toBe(true)
+      expect(getCollapsedButtonLabels()).toHaveLength(4)
       expect(old.querySelector('[data-ytr-watch-icon-button]')).toBeNull()
 
       stopWatchPage()
-      expect(blocks()).toEqual([])
-      expect(hookedElements()).toEqual([])
+      expect(getStatsBlocks()).toEqual([])
+      expect(getHookedElements()).toEqual([])
     },
   )
 
   it('never mixes the elements of two watch metadata roots', () => {
-    const complete = metadata()
+    const complete = getMetadata()
     const incomplete = complete.cloneNode(true) as HTMLElement
     $('#ytd-watch-info-text', incomplete).remove()
     complete.before(incomplete)
 
-    mount()
+    mountWatchMenu()
 
-    expect(blocks()).toHaveLength(1)
-    expect(complete.contains(blocks()[0]!)).toBe(true)
-    expect(hookedElements().filter((el) => incomplete.contains(el))).toEqual([])
+    expect(getStatsBlocks()).toHaveLength(1)
+    expect(complete.contains(getStatsBlocks()[0]!)).toBe(true)
+    expect(getHookedElements().filter((el) => incomplete.contains(el))).toEqual([])
   })
 
   it('hides a label stamped into an already collapsed button', async () => {
-    mount()
+    mountWatchMenu()
     const share = $('[data-ytr-watch-icon-button][aria-label="Share"]')
     const label = $('div', createLabelledButton('Share')).parentElement!
       .lastElementChild!
@@ -261,15 +260,15 @@ describe('watch-menu while YouTube updates the page', () => {
   })
 
   it('replaces the earlier mount when called with a new signal', () => {
-    mount()
+    mountWatchMenu()
     const nextNavigation = new AbortController()
 
-    mount(nextNavigation.signal)
+    mountWatchMenu(nextNavigation.signal)
     stopWatchPage()
 
-    expect(blocks()).toHaveLength(1)
+    expect(getStatsBlocks()).toHaveLength(1)
     nextNavigation.abort()
-    expect(blocks()).toEqual([])
+    expect(getStatsBlocks()).toEqual([])
   })
 })
 
@@ -288,52 +287,52 @@ describe('watch-menu when YouTube re-creates the metadata in two steps', () => {
       }
     })
     const emptyWrapper = wrapper.cloneNode(false) as Element
-    await afterEarlierObserversRan(() => wrapper.replaceWith(emptyWrapper))
+    await afterMutations(getMetadata(), () => wrapper.replaceWith(emptyWrapper))
     return () => emptyWrapper.append(...restamped)
   }
 
   it('removes the stale block at once and recovers when the nodes arrive', async () => {
-    mount()
-    const stale = infoText()
+    mountWatchMenu()
+    const stale = getInfoText()
 
     const fillWrapper = await removeInfoLine()
 
-    expect(blocks()).toEqual([])
+    expect(getStatsBlocks()).toEqual([])
     expect(stale.hasAttribute('data-ytr-watch-info-text')).toBe(false)
-    expect(collapsedButtons()).toEqual([])
+    expect(getCollapsedButtonLabels()).toEqual([])
 
-    await afterEarlierObserversRan(fillWrapper)
+    await afterMutations(getMetadata(), fillWrapper)
 
-    expect(blocks()).toHaveLength(1)
-    expect(nativeLineIsHidable()).toBe(true)
-    expect(collapsedButtons()).toHaveLength(4)
+    expect(getStatsBlocks()).toHaveLength(1)
+    expect(isNativeLineHidable()).toBe(true)
+    expect(getCollapsedButtonLabels()).toHaveLength(4)
   })
 
   it('stops waiting for the nodes on abort', async () => {
-    mount()
+    mountWatchMenu()
     const fillWrapper = await removeInfoLine()
 
     stopWatchPage()
-    await afterEarlierObserversRan(fillWrapper)
+    await afterMutations(getMetadata(), fillWrapper)
 
-    expect(blocks()).toEqual([])
-    expect(hookedElements()).toEqual([])
+    expect(getStatsBlocks()).toEqual([])
+    expect(getHookedElements()).toEqual([])
   })
 
   it('stops waiting once a mount finds the nodes first', async () => {
-    mount()
+    mountWatchMenu()
     const fillWrapper = await removeInfoLine()
     const nextNavigation = new AbortController()
 
     fillWrapper()
-    mount(nextNavigation.signal)
-    await afterEarlierObserversRan(() =>
-      metadata().append(document.createElement('div')),
+    mountWatchMenu(nextNavigation.signal)
+    await afterMutations(getMetadata(), () =>
+      getMetadata().append(document.createElement('div')),
     )
     nextNavigation.abort()
 
-    expect(blocks()).toEqual([])
-    expect(hookedElements()).toEqual([])
+    expect(getStatsBlocks()).toEqual([])
+    expect(getHookedElements()).toEqual([])
   })
 })
 
@@ -350,7 +349,7 @@ describe('watch-menu without its anchors', () => {
     $(anchor).remove()
     const untouched = document.body.innerHTML
 
-    expect(mount()).toBe(false)
+    expect(mountWatchMenu()).toBe(false)
 
     expect(document.body.innerHTML).toBe(untouched)
   })
@@ -359,7 +358,7 @@ describe('watch-menu without its anchors', () => {
     stopWatchPage()
     const untouched = document.body.innerHTML
 
-    expect(mount()).toBe(false)
+    expect(mountWatchMenu()).toBe(false)
 
     expect(document.body.innerHTML).toBe(untouched)
   })

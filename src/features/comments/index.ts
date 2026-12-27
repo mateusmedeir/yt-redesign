@@ -1,5 +1,12 @@
 import { icons } from '../../utils/assets'
-import { findClosestOwn, queryOwn, queryOwnAll } from '../../utils/dom'
+import {
+  createHtmlElement,
+  findClosestOwn,
+  queryOwn,
+  queryOwnAll,
+  setTextContent,
+} from '../../utils/dom'
+import { observeMutations } from '../../utils/observe'
 import { matches, PROBE, q, qAll } from '../../youtube/selectors'
 import { defineFeature, type FeatureContext } from '../types'
 import { parseReplyCount } from './parse'
@@ -74,62 +81,54 @@ function createRateButtons({
 }: CommentControls): HTMLDivElement {
   const likeCount = q('comments.likeCount', toolbar, PROBE)
 
-  const likeDislikeWrapper = document.createElement('div')
-  likeDislikeWrapper.classList.add('yt-watch-comment__buttons')
-
   dislikeButton.classList.add(
     'yt-watch-comment__button',
     'yt-watch-comment__button-icon',
   )
 
-  const likeWrapper = document.createElement('div')
-  likeWrapper.classList.add(
-    'yt-watch-comment__button',
-    'yt-watch-comment__button-icon',
+  const likeWrapper = createHtmlElement(
+    'div',
+    'yt-watch-comment__button yt-watch-comment__button-icon',
+    likeButton,
   )
-  likeWrapper.appendChild(likeButton)
   if (likeCount) likeWrapper.appendChild(likeCount)
 
-  likeDislikeWrapper.appendChild(likeWrapper)
-  likeDislikeWrapper.appendChild(dislikeButton)
-
-  return likeDislikeWrapper
+  return createHtmlElement(
+    'div',
+    'yt-watch-comment__buttons',
+    likeWrapper,
+    dislikeButton,
+  )
 }
 
 function createExpanderButton(): HTMLDivElement {
-  const expanderButton = document.createElement('div')
-  expanderButton.classList.add(
-    'yt-watch-comment__button',
-    'yt-watch-comment__button-icon',
-    'yt-watch-comment__expander',
-    HIDDEN,
+  const expanderButtonIcon = createHtmlElement(
+    'span',
+    'ytr-watch-comment__expander-icon',
   )
-
-  const expanderButtonIcon = document.createElement('span')
-  expanderButtonIcon.classList.add('ytr-watch-comment__expander-icon')
   expanderButtonIcon.setAttribute('aria-hidden', 'true')
   expanderButtonIcon.style.setProperty(
     '--ytr-comments-icon',
     `url("${icons.comments()}")`,
   )
-  expanderButton.appendChild(expanderButtonIcon)
 
-  const expanderButtonCount = document.createElement('p')
-  expanderButtonCount.classList.add('ytr-watch-comment__expander-count')
-  expanderButton.appendChild(expanderButtonCount)
-
-  return expanderButton
+  return createHtmlElement(
+    'div',
+    `yt-watch-comment__button yt-watch-comment__button-icon yt-watch-comment__expander ${HIDDEN}`,
+    expanderButtonIcon,
+    createHtmlElement('p', 'ytr-watch-comment__expander-count'),
+  )
 }
 
 function createReplyButtons({ replyButton }: CommentControls): HTMLDivElement {
-  const replyAndMoreRepliesWrapper = document.createElement('div')
-  replyAndMoreRepliesWrapper.classList.add('yt-watch-comment__buttons')
-
   replyButton.classList.add('yt-watch-comment__button')
-  replyAndMoreRepliesWrapper.appendChild(createExpanderButton())
-  replyAndMoreRepliesWrapper.appendChild(replyButton)
 
-  return replyAndMoreRepliesWrapper
+  return createHtmlElement(
+    'div',
+    'yt-watch-comment__buttons',
+    createExpanderButton(),
+    replyButton,
+  )
 }
 
 function syncRepliesPill(comment: Element): void {
@@ -143,7 +142,7 @@ function syncRepliesPill(comment: Element): void {
   const repliesExpander = findRepliesExpander(comment)
   const hasPill = repliesExpander !== null
   const count = repliesExpander?.count ?? ''
-  if (pillCount.textContent !== count) pillCount.textContent = count
+  setTextContent(pillCount, count)
 
   pill.classList.toggle(HIDDEN, !hasPill)
   comment.classList.toggle('ytr-comment-with-replies-pill', hasPill)
@@ -171,8 +170,10 @@ function decorateComment(comment: Element): void {
 
   const creatorHeart = q('comments.creatorHeart', controls.toolbar, PROBE)
 
-  const buttonsWrapper = document.createElement('div')
-  buttonsWrapper.classList.add('yt-watch-comment__buttons-wrapper')
+  const buttonsWrapper = createHtmlElement(
+    'div',
+    'yt-watch-comment__buttons-wrapper',
+  )
 
   const likeDislikeWrapper = createRateButtons(controls)
   const replyAndMoreRepliesWrapper = createReplyButtons(controls)
@@ -203,21 +204,19 @@ function observeComments(commentsWrapper: Element, signal: AbortSignal): void {
 
   observedWrappers.add(commentsWrapper)
 
-  const commentsObserver = new MutationObserver(() => {
-    decorateComments(commentsWrapper)
-  })
-
-  commentsObserver.observe(commentsWrapper, { childList: true, subtree: true })
+  observeMutations(
+    commentsWrapper,
+    { childList: true, subtree: true },
+    () => decorateComments(commentsWrapper),
+    signal,
+  )
   commentsWrapper.addEventListener('click', toggleReplies, {
     signal,
     capture: true,
   })
   signal.addEventListener(
     'abort',
-    () => {
-      commentsObserver.disconnect()
-      observedWrappers.delete(commentsWrapper)
-    },
+    () => observedWrappers.delete(commentsWrapper),
     { once: true },
   )
 }

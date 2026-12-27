@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import watchTabsFeature from '../../src/features/watch-tabs'
-import { parseFixture } from '../page'
+import { loadPage, parseFixture } from '../page'
 
 const WATCH_SECONDARY = parseFixture('watch/2026-11-28.html').querySelector(
   '#secondary',
 )!
 
 function loadWatchPage(): void {
-  document.body.replaceChildren(document.importNode(WATCH_SECONDARY, true))
+  loadPage(WATCH_SECONDARY)
 }
 
 const mountContext = () => ({

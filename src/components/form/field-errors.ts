@@ -1,9 +1,11 @@
-import { uniqueDomId } from '../../utils/dom-id'
+import { createHtmlElement, setTextContent } from '../../utils/dom'
+import { createDomId } from '../../utils/dom-id'
+import { queryHook } from '../../utils/hooks'
+import { FIELD_CONTROL_HOOK } from './hooks'
 
 export function createFieldError(name: string): HTMLParagraphElement {
-  const error = document.createElement('p')
-  error.classList.add('ytr-field__error')
-  error.id = uniqueDomId(`${name}-error`)
+  const error = createHtmlElement('p', 'ytr-field__error')
+  error.id = createDomId(`${name}-error`)
   error.setAttribute('aria-live', 'polite')
   return error
 }
@@ -13,7 +15,7 @@ export function setFieldError(
   message: string | undefined,
 ): void {
   const error = field.querySelector<HTMLElement>('.ytr-field__error')
-  const control = field.querySelector<HTMLElement>('[data-ytr-field-control]')
+  const control = queryHook<HTMLElement>(FIELD_CONTROL_HOOK, field)
   if (!error || !control) return
 
   const described = new Set(
@@ -33,7 +35,7 @@ export function setFieldError(
   } else {
     control.removeAttribute('aria-describedby')
   }
-  if (error.textContent !== (message ?? '')) error.textContent = message ?? ''
+  setTextContent(error, message ?? '')
 }
 
 const fieldReaders = new WeakMap<Element, () => unknown>()

@@ -1,5 +1,6 @@
 import { icons } from '../../utils/assets'
-import { uniqueDomId } from '../../utils/dom-id'
+import { createHtmlElement } from '../../utils/dom'
+import { createDomId } from '../../utils/dom-id'
 import { createButton } from '../button'
 
 export interface DialogOptions {
@@ -18,23 +19,10 @@ function createDialogHeader(
   title: string,
   headerActions: HTMLElement[],
 ): HTMLElement {
-  const dialogHeader = document.createElement('div')
-  dialogHeader.classList.add('ytr-dialog__header')
-
-  const dialogHeaderWrapper = document.createElement('div')
-  dialogHeaderWrapper.classList.add('ytr-dialog__wrapper')
-  dialogHeader.appendChild(dialogHeaderWrapper)
-
-  const dialogTitle = document.createElement('h3')
-  dialogTitle.classList.add('ytr-dialog__title')
-  dialogTitle.id = uniqueDomId('dialog-title')
+  const dialogTitle = createHtmlElement('h3', 'ytr-dialog__title')
+  dialogTitle.id = createDomId('dialog-title')
   dialogTitle.textContent = title
-  dialogHeaderWrapper.appendChild(dialogTitle)
   if (title) dialog.setAttribute('aria-labelledby', dialogTitle.id)
-
-  const dialogHeaderActions = document.createElement('div')
-  dialogHeaderActions.classList.add('ytr-dialog__header-actions')
-  dialogHeaderWrapper.appendChild(dialogHeaderActions)
 
   const dialogCloseButton = createButton({
     icon: icons.x(),
@@ -45,34 +33,36 @@ function createDialogHeader(
     className: 'ytr-dialog__close-button',
     onclick: () => dialog.close(),
   })
-  dialogHeaderActions.append(...headerActions, dialogCloseButton)
 
-  const dialogHeaderDivider = document.createElement('hr')
-  dialogHeaderDivider.classList.add('ytr-dialog__divider')
-  dialogHeader.appendChild(dialogHeaderDivider)
-
-  return dialogHeader
+  return createHtmlElement(
+    'div',
+    'ytr-dialog__header',
+    createHtmlElement(
+      'div',
+      'ytr-dialog__wrapper',
+      dialogTitle,
+      createHtmlElement(
+        'div',
+        'ytr-dialog__header-actions',
+        ...headerActions,
+        dialogCloseButton,
+      ),
+    ),
+    createHtmlElement('hr', 'ytr-dialog__divider'),
+  )
 }
 
 function createDialogFooter(footerActions: HTMLElement[]): HTMLElement {
-  const dialogFooter = document.createElement('div')
-  dialogFooter.classList.add('ytr-dialog__footer')
-
-  const dialogFooterDivider = document.createElement('hr')
-  dialogFooterDivider.classList.add('ytr-dialog__divider')
-  dialogFooter.appendChild(dialogFooterDivider)
-
-  const dialogFooterWrapper = document.createElement('div')
-  dialogFooterWrapper.classList.add('ytr-dialog__wrapper')
-  dialogFooter.appendChild(dialogFooterWrapper)
-
-  const dialogFooterButtons = document.createElement('div')
-  dialogFooterButtons.classList.add('ytr-dialog__buttons')
-  dialogFooterWrapper.appendChild(dialogFooterButtons)
-
-  dialogFooterButtons.append(...footerActions)
-
-  return dialogFooter
+  return createHtmlElement(
+    'div',
+    'ytr-dialog__footer',
+    createHtmlElement('hr', 'ytr-dialog__divider'),
+    createHtmlElement(
+      'div',
+      'ytr-dialog__wrapper',
+      createHtmlElement('div', 'ytr-dialog__buttons', ...footerActions),
+    ),
+  )
 }
 
 export function createDialog({
@@ -85,8 +75,7 @@ export function createDialog({
   onClose,
   signal,
 }: DialogOptions): HTMLDialogElement {
-  const dialog = document.createElement('dialog')
-  dialog.classList.add('ytr-dialog')
+  const dialog = createHtmlElement('dialog', 'ytr-dialog')
   dialog.classList.toggle('ytr-dialog--compact', size === 'compact')
 
   let pressedOnBackdrop = false
@@ -109,21 +98,17 @@ export function createDialog({
     if (!popupOpen) dialog.close()
   })
 
-  const dialogWrapper = document.createElement('div')
-  dialogWrapper.classList.add('ytr-dialog-wrapper')
+  const dialogWrapper = createHtmlElement(
+    'div',
+    'ytr-dialog-wrapper',
+    createDialogHeader(dialog, title, headerActions),
+    createHtmlElement(
+      'div',
+      'ytr-dialog__content',
+      createHtmlElement('div', 'ytr-dialog__wrapper', content),
+    ),
+  )
   dialog.appendChild(dialogWrapper)
-
-  dialogWrapper.appendChild(createDialogHeader(dialog, title, headerActions))
-
-  const dialogContent = document.createElement('div')
-  dialogContent.classList.add('ytr-dialog__content')
-  dialogWrapper.appendChild(dialogContent)
-
-  const dialogContentWrapper = document.createElement('div')
-  dialogContentWrapper.classList.add('ytr-dialog__wrapper')
-  dialogContent.appendChild(dialogContentWrapper)
-
-  dialogContentWrapper.appendChild(content)
 
   if (footerActions.length > 0)
     dialogWrapper.appendChild(createDialogFooter(footerActions))

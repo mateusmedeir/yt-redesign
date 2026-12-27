@@ -3,17 +3,17 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { collectionsState, saveCollections } from '../../src/features/collections/state'
 import {
   buttonByText,
-  errorUnder,
-  channel,
+  readFieldError,
+  createChannel,
   confirmDeleteIn,
-  manageButton,
+  findManageButton,
   mountChannelsPage,
   openDialog,
   openManageDialog,
   resetCollectionsPage,
   STORED,
-  storedCollections,
-  storedNames,
+  readStoredCollections,
+  readStoredNames,
   submitForm,
   toggleChannel,
   typeName,
@@ -59,24 +59,24 @@ describe('collection names', () => {
       submitForm(dialog)
 
       expect(submitButtonOf(dialog).disabled).toBe(false)
-      expect(errorUnder(dialog, 'collection-name')).toBe(message)
+      expect(readFieldError(dialog, 'collection-name')).toBe(message)
       expect(dialog.open).toBe(true)
       expect(nameInput(dialog).value).toBe(typed)
       expect(document.activeElement).toBe(nameInput(dialog))
-      expect(storedCollections()).toEqual(STORED)
+      expect(readStoredCollections()).toEqual(STORED)
     })
 
     it('shows nothing when the dialog opens, then clears the error once the name is fixed', () => {
       mountChannelsPage()
       const dialog = dialogFor[action]()
-      expect(errorUnder(dialog, 'collection-name')).toBe('')
+      expect(readFieldError(dialog, 'collection-name')).toBe('')
 
       typeName(dialog, 'Second')
-      expect(errorUnder(dialog, 'collection-name')).toBe(DUPLICATE)
+      expect(readFieldError(dialog, 'collection-name')).toBe(DUPLICATE)
       expect(nameInput(dialog).getAttribute('aria-invalid')).toBe('true')
 
       typeName(dialog, 'Fresh')
-      expect(errorUnder(dialog, 'collection-name')).toBe('')
+      expect(readFieldError(dialog, 'collection-name')).toBe('')
       expect(nameInput(dialog).hasAttribute('aria-invalid')).toBe(false)
     })
 
@@ -88,15 +88,15 @@ describe('collection names', () => {
       typeName(dialog, 'x'.repeat(101))
       submitForm(dialog)
 
-      expect(errorUnder(dialog, 'collection-name')).toBe(
+      expect(readFieldError(dialog, 'collection-name')).toBe(
         'Collection name must be 100 characters or fewer',
       )
-      expect(storedCollections()).toEqual(STORED)
+      expect(readStoredCollections()).toEqual(STORED)
 
       typeName(dialog, ` ${'x'.repeat(100)} `)
       submitForm(dialog)
 
-      expect(storedNames()).toContain('x'.repeat(100))
+      expect(readStoredNames()).toContain('x'.repeat(100))
     })
 
     it('saves the name without surrounding spaces', () => {
@@ -107,22 +107,22 @@ describe('collection names', () => {
       typeName(dialog, '  Padded  ')
       submitButtonOf(dialog).click()
 
-      expect(storedNames()).toContain('Padded')
-      expect(storedNames()).not.toContain('  Padded  ')
+      expect(readStoredNames()).toContain('Padded')
+      expect(readStoredNames()).not.toContain('  Padded  ')
     })
   })
 
   it.each(['creating', 'renaming'] as const)(
     'treats an accent as a different name when %s',
     (action) => {
-      mountChannelsPage({ ...STORED, Musica: channel('Channel D') })
+      mountChannelsPage({ ...STORED, Musica: createChannel('Channel D') })
       const dialog = dialogFor[action]()
       if (action === 'creating') toggleChannel(dialog, 'Channel D')
 
       typeName(dialog, 'Música')
       submitButtonOf(dialog).click()
 
-      expect(storedNames()).toEqual(
+      expect(readStoredNames()).toEqual(
         expect.arrayContaining(['Musica', 'Música']),
       )
     },
@@ -135,27 +135,27 @@ describe('collection names', () => {
     typeName(dialog, 'second')
     submitButtonOf(dialog).click()
 
-    expect(storedNames()).toEqual(['First', 'second', 'Third'])
+    expect(readStoredNames()).toEqual(['First', 'second', 'Third'])
   })
 
   it('still saves collections already stored as case variants', () => {
     mountChannelsPage({
-      Games: channel('Channel A'),
-      games: channel('Channel B'),
+      Games: createChannel('Channel A'),
+      games: createChannel('Channel B'),
     })
     const dialog = openManageDialog('games')
 
     toggleChannel(dialog, 'Channel D')
     submitButtonOf(dialog).click()
 
-    expect(storedNames()).toEqual(['Games', 'games'])
-    expect(storedCollections().games).toHaveProperty(['Channel D'])
+    expect(readStoredNames()).toEqual(['Games', 'games'])
+    expect(readStoredCollections().games).toHaveProperty(['Channel D'])
   })
 
   it('edits the channels of a collection stored with spaces next to one with the trimmed name', () => {
     mountChannelsPage({
-      ' Legacy ': channel('Channel A'),
-      Legacy: channel('Channel B'),
+      ' Legacy ': createChannel('Channel A'),
+      Legacy: createChannel('Channel B'),
     })
     const dialog = openManageDialog(' Legacy ')
 
@@ -163,24 +163,24 @@ describe('collection names', () => {
     submitForm(dialog)
 
     expect(dialog.open).toBe(false)
-    expect(storedNames()).toEqual([' Legacy ', 'Legacy'])
-    expect(Object.keys(storedCollections()[' Legacy ']!)).toEqual([
+    expect(readStoredNames()).toEqual([' Legacy ', 'Legacy'])
+    expect(Object.keys(readStoredCollections()[' Legacy ']!)).toEqual([
       'Channel A',
       'Channel D',
     ])
-    expect(storedCollections().Legacy).toEqual(channel('Channel B'))
+    expect(readStoredCollections().Legacy).toEqual(createChannel('Channel B'))
   })
 
   it('saves a collection whose unchanged stored name is longer than 100 characters', () => {
     const legacy = 'x'.repeat(120)
-    mountChannelsPage({ [legacy]: channel('Channel A') })
+    mountChannelsPage({ [legacy]: createChannel('Channel A') })
     const dialog = openManageDialog(legacy)
 
     toggleChannel(dialog, 'Channel D')
     submitForm(dialog)
 
     expect(dialog.open).toBe(false)
-    expect(Object.keys(storedCollections()[legacy]!)).toEqual([
+    expect(Object.keys(readStoredCollections()[legacy]!)).toEqual([
       'Channel A',
       'Channel D',
     ])
@@ -188,14 +188,14 @@ describe('collection names', () => {
 
   it('still rejects changing a long stored name to another over-long name', () => {
     const legacy = 'x'.repeat(120)
-    mountChannelsPage({ [legacy]: channel('Channel A') })
+    mountChannelsPage({ [legacy]: createChannel('Channel A') })
     const dialog = openManageDialog(legacy)
 
     typeName(dialog, 'y'.repeat(120))
     submitForm(dialog)
 
     expect(dialog.open).toBe(true)
-    expect(storedNames()).toEqual([legacy])
+    expect(readStoredNames()).toEqual([legacy])
   })
 
   it('counts a name by characters, not UTF-16 units', () => {
@@ -205,11 +205,11 @@ describe('collection names', () => {
     typeName(dialog, '😀'.repeat(60))
     submitForm(dialog)
 
-    expect(storedNames()).toContain('😀'.repeat(60))
+    expect(readStoredNames()).toContain('😀'.repeat(60))
   })
 
   it('creates a collection from its own channels even when a collection is stored under an empty name', () => {
-    mountChannelsPage({ ...STORED, '': channel('Not Loaded Yet') })
+    mountChannelsPage({ ...STORED, '': createChannel('Not Loaded Yet') })
     const dialog = openDialog(
       buttonByText(
         document.querySelector('.ytr-channel-collections__header')!,
@@ -221,7 +221,7 @@ describe('collection names', () => {
     toggleChannel(dialog, 'Channel D')
     submitForm(dialog)
 
-    expect(Object.keys(storedCollections().Fresh!)).toEqual(['Channel D'])
+    expect(Object.keys(readStoredCollections().Fresh!)).toEqual(['Channel D'])
   })
 
   it('closes without saving or bringing back a collection deleted while its dialog was open', () => {
@@ -233,47 +233,47 @@ describe('collection names', () => {
     submitForm(dialog)
 
     expect(dialog.open).toBe(false)
-    expect(storedNames()).toEqual(['Second', 'Third'])
+    expect(readStoredNames()).toEqual(['Second', 'Third'])
   })
 
   it('edits a collection stored with surrounding spaces, found by its stored name', () => {
-    mountChannelsPage({ ' Legacy ': channel('Channel A') })
+    mountChannelsPage({ ' Legacy ': createChannel('Channel A') })
     const dialog = openManageDialog(' Legacy ')
 
     submitButtonOf(dialog).click()
 
-    expect(storedNames()).toEqual(['Legacy'])
+    expect(readStoredNames()).toEqual(['Legacy'])
   })
 })
 
 describe('saving a collection with channels the page does not offer', () => {
-  const unlisted = channel('Not Loaded Yet')
+  const unlisted = createChannel('Not Loaded Yet')
 
   it('keeps them through a rename', () => {
-    mountChannelsPage({ Mixed: { ...channel('Channel A'), ...unlisted } })
+    mountChannelsPage({ Mixed: { ...createChannel('Channel A'), ...unlisted } })
     const dialog = openManageDialog('Mixed')
 
     typeName(dialog, 'Renamed')
     buttonByText(dialog, 'Save').click()
 
-    expect(Object.keys(storedCollections().Renamed!)).toEqual([
+    expect(Object.keys(readStoredCollections().Renamed!)).toEqual([
       'Channel A',
       'Not Loaded Yet',
     ])
-    expect(storedCollections().Renamed!['Not Loaded Yet']).toEqual(
+    expect(readStoredCollections().Renamed!['Not Loaded Yet']).toEqual(
       unlisted['Not Loaded Yet'],
     )
   })
 
   it('keeps them while an offered channel is unchecked and another added', () => {
-    mountChannelsPage({ Mixed: { ...channel('Channel A'), ...unlisted } })
+    mountChannelsPage({ Mixed: { ...createChannel('Channel A'), ...unlisted } })
     const dialog = openManageDialog('Mixed')
 
     toggleChannel(dialog, 'Channel A')
     toggleChannel(dialog, 'Channel D')
     buttonByText(dialog, 'Save').click()
 
-    expect(Object.keys(storedCollections().Mixed!)).toEqual([
+    expect(Object.keys(readStoredCollections().Mixed!)).toEqual([
       'Channel D',
       'Not Loaded Yet',
     ])
@@ -286,18 +286,18 @@ describe('saving a collection with channels the page does not offer', () => {
     typeName(dialog, 'Renamed')
     buttonByText(dialog, 'Save').click()
 
-    expect(storedCollections()).toEqual({ Renamed: unlisted })
+    expect(readStoredCollections()).toEqual({ Renamed: unlisted })
   })
 
   it('keeps one that became a subscription after the dialog was built', () => {
-    mountChannelsPage({ Mixed: { ...channel('Channel A'), ...unlisted } })
+    mountChannelsPage({ Mixed: { ...createChannel('Channel A'), ...unlisted } })
     collectionsState.subscribedChannels['Not Loaded Yet'] =
       unlisted['Not Loaded Yet']!
     const dialog = openManageDialog('Mixed')
 
     buttonByText(dialog, 'Save').click()
 
-    expect(storedCollections().Mixed).toHaveProperty(['Not Loaded Yet'])
+    expect(readStoredCollections().Mixed).toHaveProperty(['Not Loaded Yet'])
   })
 
   it('keeps a checked one that left the page after the dialog was built', () => {
@@ -307,7 +307,7 @@ describe('saving a collection with channels the page does not offer', () => {
 
     buttonByText(dialog, 'Save').click()
 
-    expect(storedCollections().First).toEqual(STORED.First)
+    expect(readStoredCollections().First).toEqual(STORED.First)
   })
 })
 
@@ -319,7 +319,7 @@ describe('focus after the list is rendered again', () => {
     typeName(dialog, 'Renamed')
     buttonByText(dialog, 'Save').click()
 
-    expect(document.activeElement).toBe(manageButton('Renamed'))
+    expect(document.activeElement).toBe(findManageButton('Renamed'))
   })
 
   it.each([
@@ -330,11 +330,11 @@ describe('focus after the list is rendered again', () => {
 
     confirmDeleteIn(openManageDialog(deleted))
 
-    expect(document.activeElement).toBe(manageButton(neighbour))
+    expect(document.activeElement).toBe(findManageButton(neighbour))
   })
 
   it('moves to Create Collection when no collection is left', () => {
-    mountChannelsPage({ Only: channel('Channel A') })
+    mountChannelsPage({ Only: createChannel('Channel A') })
 
     confirmDeleteIn(openManageDialog('Only'))
 
@@ -365,11 +365,11 @@ describe('collections whose channels cannot be resolved on the page', () => {
 
       submitForm(dialog)
 
-      expect(errorUnder(dialog, 'collection-channels')).toBe(
+      expect(readFieldError(dialog, 'collection-channels')).toBe(
         'The selected channels are not loaded on this page',
       )
       expect(dialog.open).toBe(true)
-      expect(storedCollections()).toEqual(STORED)
+      expect(readStoredCollections()).toEqual(STORED)
     },
   )
 
@@ -380,7 +380,7 @@ describe('collections whose channels cannot be resolved on the page', () => {
 
     submitForm(dialog)
 
-    expect(errorUnder(dialog, 'collection-channels')).toBe(
+    expect(readFieldError(dialog, 'collection-channels')).toBe(
       'Select at least one channel',
     )
     expect(
@@ -401,10 +401,10 @@ describe('collections whose channels cannot be resolved on the page', () => {
 
     submitForm(dialog)
 
-    expect(errorUnder(dialog, 'collection-name')).toBe(
+    expect(readFieldError(dialog, 'collection-name')).toBe(
       'Collection name is required',
     )
-    expect(errorUnder(dialog, 'collection-channels')).toBe(
+    expect(readFieldError(dialog, 'collection-channels')).toBe(
       'Select at least one channel',
     )
     expect(document.activeElement).toBe(
@@ -420,7 +420,7 @@ describe('collections whose channels cannot be resolved on the page', () => {
 
     dialog.close()
 
-    expect(errorUnder(dialog, 'collection-name')).toBe('')
-    expect(errorUnder(dialog, 'collection-channels')).toBe('')
+    expect(readFieldError(dialog, 'collection-name')).toBe('')
+    expect(readFieldError(dialog, 'collection-channels')).toBe('')
   })
 })
