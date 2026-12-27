@@ -3,7 +3,6 @@ import {
   createHtmlElement,
   findClosestOwn,
   queryOwn,
-  queryOwnAll,
   setTextContent,
 } from '../../utils/dom'
 import { observeMutations } from '../../utils/observe'
@@ -185,16 +184,48 @@ function decorateComment(comment: Element): void {
   controls.toolbar.appendChild(buttonsWrapper)
 }
 
-function decorateComments(commentsWrapper: Element): void {
-  const comments = [
-    ...qAll('comments.thread', commentsWrapper, PROBE),
-    ...qAll('comments.replyComment', commentsWrapper, PROBE),
-  ]
-  comments
-    .filter((comment) => !comment.classList.contains('yt-watch-comment'))
-    .forEach(decorateComment)
+function isComment(element: Element): boolean {
+  return (
+    matches('comments.thread', element) ||
+    matches('comments.replyComment', element)
+  )
+}
 
-  queryOwnAll('yt-watch-comment', commentsWrapper).forEach(syncRepliesPill)
+function commentsWithin(root: Element): Element[] {
+  return [
+    ...qAll('comments.thread', root, PROBE),
+    ...qAll('comments.replyComment', root, PROBE),
+  ]
+}
+
+function findCommentOf(node: Node): Element | null {
+  let ancestor = node instanceof Element ? node : node.parentElement
+  while (ancestor && !isComment(ancestor)) ancestor = ancestor.parentElement
+  return ancestor
+}
+
+function collectAffectedComments(
+  records: readonly MutationRecord[],
+): Set<Element> {
+  const affected = new Set<Element>()
+  for (const { target, addedNodes } of records) {
+    const comment = findCommentOf(target)
+    if (comment) affected.add(comment)
+
+    addedNodes.forEach((node) => {
+      if (!(node instanceof Element) || !node.isConnected) return
+      if (isComment(node)) affected.add(node)
+      commentsWithin(node).forEach((added) => affected.add(added))
+    })
+  }
+  return affected
+}
+
+function processComments(comments: Iterable<Element>): void {
+  for (const comment of comments) {
+    if (!comment.classList.contains('yt-watch-comment')) decorateComment(comment)
+    if (comment.classList.contains('yt-watch-comment')) syncRepliesPill(comment)
+  }
 }
 
 const observedWrappers = new WeakSet<Element>()
@@ -207,7 +238,7 @@ function observeComments(commentsWrapper: Element, signal: AbortSignal): void {
   observeMutations(
     commentsWrapper,
     { childList: true, subtree: true },
-    () => decorateComments(commentsWrapper),
+    (records) => processComments(collectAffectedComments(records)),
     signal,
   )
   commentsWrapper.addEventListener('click', toggleReplies, {
@@ -227,7 +258,7 @@ function mountComments({ signal }: FeatureContext): boolean {
   const commentsWrapper = q('comments.section', document, PROBE)
   if (!commentsWrapper) return false
 
-  decorateComments(commentsWrapper)
+  processComments(commentsWithin(commentsWrapper))
   observeComments(commentsWrapper, signal)
 
   return true

@@ -84,6 +84,14 @@ function toggleRepliesLikeYouTube(thread: Element): void {
   })
 }
 
+function hidePillWithoutSyncing(thread: Element): void {
+  find(thread, '.yt-watch-comment__expander').classList.add(HIDDEN)
+}
+
+function isPillHidden(thread: Element): boolean {
+  return find(thread, '.yt-watch-comment__expander').classList.contains(HIDDEN)
+}
+
 function isDecorated(thread: Element): boolean {
   return (
     thread.classList.contains('yt-watch-comment') &&
@@ -394,7 +402,7 @@ describe('comments feature on the watch fixture', () => {
     expect(hasRepliesPill(thread!)).toBe(true)
 
     find(thread!, ':scope > #replies').setAttribute('hidden', '')
-    threadList().appendChild(document.createElement('div'))
+    thread!.appendChild(document.createElement('div'))
 
     await vi.waitFor(() => expect(hasRepliesPill(thread!)).toBe(false), WAIT)
   })
@@ -413,10 +421,8 @@ describe('comments feature on the watch fixture', () => {
         countWrites++
       },
     })
-    await afterMutations(
-      threadList(),
-      () => threadList().appendChild(document.createElement('div')),
-      { childList: true },
+    await afterMutations(thread!, () =>
+      thread!.appendChild(document.createElement('div')),
     )
 
     expect(countWrites).toBe(0)
@@ -551,6 +557,48 @@ describe('comments feature on the watch fixture', () => {
     mount()
 
     await appendAndWaitForDecoration(laterThread)
+  })
+
+  it('leaves the threads that are already decorated alone when a new thread is appended', async () => {
+    const [first, second] = loadFixture()
+    mount()
+    hidePillWithoutSyncing(first!)
+    hidePillWithoutSyncing(second!)
+    const laterThread = undecoratedCopy(first!)
+
+    await appendAndWaitForDecoration(laterThread)
+
+    expect(isPillHidden(laterThread)).toBe(false)
+    expect(isPillHidden(first!)).toBe(true)
+    expect(isPillHidden(second!)).toBe(true)
+  })
+
+  it('decorates every thread of a batch appended inside one container', async () => {
+    const [thread] = loadFixture()
+    mount()
+    const batch = document.createElement('div')
+    const batchThreads = [undecoratedCopy(thread!), undecoratedCopy(thread!)]
+    batch.append(...batchThreads)
+
+    threadList().appendChild(batch)
+
+    await vi.waitFor(
+      () => expect(batchThreads.every(isDecorated)).toBe(true),
+      WAIT,
+    )
+  })
+
+  it('updates only the recycled thread when something changes inside it', async () => {
+    const [recycled, untouched] = loadFixture()
+    mount()
+    hidePillWithoutSyncing(recycled!)
+    hidePillWithoutSyncing(untouched!)
+
+    moreRepliesLabel(recycled!).textContent = '12 replies'
+
+    await vi.waitFor(() => expect(pillCount(recycled!)).toBe('12'), WAIT)
+    expect(isPillHidden(recycled!)).toBe(false)
+    expect(isPillHidden(untouched!)).toBe(true)
   })
 
   it('observes a recreated comments section after SPA replacement', async () => {

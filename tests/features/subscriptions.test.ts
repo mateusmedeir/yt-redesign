@@ -205,6 +205,57 @@ describe('subscriptions feature null safety and resilient observers', () => {
     )
   })
 
+  it('marks only the appended cards and leaves the marked ones alone', async () => {
+    collectionsState.collections = {
+      Focus: {
+        'Channel A': { subscribers: '100K', img: '', url: '/@channel-a' },
+      },
+    }
+    loadFixture()
+    const grid = subscriptionsGrid()
+    const markedCard = createLockupCard('Channel A')
+    grid.appendChild(markedCard)
+    mountSubscriptionsVideos('Focus', new AbortController().signal)
+    markedCard.setAttribute('collections', 'stale')
+
+    const batch = document.createElement('div')
+    const batchCards = [createLockupCard('Channel A'), createLockupCard('Channel A')]
+    batch.append(...batchCards)
+    grid.appendChild(batch)
+
+    await vi.waitFor(
+      () =>
+        expect(batchCards.map((card) => card.getAttribute('collections'))).toEqual(
+          ['Focus', 'Focus'],
+        ),
+      WAIT,
+    )
+    expect(markedCard.getAttribute('collections')).toBe('stale')
+  })
+
+  it('marks a card whose channel link is rendered after the card was inserted', async () => {
+    collectionsState.collections = {
+      Focus: {
+        'Channel A': { subscribers: '100K', img: '', url: '/@channel-a' },
+      },
+    }
+    loadFixture()
+    mountSubscriptionsVideos('Focus', new AbortController().signal)
+    const hydratedCard = createLockupCard('Channel A')
+    const hydratedContent = hydratedCard.firstElementChild!
+    hydratedContent.remove()
+    subscriptionsGrid().appendChild(hydratedCard)
+    await Promise.resolve()
+    expect(hydratedCard.hasAttribute('collections')).toBe(false)
+
+    hydratedCard.appendChild(hydratedContent)
+
+    await vi.waitFor(
+      () => expect(hydratedCard.getAttribute('collections')).toBe('Focus'),
+      WAIT,
+    )
+  })
+
   it('matches a channel name wrapped in Arabic letter marks', () => {
     loadFixture()
     const grid = document.querySelector(
