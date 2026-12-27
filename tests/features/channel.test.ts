@@ -6,7 +6,7 @@ import { cloneWithoutHooks, collectHookNames } from '../hooks'
 import { loadPage, parseFixture } from '../page'
 import { afterMutations, WAIT } from '../wait'
 
-const PAGE = parseFixture('channel/2026-12-13.html')
+const PAGE = parseFixture('channel/2026-12-26.html')
 
 const HOOKS = {
   avatar: 'yt-decorated-avatar-view-model',
