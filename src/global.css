@@ -28,6 +28,8 @@
     --ytr-collapsible-header-gap: 8px;
     --ytr-collapsible-divider-height: 28px;
     --ytr-collapsible-toggle-size: 40px;
+    --ytr-collapsible-duration: 0.3s;
+    --ytr-collapsible-easing: cubic-bezier(0.5, 0, 0.5, 1);
 
     --ytr-background-color: #F1F1F1;
     --ytr-background-color-inverse: #0f0f0f;

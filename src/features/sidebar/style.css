@@ -107,6 +107,30 @@ ytd-guide-renderer.ytd-app #footer {
   translate: none !important;
 }
 
+[data-ytr-fox-entry-icon] {
+  scale: none !important;
+  translate: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-ytr-native-collapsible-wrapper] {
+    transition:
+      grid-template-rows var(--ytr-collapsible-duration, 0.3s) var(--ytr-collapsible-easing, ease),
+      visibility var(--ytr-collapsible-duration, 0.3s) var(--ytr-collapsible-easing, ease) !important;
+  }
+
+  [data-ytr-native-collapsible-toggle-icon] {
+    transition: transform var(--ytr-collapsible-duration, 0.3s) var(--ytr-collapsible-easing, ease) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ytr-native-collapsible-wrapper],
+  [data-ytr-native-collapsible-toggle-icon] {
+    transition: none !important;
+  }
+}
+
 [data-ytr-fox-entry-link] {
   padding-inline: 0 !important;
 }

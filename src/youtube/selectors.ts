@@ -95,6 +95,14 @@ export const SELECTORS = {
     'ytd-guide-collapsible-section-entry-renderer #section-items-wrapper > #section-items',
     'ytd-guide-collapsible-section-entry-renderer > #section-items',
   ],
+  'aside.collapsibleItemsWrapper': [
+    'ytd-guide-collapsible-section-entry-renderer > #section-items-wrapper',
+  ],
+  'aside.collapsibleToggleIcon': [
+    'ytd-guide-collapsible-section-entry-renderer #expander-collapser-icon',
+  ],
+  'aside.entryIcon': ['ytd-guide-entry-renderer yt-icon.guide-icon'],
+  'aside.entryAvatar': ['ytd-guide-entry-renderer yt-img-shadow'],
   'aside.collapsibleEntry': ['ytd-guide-collapsible-entry-renderer'],
   'aside.entryContent': ['ytd-guide-entry-renderer > a > tp-yt-paper-item'],
   'aside.entryLayers': ['ytd-guide-entry-renderer #interaction-layers'],

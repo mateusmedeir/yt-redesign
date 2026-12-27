@@ -1114,6 +1114,11 @@ describe('sidebar, fox layout', () => {
           expect(hookedParts(native)).toEqual(PART_HOOKS),
         )
         expect($$('[data-ytr-native-collapsible-expander]')).toHaveLength(1)
+        expect($$('[data-ytr-native-collapsible-wrapper]')).toHaveLength(3)
+        expect($$('[data-ytr-native-collapsible-toggle-icon]')).toHaveLength(3)
+        expect(
+          $$('ytd-guide-entry-renderer [data-ytr-fox-entry-icon]').length,
+        ).toBeGreaterThan(0)
         expect($$('ytd-guide-entry-renderer[data-ytr-fox-entry]').length).toBe(
           $$('ytd-guide-entry-renderer').length,
         )

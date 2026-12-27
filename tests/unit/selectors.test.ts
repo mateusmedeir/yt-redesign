@@ -124,6 +124,8 @@ describe('selector map', () => {
     'aside.collapsibleHeaderEntry',
     'aside.collapsibleToggle',
     'aside.collapsibleItems',
+    'aside.collapsibleItemsWrapper',
+    'aside.collapsibleToggleIcon',
   ]
 
   it.each([

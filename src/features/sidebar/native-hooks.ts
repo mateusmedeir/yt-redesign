@@ -6,7 +6,10 @@ const FOX_HOOKS = {
   entry: 'data-ytr-fox-entry',
   entryLink: 'data-ytr-fox-entry-link',
   entryContent: 'data-ytr-fox-entry-content',
+  entryIcon: 'data-ytr-fox-entry-icon',
   entryDecoration: 'data-ytr-fox-entry-decoration',
+  itemsWrapper: 'data-ytr-native-collapsible-wrapper',
+  toggleIcon: 'data-ytr-native-collapsible-toggle-icon',
   collapsible: 'data-ytr-native-collapsible',
   header: 'data-ytr-native-collapsible-header',
   headerEntry: 'data-ytr-native-collapsible-entry',
@@ -34,6 +37,8 @@ function hookEntry(entry: Element): void {
   setHook(entry, FOX_HOOKS.entry)
   setHook(q('aside.entryLink', entry, PROBE), FOX_HOOKS.entryLink)
   setHook(q('aside.entryContent', entry, PROBE), FOX_HOOKS.entryContent)
+  hookWithin(entry, 'aside.entryIcon', FOX_HOOKS.entryIcon)
+  hookWithin(entry, 'aside.entryAvatar', FOX_HOOKS.entryIcon)
   hookWithin(entry, 'aside.entryLayers', FOX_HOOKS.entryDecoration)
   hookWithin(entry, 'aside.entryRim', FOX_HOOKS.entryDecoration)
 }
@@ -72,6 +77,8 @@ export function hookFoxSidebar(container: Element): void {
     setHook(parts.headerEntry, FOX_HOOKS.headerEntry)
     setHook(parts.toggle, FOX_HOOKS.toggle)
     setHook(parts.items, FOX_HOOKS.items)
+    hookWithin(collapsible, 'aside.collapsibleItemsWrapper', FOX_HOOKS.itemsWrapper)
+    hookWithin(collapsible, 'aside.collapsibleToggleIcon', FOX_HOOKS.toggleIcon)
     hookWithin(parts.items, 'aside.collapsibleEntry', FOX_HOOKS.expander)
   })
 

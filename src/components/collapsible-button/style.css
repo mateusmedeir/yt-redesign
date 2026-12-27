@@ -74,9 +74,29 @@ yt-img-shadow.ytd-guide-entry-renderer {
 }
 
 .ytr-collapsible__content {
-  display: none;
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
 }
 
 .ytr-collapsible--open .ytr-collapsible__content {
-  display: block;
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+
+.ytr-collapsible__content > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ytr-collapsible__content {
+    transition:
+      grid-template-rows var(--ytr-collapsible-duration, 0.3s) var(--ytr-collapsible-easing, ease),
+      visibility var(--ytr-collapsible-duration, 0.3s) var(--ytr-collapsible-easing, ease);
+  }
+
+  .ytr-collapsible__toggle img {
+    transition: transform var(--ytr-collapsible-duration, 0.3s) var(--ytr-collapsible-easing, ease);
+  }
 }
