@@ -1,6 +1,8 @@
 import { createHtmlElement } from '../../utils/dom'
 import { createDomId } from '../../utils/dom-id'
+import { setHook } from '../../utils/hooks'
 import { createFieldError, registerFieldReader } from '../form/field-errors'
+import { FIELD_CONTROL_HOOK } from '../form/hooks'
 
 export function getInputValue(inputWrapper: Element) {
   const value = inputWrapper.querySelector('input')?.value ?? ''
@@ -44,7 +46,7 @@ export function createInput({
   input.placeholder = placeholder
   input.defaultValue = defaultValue
   input.autocomplete = 'off'
-  input.setAttribute('data-ytr-field-control', '')
+  setHook(input, FIELD_CONTROL_HOOK)
   inputWrapper.appendChild(input)
   inputWrapper.appendChild(createFieldError(name))
   registerFieldReader(inputWrapper, () => input.value)

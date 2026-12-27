@@ -1,5 +1,7 @@
 import { createHtmlElement, setTextContent } from '../../utils/dom'
 import { createDomId } from '../../utils/dom-id'
+import { queryHook } from '../../utils/hooks'
+import { FIELD_CONTROL_HOOK } from './hooks'
 
 export function createFieldError(name: string): HTMLParagraphElement {
   const error = createHtmlElement('p', 'ytr-field__error')
@@ -13,7 +15,7 @@ export function setFieldError(
   message: string | undefined,
 ): void {
   const error = field.querySelector<HTMLElement>('.ytr-field__error')
-  const control = field.querySelector<HTMLElement>('[data-ytr-field-control]')
+  const control = queryHook<HTMLElement>(FIELD_CONTROL_HOOK, field)
   if (!error || !control) return
 
   const described = new Set(

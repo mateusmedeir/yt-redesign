@@ -11,6 +11,7 @@ import {
 } from '../../storage/sidebar'
 import { icons } from '../../utils/assets'
 import { createHtmlElement } from '../../utils/dom'
+import { setHook } from '../../utils/hooks'
 import { logger } from '../../utils/logger'
 import { notifyRouteRefresh } from '../../utils/page-state'
 import { observeMutations, observeUntil } from '../../utils/observe'
@@ -110,7 +111,7 @@ function buildCollapsible(
       void writeSidebarCollapsible(name, open)
     },
   })
-  collapsible.dataset.ytrCollapsible = name
+  setHook(collapsible, 'data-ytr-collapsible', name)
   scope.cleanups.push(() => collapsible.remove())
   return collapsible
 }

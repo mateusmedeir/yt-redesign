@@ -1,3 +1,4 @@
+import { setHook } from '../../utils/hooks'
 import { PROBE, q } from '../../youtube/selectors'
 
 const SLOT = 'data-ytr-sticky-slot'
@@ -12,7 +13,7 @@ interface WatchSlotOptions {
 // The pinned player stays put, so a stand-in at its original top tells the scroll position.
 export function watchSlot({ element, signal, onScroll }: WatchSlotOptions): void {
   const slot = document.createElement('div')
-  slot.setAttribute(SLOT, '')
+  setHook(slot, SLOT)
   slot.setAttribute('aria-hidden', 'true')
   element.before(slot)
 

@@ -1,4 +1,5 @@
 import { removeStyleProperty } from '../../utils/dom'
+import { setHook } from '../../utils/hooks'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q } from '../../youtube/selectors'
 import { isFullBleed, isTheater, LAYOUT_ATTRIBUTES } from './layout'
@@ -112,11 +113,11 @@ export function createPin(watchPage: Element, signal: AbortSignal): Pin | null {
   let scrolled = 0
   let windowResized = false
   const spacer = document.createElement('div')
-  spacer.setAttribute(SPACER, '')
+  setHook(spacer, SPACER)
   spacer.setAttribute('aria-hidden', 'true')
 
   const mark = () =>
-    parts.forEach(([role, element]) => element.setAttribute(STICKY, role))
+    parts.forEach(([role, element]) => setHook(element, STICKY, role))
   const unmark = () => {
     parts.forEach(([, element]) => element.removeAttribute(STICKY))
     removeStyleProperty(sticky, BOX_HEIGHT)

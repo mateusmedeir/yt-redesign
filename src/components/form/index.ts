@@ -3,6 +3,8 @@ import type * as v from 'valibot'
 import { createHtmlElement } from '../../utils/dom'
 import { createDomId } from '../../utils/dom-id'
 import type { FormSchema } from '../../utils/form-validation'
+import { queryHookAll } from '../../utils/hooks'
+import { RESET_HOOK } from './hooks'
 import { bindFormValidation } from './validation'
 
 interface FormOptions {
@@ -50,9 +52,9 @@ export function createForm<Schema extends FormSchema>(
   }
 
   form.addEventListener('reset', () => {
-    form
-      .querySelectorAll('[data-ytr-reset]')
-      .forEach((field) => field.dispatchEvent(new Event('reset')))
+    queryHookAll(RESET_HOOK, form).forEach((field) =>
+      field.dispatchEvent(new Event('reset')),
+    )
   })
 
   return form

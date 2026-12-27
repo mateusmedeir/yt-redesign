@@ -2,6 +2,7 @@ import { createFlyout } from '../../components/flyout'
 import { translate } from '../../i18n'
 import { icons } from '../../utils/assets'
 import { createHtmlElement } from '../../utils/dom'
+import { setHook } from '../../utils/hooks'
 import { notifyRouteRefresh } from '../../utils/page-state'
 import { createScope, type Scope } from '../../utils/scope'
 import { type Placement, placeElement } from '../../youtube/placement'
@@ -98,7 +99,7 @@ function createRailEntry(
 ): { element: HTMLElement; anchor: HTMLAnchorElement; trigger: HTMLButtonElement } {
   const title = translate('collections')
   const element = createHtmlElement('div', 'ytr-mini-guide-entry')
-  element.dataset.ytrMiniCollections = ''
+  setHook(element, 'data-ytr-mini-collections')
 
   const anchor = createEndpoint(
     '/feed/channels',

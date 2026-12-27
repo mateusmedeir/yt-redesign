@@ -1,8 +1,10 @@
 import { icons } from '../../utils/assets'
 import { createHtmlElement, createIconImage } from '../../utils/dom'
 import { createDomId } from '../../utils/dom-id'
+import { setHook } from '../../utils/hooks'
 import { createButton } from '../button'
 import { createFieldError, registerFieldReader } from '../form/field-errors'
+import { FIELD_CONTROL_HOOK, RESET_HOOK } from '../form/hooks'
 import { VALIDATION_FOCUS_EVENT } from '../form/validation'
 
 export interface MultSelectOption {
@@ -89,7 +91,7 @@ export function createMultSelect(
       options.filter((option) => option.checked).map((option) => option.value),
     ),
   )
-  multSelectWrapper.setAttribute('data-ytr-reset', '')
+  setHook(multSelectWrapper, RESET_HOOK)
 
   const searchInputId = createDomId(name)
 
@@ -112,7 +114,7 @@ export function createMultSelect(
   multSelectInput.type = 'text'
   multSelectInput.placeholder = placeholder
   multSelectInput.autocomplete = 'off'
-  multSelectInput.setAttribute('data-ytr-field-control', '')
+  setHook(multSelectInput, FIELD_CONTROL_HOOK)
   multSelectInput.setAttribute('aria-haspopup', 'listbox')
   multSelectInput.setAttribute('aria-expanded', 'false')
   multSelect.appendChild(multSelectInput)
