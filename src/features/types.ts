@@ -1,6 +1,4 @@
-import type { PageRoute } from '../youtube/routes'
-
-type Route = PageRoute | 'other'
+import type { PageRoute, Route } from '../youtube/routes'
 
 export interface FeatureContext {
   signal: AbortSignal

@@ -1,3 +1,7 @@
+import type { Route } from './routes'
+import { logger } from '../utils/logger'
+import { createScope } from '../utils/scope'
+import { resolveRouteFromPageType, resolveRouteFromUrl } from './routes'
 import { PROBE, q } from './selectors'
 
 const BROWSE_IDS: Readonly<Record<string, string>> = {
@@ -61,4 +65,49 @@ export async function navigateViaYouTube(href: string): Promise<boolean> {
     clearTimeout(timer)
     listeners.abort()
   }
+}
+
+export interface NavigationEvent {
+  readonly url: string
+  readonly route: Route
+}
+
+function readPageType(event: Event): string | undefined {
+  try {
+    const { pageType } = (event as CustomEvent<{ pageType?: unknown }>).detail
+    return typeof pageType === 'string' ? pageType : undefined
+  } catch (error) {
+    logger.debug('navigation: unreadable detail', error)
+    return undefined
+  }
+}
+
+function describeCurrentPage(pageType?: string): NavigationEvent {
+  const url = location.href
+  const route = resolveRouteFromUrl(url)
+  return {
+    url,
+    route:
+      route === 'other' ? (resolveRouteFromPageType(pageType) ?? route) : route,
+  }
+}
+
+export function observeNavigation(
+  onNavigate: (event: NavigationEvent) => void,
+  signal: AbortSignal,
+): () => void {
+  const scope = createScope(signal)
+  const options = { signal: scope.signal }
+
+  for (const type of ['yt-navigate-finish', 'yt-page-data-updated']) {
+    window.addEventListener(
+      type,
+      (event) => onNavigate(describeCurrentPage(readPageType(event))),
+      options,
+    )
+  }
+  window.addEventListener('popstate', () => onNavigate(describeCurrentPage()), options)
+
+  onNavigate(describeCurrentPage())
+  return scope.dispose
 }

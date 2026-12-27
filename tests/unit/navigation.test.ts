@@ -5,7 +5,11 @@ import {
   redirectToEndpoint,
 } from '../../src/features/sidebar/endpoint'
 import { pageState } from '../../src/utils/page-state'
-import { navigateViaYouTube } from '../../src/youtube/navigation'
+import {
+  type NavigationEvent,
+  navigateViaYouTube,
+  observeNavigation,
+} from '../../src/youtube/navigation'
 
 const CONFIRMATION_WINDOW_MS = 500
 
@@ -253,5 +257,115 @@ describe('createEndpoint clicks', () => {
 
     expect(click(init).defaultPrevented).toBe(false)
     expect(received).toHaveLength(0)
+  })
+})
+
+describe('observeNavigation', () => {
+  let controller: AbortController
+  let events: NavigationEvent[]
+
+  const dispatch = (type: string, detail?: unknown) =>
+    window.dispatchEvent(new CustomEvent(type, { detail }))
+
+  beforeEach(() => {
+    controller = new AbortController()
+    events = []
+    history.replaceState({}, '', '/watch?v=a')
+  })
+
+  afterEach(() => controller.abort())
+
+  const observe = () =>
+    observeNavigation((event) => events.push(event), controller.signal)
+
+  it('emits the current page right away', () => {
+    observe()
+
+    expect(events).toEqual([
+      { url: 'https://www.youtube.com/watch?v=a', route: 'watch' },
+    ])
+  })
+
+  it.each(['yt-navigate-finish', 'yt-page-data-updated', 'popstate'])(
+    'emits the current page on %s',
+    (type) => {
+      observe()
+      history.pushState({}, '', '/feed/subscriptions')
+
+      dispatch(type)
+
+      expect(events.at(-1)).toEqual({
+        url: 'https://www.youtube.com/feed/subscriptions',
+        route: 'subscriptions',
+      })
+    },
+  )
+
+  it('takes a channel from the page type when the URL is not a known path', () => {
+    observe()
+    history.pushState({}, '', '/PewDiePie')
+
+    dispatch('yt-page-data-updated', { pageType: 'channel' })
+    dispatch('yt-page-data-updated', { pageType: 'home' })
+
+    expect(events.slice(1).map((event) => event.route)).toEqual([
+      'channel',
+      'other',
+    ])
+  })
+
+  it('lets the URL win over the page type', () => {
+    observe()
+
+    dispatch('yt-navigate-finish', { pageType: 'channel' })
+
+    expect(events.at(-1)!.route).toBe('watch')
+  })
+
+  it.each([
+    ['no detail', undefined],
+    ['a detail without page type', {}],
+    ['a page type that is not a string', { pageType: 5 }],
+  ])('falls back to the URL with %s', (_title, detail) => {
+    observe()
+    history.pushState({}, '', '/PewDiePie')
+
+    dispatch('yt-navigate-finish', detail)
+
+    expect(events.at(-1)!.route).toBe('other')
+  })
+
+  it('survives a detail the content script cannot read', () => {
+    observe()
+    history.pushState({}, '', '/PewDiePie')
+    const event = new Event('yt-navigate-finish')
+    Object.defineProperty(event, 'detail', {
+      get() {
+        throw new Error('Permission denied to access property "pageType"')
+      },
+    })
+
+    window.dispatchEvent(event)
+
+    expect(events.at(-1)!.route).toBe('other')
+  })
+
+  it('stops listening when stopped, without the outer signal aborting', () => {
+    const stop = observe()
+    stop()
+
+    dispatch('yt-navigate-finish')
+    dispatch('popstate')
+
+    expect(events).toHaveLength(1)
+  })
+
+  it('stops listening when the outer signal aborts', () => {
+    observe()
+    controller.abort()
+
+    dispatch('yt-navigate-finish')
+
+    expect(events).toHaveLength(1)
   })
 })
