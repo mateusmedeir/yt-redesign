@@ -1057,7 +1057,7 @@ describe('sidebar, single-section layout', () => {
       link('/feed/subscriptions').click()
 
       await flushRouteRefreshes()
-    expect(refreshes()).toBe(1)
+      expect(refreshes()).toBe(1)
     })
 
     it.each([

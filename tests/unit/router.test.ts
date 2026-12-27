@@ -538,10 +538,26 @@ describe('router', () => {
       start('/')
 
       $('#deep').append(document.createElement('div'))
+      await flushMutations()
+      expect(globalMounts).toBe(1)
+
       $('#masthead-container').append(document.createElement('div'))
       await flushMutations()
-
       expect(globalMounts).toBe(2)
+    })
+
+    it('watches #content once it appears after the app', async () => {
+      document.body.innerHTML = '<ytd-app></ytd-app>'
+      globalReady = false
+      start('/')
+
+      $('ytd-app').insertAdjacentHTML('beforeend', '<div id="content"></div>')
+      await flushMutations()
+      expect(globalMounts).toBe(2)
+
+      $('#content').append(document.createElement('div'))
+      await flushMutations()
+      expect(globalMounts).toBe(3)
     })
 
     it('tries again on the next navigation when the app is not there yet', () => {
@@ -599,12 +615,12 @@ describe('router', () => {
     })
 
     it.each([
-      ['/', HOME, 'Gaming'],
-      ['/watch?v=a', WATCH, 'Gaming'],
-      ['/feed/subscriptions', SUBSCRIPTIONS, null],
+      ['/', 'Gaming', HOME],
+      ['/watch?v=a', 'Gaming', WATCH],
+      ['/feed/subscriptions', null, SUBSCRIPTIONS],
     ])(
       'on a refresh of %s the selected collection becomes %s',
-      async (path, html, expected) => {
+      async (path, expected, html) => {
         render(html)
         start(path)
         pageState.selectedCollection = 'Gaming'
