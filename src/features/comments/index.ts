@@ -253,7 +253,12 @@ function observeComments(commentsWrapper: Element, signal: AbortSignal): void {
 
   observeMutations(
     commentsWrapper,
-    { childList: true, subtree: true },
+    {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['hidden'],
+    },
     (records) =>
       processComments(collectAffectedComments(records, commentsWrapper)),
     signal,

@@ -437,6 +437,16 @@ describe('comments feature on the watch fixture', () => {
     expect(hasRepliesPill(thread!)).toBe(false)
   })
 
+  it('drops the pill when a thread hides its replies section with no other change', async () => {
+    const [thread] = loadFixture()
+    mount()
+    expect(hasRepliesPill(thread!)).toBe(true)
+
+    find(thread!, ':scope > #replies').setAttribute('hidden', '')
+
+    await vi.waitFor(() => expect(hasRepliesPill(thread!)).toBe(false), WAIT)
+  })
+
   it('does not rewrite an unchanged pill count on later observer passes', async () => {
     const [thread] = loadFixture(keepFirstThreads(FIXTURE_COMMENTS, 1))
     mount()
@@ -613,6 +623,17 @@ describe('comments feature on the watch fixture', () => {
 
     expect(hasRepliesPill(parentThread!)).toBe(false)
     expect(hasRepliesPill(reply)).toBe(true)
+  })
+
+  it('brings the pill back when a thread shows its replies section again', async () => {
+    const [thread] = loadFixture()
+    find(thread!, ':scope > #replies').setAttribute('hidden', '')
+    mount()
+    expect(hasRepliesPill(thread!)).toBe(false)
+
+    find(thread!, ':scope > #replies').removeAttribute('hidden')
+
+    await vi.waitFor(() => expect(hasRepliesPill(thread!)).toBe(true), WAIT)
   })
 
   it('decorates comments appended after the mount', async () => {
