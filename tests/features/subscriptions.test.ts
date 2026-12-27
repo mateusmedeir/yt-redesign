@@ -152,6 +152,34 @@ describe('subscriptions feature null safety and resilient observers', () => {
     ).toBe('Focus')
   })
 
+  it('words the header in the page language, with and without a selected collection', () => {
+    document.documentElement.lang = 'pt-BR'
+    loadFixture()
+    const read = () => [
+      document.querySelector('.ytr-subscriptions__title-span')?.textContent ?? '',
+      document.querySelector('.ytr-subscriptions__title-text')!.textContent,
+      document.querySelector('.ytr-subscriptions__manage-subscriptions')!
+        .textContent,
+      document.querySelector('.ytr-subscriptions__manage-collection')!
+        .textContent,
+      document.querySelectorAll('.ytr-subscriptions__title-span').length,
+    ]
+
+    mountSubscriptionsHeader()
+    const unselected = read()
+    pageState.selectedCollection = 'Focus'
+    mountSubscriptionsHeader()
+    const selected = read()
+    pageState.selectedCollection = null
+    mountSubscriptionsHeader()
+
+    expect([unselected, selected, read()]).toEqual([
+      ['', 'Inscrições', 'Gerenciar inscrições', 'Gerenciar coleções', 0],
+      ['Coleção: ', 'Focus', 'Gerenciar inscrições', 'Gerenciar coleções', 1],
+      ['', 'Inscrições', 'Gerenciar inscrições', 'Gerenciar coleções', 0],
+    ])
+  })
+
   it('rebuilds an incomplete existing subscriptions header without throwing', () => {
     loadFixture()
     const grid = document.querySelector(

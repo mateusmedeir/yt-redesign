@@ -47,10 +47,7 @@ function candidateTags(parts: string[]): string[] {
   return [parts.join('-'), parts[0]!]
 }
 
-export function translate(
-  key: MessageKey,
-  pageLanguage = document.documentElement.lang,
-): string {
+function lookup(key: MessageKey, pageLanguage: string): string {
   const parts = pageLanguage
     .trim()
     .replaceAll('_', '-')
@@ -62,4 +59,28 @@ export function translate(
     if (message) return message
   }
   return en[key]
+}
+
+export function translateNodes<T extends Node | string | number>(
+  key: MessageKey,
+  slots: Record<string, T>,
+  pageLanguage = document.documentElement.lang,
+): (string | T)[] {
+  return lookup(key, pageLanguage)
+    .split(/(\{\w+\})/)
+    .filter(Boolean)
+    .map((part) => {
+      const name = /^\{(\w+)\}$/.exec(part)?.[1]
+      return name !== undefined && Object.hasOwn(slots, name)
+        ? slots[name]!
+        : part
+    })
+}
+
+export function translate(
+  key: MessageKey,
+  params: Record<string, string | number> = {},
+  pageLanguage = document.documentElement.lang,
+): string {
+  return translateNodes(key, params, pageLanguage).join('')
 }

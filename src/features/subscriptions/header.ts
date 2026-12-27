@@ -1,4 +1,5 @@
 import { createButton } from '../../components/button'
+import { translate, translateNodes } from '../../i18n'
 import { writeCollectionsPageHandoff } from '../../storage/handoff'
 import { createHtmlElement, queryOwn } from '../../utils/dom'
 import { pageState } from '../../utils/page-state'
@@ -16,7 +17,7 @@ function createManageCollectionButton(
   selectedCollection: string | null,
 ): HTMLButtonElement {
   return createButton({
-    text: 'Manage Collections',
+    text: translate('manageCollections'),
     textSize: 'small',
     className: 'ytr-subscriptions__manage-collection',
     onclick: () => {
@@ -29,28 +30,17 @@ function createSubscriptionsHeader(
   parent: Element,
   wrapper: Element,
   selectedCollection: string | null,
-): {
-  header: Element
-  titleSpan: HTMLSpanElement
-  titleText: HTMLSpanElement
-} {
-  const titleSpan = createHtmlElement('span', 'ytr-subscriptions__title-span')
-  const titleText = createHtmlElement('span', 'ytr-subscriptions__title-text')
-  const header = createHtmlElement(
-    'div',
-    'ytr-subscriptions__header',
-    createHtmlElement(
-      'h2',
-      'ytr-text ytr-text-xl ytr-subscriptions__title',
-      titleSpan,
-      titleText,
-    ),
+): { header: Element; title: Element } {
+  const title = createHtmlElement(
+    'h2',
+    'ytr-text ytr-text-xl ytr-subscriptions__title',
   )
+  const header = createHtmlElement('div', 'ytr-subscriptions__header', title)
   parent.insertBefore(header, wrapper)
 
   header.appendChild(
     createButton({
-      text: 'Manage Subscriptions',
+      text: translate('manageSubscriptions'),
       textSize: 'small',
       href: '/feed/channels',
       className: 'ytr-subscriptions__manage-subscriptions',
@@ -58,24 +48,38 @@ function createSubscriptionsHeader(
   )
   header.appendChild(createManageCollectionButton(selectedCollection))
 
-  return { header, titleSpan, titleText }
+  return { header, title }
 }
 
 function reuseSubscriptionsHeader(
   existingHeader: Element,
   selectedCollection: string | null,
-): {
-  header: Element
-  titleSpan: Element
-  titleText: Element
-} | null {
-  const titleSpan = queryOwn('ytr-subscriptions__title-span', existingHeader)
-  const titleText = queryOwn('ytr-subscriptions__title-text', existingHeader)
+): { header: Element; title: Element } | null {
+  const title = queryOwn('ytr-subscriptions__title', existingHeader)
   const manageButton = queryOwn('ytr-subscriptions__manage-collection', existingHeader)
-  if (!titleSpan || !titleText || !manageButton) return null
+  if (!title || !manageButton) return null
 
   manageButton.replaceWith(createManageCollectionButton(selectedCollection))
-  return { header: existingHeader, titleSpan, titleText }
+  return { header: existingHeader, title }
+}
+
+function renderTitle(title: Element, selectedCollection: string | null): void {
+  const titleText = createHtmlElement('span', 'ytr-subscriptions__title-text')
+  if (!selectedCollection) {
+    titleText.textContent = translate('subscriptions')
+    title.replaceChildren(titleText)
+    return
+  }
+
+  titleText.textContent = selectedCollection
+  title.replaceChildren(
+    ...translateNodes('collectionHeading', { name: titleText }).map((piece) => {
+      if (typeof piece !== 'string') return piece
+      const titleSpan = createHtmlElement('span', 'ytr-subscriptions__title-span')
+      titleSpan.textContent = piece
+      return titleSpan
+    }),
+  )
 }
 
 export function mountSubscriptionsHeader(): boolean {
@@ -96,19 +100,12 @@ export function mountSubscriptionsHeader(): boolean {
     existingHeader.remove()
   }
 
-  const { header, titleSpan, titleText } =
+  const { header, title } =
     reused ?? createSubscriptionsHeader(parent, wrapper, selectedCollection)
 
   header.setAttribute('collection-selected', selectedCollection || '')
   header.setAttribute('is-collection-selected', String(!!selectedCollection))
-
-  if (selectedCollection) {
-    titleSpan.textContent = 'Collection: '
-    titleText.textContent = selectedCollection
-  } else {
-    titleSpan.textContent = ''
-    titleText.textContent = 'Subscriptions'
-  }
+  renderTitle(title, selectedCollection)
 
   return true
 }

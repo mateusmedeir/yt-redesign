@@ -3,6 +3,7 @@ import * as v from 'valibot'
 import { createForm } from '../../components/form'
 import { createInput } from '../../components/input'
 import { createMultSelect } from '../../components/mult-select'
+import { translate } from '../../i18n'
 import { required } from '../../utils/form-validation'
 import {
   buildCollectionChannels,
@@ -59,29 +60,31 @@ export function createCollectionForm({
   const schema = v.object({
     'collection-name': v.pipe(
       v.string(),
-      required('Collection name is required'),
+      required(translate('collectionNameRequired')),
       v.check(
         (rawName) =>
           isUnchanged(rawName) ||
           [...rawName.trim()].length <= MAX_COLLECTION_NAME_LENGTH,
-        `Collection name must be ${MAX_COLLECTION_NAME_LENGTH} characters or fewer`,
+        translate('collectionNameMaxLength', {
+          max: MAX_COLLECTION_NAME_LENGTH,
+        }),
       ),
       v.check(
         (rawName) =>
           isUnchanged(rawName) || !isNameTaken(rawName.trim(), oldName),
-        'A collection with this name already exists',
+        translate('collectionNameTaken'),
       ),
     ),
     'collection-channels': v.pipe(
       v.array(v.string()),
       v.check(
         (selected) => selected.length > 0 || hasUnlistedStoredChannels(),
-        'Select at least one channel',
+        translate('collectionChannelsRequired'),
       ),
       v.transform((selected) => resolveChannels(selected)),
       v.check(
         (channels) => Object.keys(channels).length > 0,
-        'The selected channels are not loaded on this page',
+        translate('collectionChannelsNotLoaded'),
       ),
     ),
   })
@@ -89,15 +92,15 @@ export function createCollectionForm({
   return createForm({
     fields: [
       createInput({
-        label: 'Name',
+        label: translate('collectionNameLabel'),
         name: 'collection-name',
-        placeholder: 'Ex: Gaming',
+        placeholder: translate('collectionNamePlaceholder'),
         defaultValue: collection?.[0],
       }),
       createMultSelect(
-        'Channels',
+        translate('channels'),
         'collection-channels',
-        'Search channels',
+        translate('searchChannelsPlaceholder'),
         offeredChannels.map((channel) => ({
           label: channel,
           value: channel,

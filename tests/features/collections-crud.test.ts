@@ -38,10 +38,10 @@ describe('creating a collection', () => {
     (name) => {
       mountChannelsPage()
       const header = document.querySelector('.ytr-channel-collections__header')!
-      const dialog = openDialog(buttonByText(header, 'Create Collection'))
+      const dialog = openDialog(buttonByText(header, 'Create collection'))
       const submit = buttonByText(
         dialog.querySelector('.ytr-dialog__buttons')!,
-        'Create Collection',
+        'Create collection',
       )
 
       typeName(dialog, name)
@@ -204,7 +204,7 @@ describe('deleting a collection', () => {
     )
   })
 
-  it('opens a confirmation over "Manage Collection" without deleting', () => {
+  it('opens a confirmation over "Manage collection" without deleting', () => {
     mountChannelsPage()
     const dialog = openManageDialog('Second')
     expect(findConfirmationDialogs()).toEqual([])

@@ -30,6 +30,25 @@ describe('delete confirmation accessibility', () => {
   })
 })
 
+describe('delete confirmation wording', () => {
+  it('puts the name where the page language wants it and never reads it as markup', () => {
+    document.documentElement.lang = 'ko-KR'
+    const button = createDeleteButton('<img src=x onerror=alert(1)>', () => {})
+    document.body.appendChild(button)
+
+    button.click()
+
+    const message = document.querySelector(
+      'dialog.ytr-dialog .ytr-collections__delete-message',
+    )!
+    expect((message.firstChild as Element).tagName).toBe('STRONG')
+    expect(message.querySelector('img')).toBeNull()
+    expect(message.textContent).toBe(
+      '<img src=x onerror=alert(1)> 컬렉션을 삭제하시겠습니까? 이 작업은 취소할 수 없습니다.',
+    )
+  })
+})
+
 describe('delete confirmation and the abort signal', () => {
   it('does not open once the signal is aborted', () => {
     const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal')

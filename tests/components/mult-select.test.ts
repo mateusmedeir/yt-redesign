@@ -225,6 +225,19 @@ describe('mult-select', () => {
     ).toEqual(['', ''])
   })
 
+  it('words the remove buttons and the empty row in the page language', () => {
+    document.documentElement.lang = 'de-DE'
+
+    const wrapper = mountMultSelect([option('Alpha', true)])
+
+    expect([
+      wrapper
+        .querySelector('.ytr-mult-select__selected-option-remove')!
+        .getAttribute('aria-label'),
+      wrapper.querySelector('.ytr-mult-select__empty')!.textContent,
+    ]).toEqual(['Alpha entfernen', 'Keine Ergebnisse gefunden.'])
+  })
+
   it('draws the chip remove icon in the colour that contrasts with the chip', () => {
     const wrapper = mountMultSelect([option('Alpha', true)])
 

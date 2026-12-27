@@ -1,3 +1,4 @@
+import { translate } from '../../i18n'
 import { icons } from '../../utils/assets'
 import { createHtmlElement } from '../../utils/dom'
 import { createDomId } from '../../utils/dom-id'
@@ -25,8 +26,8 @@ function createDialogHeader(
 
   const dialogCloseButton = createButton({
     icon: icons.x(),
-    ariaLabel: 'Close',
-    title: 'Close',
+    ariaLabel: translate('close'),
+    title: translate('close'),
     variant: 'ghost',
     size: 'icon',
     className: 'ytr-dialog__close-button',

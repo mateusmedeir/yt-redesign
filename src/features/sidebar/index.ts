@@ -241,7 +241,7 @@ function buildSubscriptions(
 
   const title =
     q('aside.entryTitle', header, PROBE)?.textContent?.trim() ||
-    'Subscriptions'
+    translate('subscriptions')
 
   const scope = createScope(session.signal)
   const { signal } = scope

@@ -179,6 +179,18 @@ describe('buttons and dialogs', () => {
     expect(autofocused(asked)).toEqual(['Cancel'])
   })
 
+  it('names the close button in the page language', () => {
+    document.documentElement.lang = 'pt-BR'
+
+    const close = createDialog({
+      content: document.createElement('p'),
+    }).querySelector('.ytr-dialog__close-button')!
+
+    expect([close.getAttribute('aria-label'), close.getAttribute('title')]).toEqual(
+      ['Fechar', 'Fechar'],
+    )
+  })
+
   it('sets the form owner and autofocus of a button only when given', () => {
     const plain = createButton({ text: 'Go' })
     const given = createButton({ text: 'Go', form: 'f1', autofocus: true })

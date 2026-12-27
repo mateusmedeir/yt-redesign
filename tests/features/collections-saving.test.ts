@@ -33,7 +33,7 @@ describe('collection names', () => {
       openDialog(
         buttonByText(
           document.querySelector('.ytr-channel-collections__header')!,
-          'Create Collection',
+          'Create collection',
         ),
       ),
     renaming: () => openManageDialog('First'),
@@ -171,6 +171,30 @@ describe('collection names', () => {
     expect(readStoredCollections().Legacy).toEqual(createChannel('Channel B'))
   })
 
+  it('words the dialog and its validation error in the page language', () => {
+    document.documentElement.lang = 'pt-BR'
+    mountChannelsPage()
+    const dialog = openDialog(
+      buttonByText(
+        document.querySelector('.ytr-channel-collections__header')!,
+        'Criar coleção',
+      ),
+    )
+
+    typeName(dialog, 'x'.repeat(101))
+    submitForm(dialog)
+
+    expect([
+      dialog.querySelector('.ytr-dialog__title')!.textContent,
+      dialog.querySelector('[data-name="collection-name"] label')?.textContent,
+      readFieldError(dialog, 'collection-name'),
+    ]).toEqual([
+      'Criar coleção',
+      'Nome',
+      'O nome da coleção deve ter no máximo 100 caracteres',
+    ])
+  })
+
   it('saves a collection whose unchanged stored name is longer than 100 characters', () => {
     const legacy = 'x'.repeat(120)
     mountChannelsPage({ [legacy]: createChannel('Channel A') })
@@ -213,7 +237,7 @@ describe('collection names', () => {
     const dialog = openDialog(
       buttonByText(
         document.querySelector('.ytr-channel-collections__header')!,
-        'Create Collection',
+        'Create collection',
       ),
     )
 
@@ -333,7 +357,7 @@ describe('focus after the list is rendered again', () => {
     expect(document.activeElement).toBe(findManageButton(neighbour))
   })
 
-  it('moves to Create Collection when no collection is left', () => {
+  it('moves to Create collection when no collection is left', () => {
     mountChannelsPage({ Only: createChannel('Channel A') })
 
     confirmDeleteIn(openManageDialog('Only'))
@@ -354,7 +378,7 @@ describe('collections whose channels cannot be resolved on the page', () => {
           ? openDialog(
               buttonByText(
                 document.querySelector('.ytr-channel-collections__header')!,
-                'Create Collection',
+                'Create collection',
               ),
             )
           : openManageDialog('First')
@@ -395,7 +419,7 @@ describe('collections whose channels cannot be resolved on the page', () => {
     const dialog = openDialog(
       buttonByText(
         document.querySelector('.ytr-channel-collections__header')!,
-        'Create Collection',
+        'Create collection',
       ),
     )
 
