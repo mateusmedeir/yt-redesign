@@ -1,35 +1,37 @@
-const CATALOG = {
-  en: {
-    moreOptions: 'More options',
-    back: 'Back',
-    stickyOnScroll: 'Sticky on scroll',
-    collections: 'Collections',
-    showCollections: 'Show collections',
-    noCollectionsYet: 'No collections yet',
-    manageCollections: 'Manage collections',
-  },
-  pt: {
-    moreOptions: 'Mais opções',
-    back: 'Voltar',
-    stickyOnScroll: 'Fixar ao rolar',
-    collections: 'Coleções',
-    showCollections: 'Mostrar coleções',
-    noCollectionsYet: 'Nenhuma coleção ainda',
-    manageCollections: 'Gerenciar coleções',
-  },
-} as const
+import en from './locales/en.json'
+import pt from './locales/pt.json'
 
-type Locale = keyof typeof CATALOG
-export type MessageKey = keyof (typeof CATALOG)['en']
+export type MessageKey = keyof typeof en
 
-function isLocale(language: string): language is Locale {
-  return Object.hasOwn(CATALOG, language)
+const CATALOG = new Map<string, Partial<Record<MessageKey, string>>>([
+  ['en', en],
+  ['pt', pt],
+])
+
+const TRADITIONAL_CHINESE_PARTS = new Set(['hant', 'tw', 'hk', 'mo'])
+
+function candidateTags(parts: string[]): string[] {
+  if (parts[0] === 'zh') {
+    const isTraditional =
+      !parts.includes('hans') && parts.some((part) => TRADITIONAL_CHINESE_PARTS.has(part))
+    return [isTraditional ? 'zh-tw' : 'zh-cn']
+  }
+  return [parts.join('-'), parts[0]!]
 }
 
 export function translate(
   key: MessageKey,
   pageLanguage = document.documentElement.lang,
 ): string {
-  const language = pageLanguage.split('-')[0]!.toLowerCase()
-  return CATALOG[isLocale(language) ? language : 'en'][key]
+  const parts = pageLanguage
+    .trim()
+    .replaceAll('_', '-')
+    .toLowerCase()
+    .split('-')
+    .filter(Boolean)
+  for (const tag of parts.length > 0 ? candidateTags(parts) : []) {
+    const message = CATALOG.get(tag)?.[key]
+    if (message) return message
+  }
+  return en[key]
 }
