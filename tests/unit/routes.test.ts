@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
+import { features } from '../../src/features/registry'
 import {
   isChannelPath,
+  type PageRoute,
   isWatchPage,
   resolveRouteFromPageType,
   resolveRouteFromUrl,
@@ -91,6 +93,28 @@ describe('resolveRouteFromUrl', () => {
   ])('ignores what the query string contains: %s', (url) => {
     expect(resolveRouteFromUrl(url)).not.toBe('watch')
     expect(resolveRouteFromUrl(url)).not.toBe('subscriptions')
+  })
+})
+
+describe('every page route', () => {
+  const URLS: Record<PageRoute, string> = {
+    results: 'https://www.youtube.com/results?search_query=a',
+    watch: 'https://www.youtube.com/watch?v=a',
+    subscriptions: 'https://www.youtube.com/feed/subscriptions',
+    collections: 'https://www.youtube.com/feed/channels',
+    channel: 'https://www.youtube.com/@YouTube',
+  }
+
+  it.each(Object.entries(URLS))('is resolved from a URL: %s', (route, url) => {
+    expect(resolveRouteFromUrl(url)).toBe(route)
+  })
+
+  it('only has features on routes a URL resolves to', () => {
+    const mounted = new Set(
+      features.flatMap(({ routes }) => (routes === 'all' ? [] : routes)),
+    )
+
+    expect([...mounted].filter((route) => !(route in URLS))).toEqual([])
   })
 })
 
