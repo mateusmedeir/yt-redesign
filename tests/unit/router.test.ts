@@ -432,6 +432,21 @@ describe('router', () => {
         expect(mounts).toEqual(['channel:channel'])
       })
 
+      it('takes the same page when YouTube hides it and shows it again for another channel', async () => {
+        render(HIDDEN_HOME + CHANNEL)
+        start('/@A')
+        mounts = []
+
+        navigate('/mkbhd')
+        channelPage().setAttribute('hidden', '')
+        await flushMutations()
+        expect(mounts).toEqual([])
+        channelPage().removeAttribute('hidden')
+        await flushMutations()
+
+        expect(mounts).toEqual(['channel:channel'])
+      })
+
       it('takes the same page once it is the only one shown', async () => {
         render(HIDDEN_HOME + CHANNEL)
         start('/@A')

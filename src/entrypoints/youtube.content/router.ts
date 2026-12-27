@@ -203,7 +203,9 @@ export function startRouter(
   ): Element | undefined {
     const shown = qAll('channel.browse', pageManager, PROBE)
     const fresh = shown.find((page) => page !== stalePage)
-    if (fresh || !stalePage || !allowsStalePage) return fresh
+    if (fresh || !stalePage || !allowsStalePage || !shown.includes(stalePage)) {
+      return fresh
+    }
 
     const isOnlyPageShown = Array.from(pageManager.children).every(
       (page) => page === stalePage || page.hasAttribute('hidden'),
@@ -215,7 +217,7 @@ export function startRouter(
     currentScope: Scope,
     leftChannelPage: Element | null,
   ): void {
-    let stalePage = leftChannelPage
+    const stalePage = leftChannelPage
     let isFirstCheck = true
     retryOnPageChanges(() => {
       const allowsStalePage = !isFirstCheck
@@ -223,9 +225,6 @@ export function startRouter(
       if (routeScope !== currentScope || activeRoute !== 'other') return true
       const pageManager = q('router.pageManager', document, PROBE)
       if (!pageManager) return false
-      if (stalePage && (!stalePage.isConnected || stalePage.hasAttribute('hidden'))) {
-        stalePage = null
-      }
       if (!findShownChannelPage(pageManager, stalePage, allowsStalePage)) {
         return false
       }
