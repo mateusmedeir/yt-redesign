@@ -4,7 +4,7 @@ import {
   createIconImage,
   setTextContent,
 } from '../../utils/dom'
-import { queryHook, removeHooks, setHook } from '../../utils/hooks'
+import { queryHook, removeHook, removeHooksWithin, setHook } from '../../utils/hooks'
 import {
   hasAddedNodes,
   observeAncestors,
@@ -93,7 +93,7 @@ function syncStats(
 ): void {
   if (!stats) {
     block.root.remove()
-    infoText.removeAttribute(HOOKS.infoText)
+    removeHook(infoText, HOOKS.infoText)
     return
   }
 
@@ -133,8 +133,8 @@ function syncButtons({ actions }: Anchors): void {
 }
 
 function removeAnchorHooks({ actions, infoText }: Anchors): void {
-  infoText.removeAttribute(HOOKS.infoText)
-  removeHooks(actions, HOOKS)
+  removeHook(infoText, HOOKS.infoText)
+  removeHooksWithin(actions, HOOKS)
 }
 
 function observeReplacements(

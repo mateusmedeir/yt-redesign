@@ -1,7 +1,7 @@
 import { translate, type MessageKey } from '../../i18n'
 import { icons } from '../../utils/assets'
 import { createHtmlElement, removeStyleProperty } from '../../utils/dom'
-import { type HookAttribute, setHook } from '../../utils/hooks'
+import { type HookAttribute, removeHook, setHook } from '../../utils/hooks'
 import { PROBE, q, qAll } from '../../youtube/selectors'
 import {
   BACK_ROW,
@@ -84,7 +84,7 @@ export function setIcon(element: HTMLElement, icon: () => string): void {
 }
 
 function removeIcon(element: HTMLElement): void {
-  element.removeAttribute(ICON)
+  removeHook(element, ICON)
   removeStyleProperty(element, ICON_URL)
 }
 
@@ -159,11 +159,11 @@ export function setRowHidden(row: HTMLElement, hidden: boolean): void {
 }
 
 export function restoreNativeRows(list: Element): void {
-  list.removeAttribute(LIST)
+  removeHook(list, LIST)
   findNativeRows(list)
     .filter((row) => row.hasAttribute(GROUP))
     .forEach((row) => {
-      row.removeAttribute(GROUP)
+      removeHook(row, GROUP)
       removeStyleProperty(row, 'order')
       setRowHidden(row, false)
       const iconCell = q<HTMLElement>('player.settingsMenuIcon', row, PROBE)

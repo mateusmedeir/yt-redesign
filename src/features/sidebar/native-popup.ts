@@ -1,4 +1,4 @@
-import { type HookAttribute, removeHooks, setHook } from '../../utils/hooks'
+import { type HookAttribute, removeHooksWithin, setHook } from '../../utils/hooks'
 import { observeMutations } from '../../utils/observe'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q, qAll, type SelectorKey } from '../../youtube/selectors'
@@ -68,7 +68,7 @@ function hookPopup(popup: Element): void {
 }
 
 function unhookPopup(popup: Element): void {
-  removeHooks(popup, POPUP_HOOKS)
+  removeHooksWithin(popup, POPUP_HOOKS)
 }
 
 export function watchRailPopups(

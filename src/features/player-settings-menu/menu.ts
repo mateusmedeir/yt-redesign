@@ -1,6 +1,6 @@
 import { icons } from '../../utils/assets'
 import { removeStyleProperty } from '../../utils/dom'
-import { setHook } from '../../utils/hooks'
+import { removeHook, setHook } from '../../utils/hooks'
 import { observeMutations } from '../../utils/observe'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q } from '../../youtube/selectors'
@@ -56,7 +56,7 @@ export function mountSettingsMenu(
 
   function degrade(container: Element): void {
     restoreNativeRows(container)
-    menu?.removeAttribute(VIEW)
+    removeHook(menu, VIEW)
     rows.more.remove()
     rows.back.remove()
     rows.divider.remove()
@@ -161,7 +161,7 @@ export function mountSettingsMenu(
   function releaseMenu(): void {
     menuScope?.dispose()
     menuScope = null
-    menu?.removeAttribute(VIEW)
+    removeHook(menu, VIEW)
     if (menu) removeStyleProperty(menu, CHEVRON_URL)
     list = null
     opener = null

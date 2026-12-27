@@ -1,4 +1,4 @@
-import { type HookAttribute, removeHooks, setHook } from '../../utils/hooks'
+import { type HookAttribute, removeHooksWithin, setHook } from '../../utils/hooks'
 import { PROBE, q, qAll, type SelectorKey } from '../../youtube/selectors'
 
 const SINGLE_SECTION_HOOKS = {
@@ -53,7 +53,7 @@ function resolveCollapsible(collapsible: Element) {
 }
 
 function clearCollapsible(collapsible: Element): void {
-  removeHooks(collapsible, SINGLE_SECTION_HOOKS)
+  removeHooksWithin(collapsible, SINGLE_SECTION_HOOKS)
 }
 
 export function hookSingleSectionSidebar(container: Element): void {
@@ -83,7 +83,7 @@ export function hookSingleSectionSidebar(container: Element): void {
 }
 
 export function unhookSingleSectionSidebar(container: Element): void {
-  removeHooks(container, SINGLE_SECTION_HOOKS)
+  removeHooksWithin(container, SINGLE_SECTION_HOOKS)
 }
 
 export function hookRailMiniGuide(miniGuide: Element): void {
@@ -107,5 +107,5 @@ export function hookRailMiniGuide(miniGuide: Element): void {
 }
 
 export function unhookRailMiniGuide(miniGuide: Element): void {
-  removeHooks(miniGuide, RAIL_MINI_GUIDE_HOOKS)
+  removeHooksWithin(miniGuide, RAIL_MINI_GUIDE_HOOKS)
 }
