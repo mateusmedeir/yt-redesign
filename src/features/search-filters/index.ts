@@ -9,6 +9,8 @@ import {
   setSelectedFiltersFromUrl,
 } from './filters'
 
+const UPLOAD_DATE_COMPATIBLE_TYPES = new Set(['AB', 'AE'])
+
 function createFilters(signal: AbortSignal): boolean {
   if (signal.aborted) return false
 
@@ -20,7 +22,7 @@ function createFilters(signal: AbortSignal): boolean {
   if (searchContainer) {
     if (setSelectedFiltersFromUrl()) {
       resultsFilters.type.options.forEach((option) => {
-        if (option.label != 'Video' && option.label != 'Movie') {
+        if (!UPLOAD_DATE_COMPATIBLE_TYPES.has(option.value)) {
           // TODO(phase-3): never reset; the module is rebuilt then.
           option.disabled = true
         }

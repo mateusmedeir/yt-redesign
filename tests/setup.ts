@@ -15,6 +15,7 @@ beforeEach(() => {
   history.replaceState({}, '', '/')
   document.head.innerHTML = ''
   document.body.innerHTML = ''
+  document.documentElement.removeAttribute('lang')
   localStorage.clear()
 })
 
