@@ -5,7 +5,7 @@ import { updateEndpointsState } from '../../src/features/sidebar/endpoint'
 import { takeCollectionsPageHandoff } from '../../src/storage/handoff'
 import { pageState } from '../../src/utils/page-state'
 import { cloneWithoutHooks, collectHookNames } from '../hooks'
-import { loadPage, parseFixture } from '../page'
+import { $, loadPage, parseFixture } from '../page'
 import { WAIT } from '../wait'
 
 const MINI_GUIDE = parseFixture('home/2026-12-26-mini-guide-logged-in.html')
@@ -15,8 +15,6 @@ const NATIVE_POPUP = parseFixture(
 const SIGNED_OUT = parseFixture('home/2026-12-26-logged-out.html')
 const CLASSIC = parseFixture('home/2026-11-28-logged-in.html')
 
-const $ = <E extends HTMLElement = HTMLElement>(selector: string) =>
-  document.querySelector<E>(selector)!
 const entries = () => Array.from(document.querySelectorAll('#items > *'))
 const ours = () => document.querySelectorAll('[data-ytr-mini-collections]')
 const railLink = () => $<HTMLAnchorElement>('[data-ytr-mini-collections] a')
