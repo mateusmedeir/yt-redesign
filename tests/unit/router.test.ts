@@ -432,6 +432,24 @@ describe('router', () => {
         expect(mounts).toEqual(['channel:channel'])
       })
 
+      it('does not wait for a channel page that was hidden before Home appeared', async () => {
+        render(CHANNEL)
+        start('/@A')
+        mounts = []
+
+        navigate('/')
+        channelPage().setAttribute('hidden', '')
+        await flushMutations()
+        $('#page-manager').insertAdjacentHTML('beforeend', HIDDEN_HOME)
+        await flushMutations()
+        homePage().removeAttribute('hidden')
+        await flushMutations()
+        channelPage().removeAttribute('hidden')
+        await flushMutations()
+
+        expect(mounts).toEqual([])
+      })
+
       it('takes the same page when YouTube hides it and shows it again for another channel', async () => {
         render(HIDDEN_HOME + CHANNEL)
         start('/@A')
@@ -679,6 +697,21 @@ describe('router', () => {
 
       expect(mounts).toEqual(expected)
     })
+  })
+
+  it('stops watching the anchors once the late #page-manager is handed over', async () => {
+    document.body.innerHTML = '<ytd-app><div id="content"></div></ytd-app>'
+    start('/watch?v=a')
+    $('#content').insertAdjacentHTML('beforeend', '<div id="page-manager"></div>')
+    await flushMutations()
+    render(WATCH)
+    await flushMutations()
+    const navigationsBefore = globalNavigations
+
+    $('#content').append(document.createElement('div'))
+    await flushMutations()
+
+    expect(globalNavigations).toBe(navigationsBefore)
   })
 
   describe('observers', () => {
