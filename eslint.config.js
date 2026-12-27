@@ -4,6 +4,18 @@ import tseslint from 'typescript-eslint'
 
 import noExternalUrl from './eslint-rules/no-external-url.js'
 import noRawDomQuery from './eslint-rules/no-raw-dom-query.js'
+import noRawMutationObserver from './eslint-rules/no-raw-mutation-observer.js'
+import noRawYtrHook from './eslint-rules/no-raw-ytr-hook.js'
+
+const ytr = {
+  rules: {
+    'no-raw-dom-query': noRawDomQuery,
+    'no-raw-mutation-observer': noRawMutationObserver,
+    'no-raw-ytr-hook': noRawYtrHook,
+  },
+}
+
+const SOURCE_FILES = 'src/**/*.{ts,mts,cts,js,mjs,cjs}'
 
 // Network gate: the extension makes no request unless the user turns it on, and
 // only src/remote/ may use the network. It reads the syntax tree, so a URL that
@@ -104,11 +116,76 @@ export default defineConfig(
       'src/features/**/*.{ts,mts,cts,js,mjs,cjs}',
       'src/entrypoints/**/*.{ts,mts,cts,js,mjs,cjs}',
     ],
-    plugins: {
-      ytr: {
-        rules: { 'no-raw-dom-query': noRawDomQuery },
-      },
-    },
+    plugins: { ytr },
     rules: { 'ytr/no-raw-dom-query': 'error' },
+  },
+  {
+    files: [SOURCE_FILES],
+    ignores: ['src/utils/observe.ts'],
+    linterOptions: { noInlineConfig: true },
+    plugins: { ytr },
+    rules: {
+      'ytr/no-raw-mutation-observer': [
+        'error',
+        {
+          helper: 'observe',
+          allow: {
+            'src/entrypoints/youtube.content/router.ts': {
+              count: 1,
+              reason:
+                'legacy router with its own stop() lifecycle, replaced in Phase 3',
+            },
+            'src/features/header/index.ts': {
+              count: 1,
+              reason:
+                'keepInSync: one observer attached incrementally to several masthead anchors',
+            },
+            'src/features/watch-menu/index.ts': {
+              count: 1,
+              reason:
+                'countLabelObserver: re-targeted with disconnect() and observe() when YouTube swaps #view-count',
+            },
+            'src/features/sidebar/native-popup.ts': {
+              count: 2,
+              reason:
+                'per-dropdown observer pair held in a Map and disconnected one by one',
+            },
+          },
+        },
+      ],
+    },
+  },
+  {
+    files: [SOURCE_FILES],
+    ignores: ['src/utils/hooks.ts', 'src/utils/scope.ts'],
+    linterOptions: { noInlineConfig: true },
+    plugins: { ytr },
+    rules: { 'ytr/no-raw-ytr-hook': 'error' },
+  },
+  {
+    files: ['tests/**/*.ts'],
+    ignores: ['tests/wait.ts'],
+    linterOptions: { noInlineConfig: true },
+    plugins: { ytr },
+    rules: {
+      'ytr/no-raw-mutation-observer': [
+        'error',
+        {
+          helper: 'wait',
+          allow: {
+            'tests/unit/observe.test.ts': {
+              count: 3,
+              reason:
+                'passes a real MutationObserver to observeAncestors and hasAddedNodes',
+            },
+            'tests/unit/dom.test.ts': {
+              count: 1,
+              reason:
+                'uses takeRecords() synchronously, which async tests/wait.ts cannot express',
+            },
+          },
+        },
+      ],
+    },
   },
 )
