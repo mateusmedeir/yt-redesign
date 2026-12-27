@@ -15,15 +15,17 @@ const NATIVE_POPUP = parseFixture(
 const SIGNED_OUT = parseFixture('home/2026-12-26-logged-out.html')
 const CLASSIC = parseFixture('home/2026-11-28-logged-in.html')
 
+const hasPopupHooks = (popup: Element) =>
+  collectHookNames('data-ytr-rail-popup-sheet', popup).length > 0
 const entries = () => Array.from(document.querySelectorAll('#items > *'))
-const ours = () => document.querySelectorAll('[data-ytr-mini-collections]')
-const railLink = () => $<HTMLAnchorElement>('[data-ytr-mini-collections] a')
+const ours = () => document.querySelectorAll('.ytr-mini-guide-entry')
+const railLink = () => $<HTMLAnchorElement>('.ytr-mini-guide-entry a')
 const panel = () => $('.ytr-flyout')
 const rows = () =>
   Array.from(panel().querySelectorAll<HTMLAnchorElement>('[role="menuitem"]'))
 const labels = () =>
   entries().map((entry) =>
-    entry.hasAttribute('data-ytr-mini-collections')
+    entry.classList.contains('ytr-mini-guide-entry')
       ? 'Collections'
       : entry.querySelector('a')!.getAttribute('aria-label'),
   )
@@ -87,7 +89,7 @@ describe('mini guide Collections entry', () => {
     mount()
     expect(ours()).toHaveLength(1)
 
-    $('[data-ytr-mini-collections]').remove()
+    $('.ytr-mini-guide-entry').remove()
 
     await vi.waitFor(() => expect(ours()).toHaveLength(1), WAIT)
     expect(labels().indexOf('Collections')).toBe(3)
@@ -139,7 +141,6 @@ describe('mini guide Collections entry', () => {
     await Promise.resolve()
 
     expect(document.querySelector('.ytr-light')).toBeNull()
-    expect(rail.hasAttribute('data-ytr-rail-mini-guide')).toBe(true)
     expect(collectHookNames('data-ytr-rail-mini-entry', rail)).not.toHaveLength(0)
 
     controller.abort()
@@ -211,7 +212,7 @@ describe('native popups opened from the rail', () => {
     const popup = openNativePopup()
 
     await vi.waitFor(() => expect(popupHooks()).not.toHaveLength(0), WAIT)
-    expect(popup.hasAttribute('data-ytr-rail-popup')).toBe(true)
+    expect(hasPopupHooks(popup)).toBe(true)
     expect(popup.querySelectorAll('[data-ytr-rail-popup-row]')).toHaveLength(8)
 
     popup.setAttribute('aria-hidden', 'true')
@@ -233,7 +234,7 @@ describe('native popups opened from the rail', () => {
 
     popup.setAttribute('aria-hidden', 'true')
     await Promise.resolve()
-    expect(popup.hasAttribute('data-ytr-rail-popup')).toBe(true)
+    expect(hasPopupHooks(popup)).toBe(true)
 
     popup.style.display = 'none'
     await vi.waitFor(() => expect(popupHooks()).toEqual([]), WAIT)
@@ -248,10 +249,10 @@ describe('native popups opened from the rail', () => {
     const second = openNativePopup()
 
     await vi.waitFor(
-      () => expect(second.hasAttribute('data-ytr-rail-popup')).toBe(true),
+      () => expect(hasPopupHooks(second)).toBe(true),
       WAIT,
     )
-    expect(first.hasAttribute('data-ytr-rail-popup')).toBe(false)
+    expect(hasPopupHooks(first)).toBe(false)
   })
 
   it('never watches dropdown attributes together with a subtree', async () => {
@@ -305,13 +306,13 @@ describe('native popups opened from the rail', () => {
     anchored.setAttribute('style', 'left: 880px')
 
     await vi.waitFor(() => expect(popupHooks()).not.toHaveLength(0), WAIT)
-    expect(anchored.hasAttribute('data-ytr-rail-popup')).toBe(true)
+    expect(hasPopupHooks(anchored)).toBe(true)
 
     placePopup(anchored, { left: 880, right: 1100 })
     anchored.setAttribute('style', 'left: 880px; top: 10px')
     await Promise.resolve()
     await Promise.resolve()
-    expect(anchored.hasAttribute('data-ytr-rail-popup')).toBe(true)
+    expect(hasPopupHooks(anchored)).toBe(true)
   })
 
   it('marks only the leading slot of each row, never the trailing new-content slot', async () => {
@@ -385,7 +386,7 @@ describe('mini guide Collections navigation', () => {
     nativeLink.addEventListener('click', (event) => event.preventDefault())
     pageState.url = 'https://www.youtube.com/'
 
-    hover($('[data-ytr-mini-collections]'))
+    hover($('.ytr-mini-guide-entry'))
     expect(rows().map((row) => row.textContent)).toEqual(['Music', 'Gaming'])
     rows()[1]!.click()
 
@@ -404,7 +405,7 @@ describe('mini guide Collections navigation', () => {
 
     pageState.url = 'https://www.youtube.com/feed/subscriptions'
     pageState.lastSelectedCollection = 'Gaming'
-    hover($('[data-ytr-mini-collections]'))
+    hover($('.ytr-mini-guide-entry'))
     updateEndpointsState()
     expect(
       rows().map((row) => row.classList.contains('ytr-endpoint--active')),
@@ -433,7 +434,7 @@ describe('mini guide Collections popup', () => {
     mountApp()
     await mounted()
 
-    hover($('[data-ytr-mini-collections]'))
+    hover($('.ytr-mini-guide-entry'))
 
     expect(panel().hidden).toBe(false)
     expect(panel().querySelector('h2')!.textContent).toBe('Collections')
@@ -452,7 +453,7 @@ describe('mini guide Collections popup', () => {
     document.documentElement.lang = 'pt-BR'
     await mounted()
 
-    hover($('[data-ytr-mini-collections]'))
+    hover($('.ytr-mini-guide-entry'))
 
     expect(panel().querySelector('h2')!.textContent).toBe('Coleções')
     expect(panel().textContent).toContain('Nenhuma coleção ainda')
@@ -474,7 +475,7 @@ describe('mini guide Collections popup', () => {
     storeCollections(['Music'])
     await mounted()
 
-    hover($('[data-ytr-mini-collections]'))
+    hover($('.ytr-mini-guide-entry'))
 
     expect(panel().querySelector<HTMLElement>('.ytr-flyout__empty')!.hidden).toBe(
       true,
@@ -484,7 +485,7 @@ describe('mini guide Collections popup', () => {
   it('rebuilds the list from storage on every open', async () => {
     storeCollections(['Music'])
     await mounted()
-    const entry = $('[data-ytr-mini-collections]')
+    const entry = $('.ytr-mini-guide-entry')
     hover(entry)
     expect(rows()).toHaveLength(1)
     panelClose()
@@ -504,14 +505,14 @@ describe('mini guide Collections popup', () => {
         nativePopup.setAttribute('aria-hidden', 'true')
     })
 
-    hover($('[data-ytr-mini-collections]'))
+    hover($('.ytr-mini-guide-entry'))
 
     expect(nativePopup.getAttribute('aria-hidden')).toBe('true')
   })
 
   it('closes when the pointer or the focus reaches another rail item', async () => {
     await mounted()
-    const entry = $('[data-ytr-mini-collections]')
+    const entry = $('.ytr-mini-guide-entry')
     const subscriptions = $('a[href="/feed/subscriptions"]')
 
     hover(entry)
@@ -531,7 +532,7 @@ describe('mini guide Collections popup', () => {
     ],
   ])('closes at once when %s', async (_, change) => {
     await mounted()
-    hover($('[data-ytr-mini-collections]'))
+    hover($('.ytr-mini-guide-entry'))
 
     change()
 
@@ -543,7 +544,7 @@ describe('mini guide Collections popup', () => {
     drawer.id = 'guide'
     document.body.appendChild(drawer)
     await mounted()
-    hover($('[data-ytr-mini-collections]'))
+    hover($('.ytr-mini-guide-entry'))
 
     drawer.setAttribute('opened', '')
 

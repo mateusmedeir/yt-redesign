@@ -5,7 +5,7 @@ import { notifyRouteRefresh } from '../../utils/page-state'
 
 const TOGGLE_HEADER_CLASS = 'ytr-endpoint--toggle'
 
-export interface CollapsibleOptions {
+interface CollapsibleOptions {
   open?: boolean
   signal?: AbortSignal
   onToggle?: (open: boolean) => void
@@ -80,14 +80,12 @@ export function createCollapsibleButton({
   endpoint,
   icon = null,
   iconActive = null,
-  onClick = null,
   signal,
 }: {
   title: string
   endpoint: string
   icon?: string | null
   iconActive?: string | null
-  onClick?: (() => void) | null
   signal?: AbortSignal
 }): HTMLAnchorElement {
   return createEndpoint(
@@ -95,12 +93,7 @@ export function createCollapsibleButton({
     title,
     icon,
     iconActive,
-    () => {
-      if (onClick) {
-        onClick()
-      }
-      notifyRouteRefresh()
-    },
+    notifyRouteRefresh,
     false,
     signal,
   )

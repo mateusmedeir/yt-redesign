@@ -5,7 +5,6 @@ import collectionsActive from '../assets/icons/collections-a-icon.svg?raw'
 import collections from '../assets/icons/collections-icon.svg?raw'
 import comments from '../assets/icons/comments-icon.svg?raw'
 import deleteIcon from '../assets/icons/delete-icon.svg?raw'
-import exploreActive from '../assets/icons/explore-a-icon.svg?raw'
 import explore from '../assets/icons/explore-icon.svg?raw'
 import settingsAmbient from '../assets/icons/options-ambient-mode.svg?raw'
 import settingsAnnotations from '../assets/icons/options-annotations.svg?raw'
@@ -39,7 +38,6 @@ export const icons = {
   comments: dataUrl(comments),
   delete: dataUrl(deleteIcon),
   explore: dataUrl(explore),
-  exploreActive: dataUrl(exploreActive),
   settingsAmbient: dataUrl(settingsAmbient),
   settingsAnnotations: dataUrl(settingsAnnotations),
   settingsAudioTrack: dataUrl(settingsAudioTrack),

@@ -13,7 +13,7 @@ import {
   MORE_ROW,
 } from './catalog'
 
-export interface SettingsSwitchOptions {
+interface SettingsSwitchOptions {
   hook: HookAttribute
   label: MessageKey
   icon: () => string

@@ -17,7 +17,6 @@ const ICON_FILES: Record<keyof typeof icons, string> = {
   comments: 'comments-icon.svg',
   delete: 'delete-icon.svg',
   explore: 'explore-icon.svg',
-  exploreActive: 'explore-a-icon.svg',
   settingsAmbient: 'options-ambient-mode.svg',
   settingsAnnotations: 'options-annotations.svg',
   settingsAudioTrack: 'options-audio-channel.svg',

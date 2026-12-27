@@ -74,7 +74,6 @@ export const SELECTOR_META = {
   'aside.miniGuideEntry': { routes: ['all'], auth: 'public', required: false, parent: 'aside.miniGuide' },
   'aside.miniGuideEntryFeedback': { routes: ['all'], auth: 'public', required: false, parent: 'aside.miniGuideEntry' },
   'aside.miniGuideEntryRim': { routes: ['all'], auth: 'public', required: false, parent: 'aside.miniGuideEntry' },
-  'aside.expanderLink': { routes: ['all'], auth: 'logged-in', required: false },
   'aside.exploreAnchor': { routes: ['all'], auth: 'public', required: false },
   'aside.moreFromYouTubeAnchor': { routes: ['all'], auth: 'public', required: false },
   'watch.metadata': { routes: ['watch'], auth: 'public', required: true },

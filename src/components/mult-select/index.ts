@@ -13,28 +13,6 @@ export interface MultSelectOption {
   checked?: boolean
 }
 
-export function getMultSelectValue(multSelectWrapper: Element) {
-  const selectedOptions = multSelectWrapper.querySelectorAll(
-    '.ytr-mult-select__option input:checked',
-  )
-
-  const selectedValues = Array.from(selectedOptions).map((option) => {
-    return {
-      // Every option input is created with a value.
-      value: option.getAttribute('value') as string,
-    }
-  })
-  const serializedDefault = multSelectWrapper.getAttribute('data-default-value')
-  const defaultValue: string[] = serializedDefault
-    ? JSON.parse(serializedDefault)
-    : []
-
-  return {
-    value: selectedValues,
-    defaultValue,
-  }
-}
-
 function createSelectedOption(
   optionInput: HTMLInputElement,
   selectedOptions: HTMLElement,
@@ -83,14 +61,7 @@ export function createMultSelect(
     'div',
     'ytr-input-wrapper ytr-mult-select-wrapper',
   )
-  multSelectWrapper.setAttribute('data-type', 'mult-select')
   multSelectWrapper.setAttribute('data-name', name)
-  multSelectWrapper.setAttribute(
-    'data-default-value',
-    JSON.stringify(
-      options.filter((option) => option.checked).map((option) => option.value),
-    ),
-  )
   setHook(multSelectWrapper, RESET_HOOK)
 
   const searchInputId = createDomId(name)
@@ -143,7 +114,6 @@ export function createMultSelect(
     multSelectOptionInput.type = 'checkbox'
     multSelectOptionInput.name = name
     multSelectOptionInput.value = option.value
-    Object.assign(multSelectOptionInput, { 'data-label': option.label })
     multSelectOptionInput.defaultChecked = option.checked || false
     multSelectOption.appendChild(multSelectOptionInput)
 

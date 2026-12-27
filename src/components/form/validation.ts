@@ -12,7 +12,7 @@ import { logger } from '../../utils/logger'
 import { readFieldValue, setFieldError } from './field-errors'
 import { FIELD_CONTROL_HOOK } from './hooks'
 
-export interface FormValidator<Output> {
+interface FormValidator<Output> {
   validate: () => SafeParseResult<Output>
 }
 

@@ -156,9 +156,6 @@ export const SELECTORS = {
     'ytd-mini-guide-entry-renderer yt-light-touch-feedback-shape',
   ],
   'aside.miniGuideEntryRim': ['ytd-mini-guide-entry-renderer #brand-rim'],
-  'aside.expanderLink': [
-    'ytd-guide-collapsible-entry-renderer #expander-item a#endpoint',
-  ],
   'aside.exploreAnchor': [
     'ytd-guide-entry-renderer a#endpoint[href="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ"]',
     'ytd-guide-entry-renderer a#endpoint[href="/channel/UC4R8DWoMoI7CAwX8_LjQHig"]',

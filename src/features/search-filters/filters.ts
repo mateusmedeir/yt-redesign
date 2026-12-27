@@ -4,14 +4,14 @@ interface FilterOption extends SelectOption {
   value2?: string
 }
 
-export interface Filter {
+interface Filter {
   label: string
   name: string
   options: FilterOption[]
   selected: string
 }
 
-export type FilterName = 'type' | 'uploadDate' | 'duration' | 'sortBy'
+type FilterName = 'type' | 'uploadDate' | 'duration' | 'sortBy'
 
 export const resultsFilters: Record<FilterName, Filter> = {
   type: {

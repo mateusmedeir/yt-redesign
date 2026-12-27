@@ -1,11 +1,12 @@
+import * as v from 'valibot'
 import { describe, expect, it, onTestFinished } from 'vitest'
 
 import { createButton } from '../../src/components/button'
 import { createDialog } from '../../src/components/dialog'
 import { createForm } from '../../src/components/form'
+import { readFieldValue } from '../../src/components/form/field-errors'
 import {
   createMultSelect,
-  getMultSelectValue,
   type MultSelectOption,
 } from '../../src/components/mult-select'
 
@@ -71,6 +72,7 @@ describe('mult-select', () => {
     let submitted = false
     const form = createForm({
       fields: [wrapper],
+      schema: v.object({}),
       onSubmit: () => {
         submitted = true
       },
@@ -85,7 +87,7 @@ describe('mult-select', () => {
     remove.click()
 
     expect(remove.type).toBe('button')
-    expect(getMultSelectValue(wrapper).value).toEqual([])
+    expect(readFieldValue(wrapper)).toEqual([])
     expect(submit.disabled).toBe(false)
     expect(submitted).toBe(false)
     expect(dialog.open).toBe(true)
@@ -118,7 +120,7 @@ describe('mult-select', () => {
         )!
         .click()
 
-      expect(getMultSelectValue(wrapper).value).toEqual([])
+      expect(readFieldValue(wrapper)).toEqual([])
       expect(multSelect.getAttribute('active')).toBe('true')
     },
   )
@@ -257,19 +259,6 @@ describe('mult-select', () => {
     },
   )
 
-  it('records only the checked options as default, keeping commas in names', () => {
-    const wrapper = mountMultSelect([
-      option('Earth, Wind & Fire', true),
-      option('Unchecked'),
-      option('Plain', true),
-    ])
-
-    expect(getMultSelectValue(wrapper).defaultValue).toEqual([
-      'Earth, Wind & Fire',
-      'Plain',
-    ])
-  })
-
   it('restores its defaults on a reset event without a form around it', () => {
     const wrapper = mountMultSelect([option('Alpha', true), option('Beta')])
     const search = wrapper.querySelector<HTMLInputElement>(
@@ -285,7 +274,7 @@ describe('mult-select', () => {
     wrapper.dispatchEvent(new Event('reset'))
 
     expect(Array.from(inputs, (input) => input.checked)).toEqual([true, false])
-    expect(getMultSelectValue(wrapper).value).toEqual([{ value: 'Alpha' }])
+    expect(readFieldValue(wrapper)).toEqual(['Alpha'])
     expect(
       wrapper.querySelectorAll('.ytr-mult-select__selected-option'),
     ).toHaveLength(1)

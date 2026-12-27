@@ -33,22 +33,9 @@ html[dark] .ytr-button:where(:not([variant="ghost"])):hover,
   filter: brightness(90%);
 }
 
-.ytr-button[size="small"] {
-  padding: 8px 24px;
-  font-size: 14px;
-}
-
-.ytr-button[size="small"]:has(.ytr-button__icon) {
-  padding: 4px 24px 4px 20px;
-}
-
 .ytr-button[text-size="small"] {
   font-size: 14px;
   font-weight: 400;
-}
-
-.ytr-button[variant="primary"] {
-  background: var(--yt-primary-color);
 }
 
 .ytr-button[variant="accent"] {

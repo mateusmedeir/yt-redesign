@@ -155,7 +155,6 @@ describe('selector map', () => {
         'aside.youLink',
         'aside.reportHistoryLink',
         'aside.collapsibleEntry',
-        'aside.expanderLink',
       ] as SelectorKey[],
     ],
   ])(

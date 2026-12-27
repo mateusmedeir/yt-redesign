@@ -34,7 +34,6 @@ function createTabOptions(): HTMLUListElement {
     tabOptionInput.classList.add('ytr-watch-tabs__input')
     tabOptionInput.name = watchTabs.name
     tabOptionInput.value = option.value
-    Object.assign(tabOptionInput, { 'data-label': option.label })
     tabOptionInput.checked = !!option.activated
     tabOption.appendChild(tabOptionInput)
 
