@@ -1,22 +1,3 @@
-:root {
-  --ytr-flyout-bg: var(--ytr-surface-menu);
-  --ytr-flyout-shadow: 0 4px 32px 0 rgba(0, 0, 0, 0.1);
-  --ytr-flyout-radius: 20px;
-  --ytr-flyout-width: 315px;
-  --ytr-flyout-padding-block: 20px;
-  --ytr-flyout-padding-inline: 24px;
-  --ytr-flyout-offset: 8px;
-  --ytr-flyout-z-index: 2202;
-  --ytr-flyout-row-height: 24px;
-  --ytr-flyout-row-gap: 16px;
-  --ytr-flyout-label-inset: 39px;
-  --ytr-flyout-hover-bleed: 12px;
-  --ytr-flyout-max-height: calc(100vh - 48px);
-  --ytr-flyout-text: var(--yt-white-color);
-  --ytr-flyout-row-hover: rgba(255, 255, 255, 0.1);
-  --ytr-flyout-divider: rgba(255, 255, 255, 0.2);
-}
-
 .ytr-flyout {
   --yt-spec-text-primary: var(--ytr-flyout-text);
 

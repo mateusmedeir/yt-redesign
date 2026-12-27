@@ -7,6 +7,7 @@ const FOX_HOOKS = {
   entryLink: 'data-ytr-fox-entry-link',
   entryContent: 'data-ytr-fox-entry-content',
   entryIcon: 'data-ytr-fox-entry-icon',
+  entryLabel: 'data-ytr-fox-entry-label',
   entryDecoration: 'data-ytr-fox-entry-decoration',
   itemsWrapper: 'data-ytr-native-collapsible-wrapper',
   toggleIcon: 'data-ytr-native-collapsible-toggle-icon',
@@ -39,6 +40,7 @@ function hookEntry(entry: Element): void {
   setHook(q('aside.entryContent', entry, PROBE), FOX_HOOKS.entryContent)
   hookWithin(entry, 'aside.entryIcon', FOX_HOOKS.entryIcon)
   hookWithin(entry, 'aside.entryAvatar', FOX_HOOKS.entryIcon)
+  hookWithin(entry, 'aside.entryLabel', FOX_HOOKS.entryLabel)
   hookWithin(entry, 'aside.entryLayers', FOX_HOOKS.entryDecoration)
   hookWithin(entry, 'aside.entryRim', FOX_HOOKS.entryDecoration)
 }

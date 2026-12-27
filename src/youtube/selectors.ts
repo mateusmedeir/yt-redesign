@@ -35,6 +35,37 @@ export const SELECTORS = {
     'ytd-popup-container tp-yt-iron-dropdown:not([aria-hidden="true"]):has(yt-contextual-sheet-layout)',
     'ytd-popup-container tp-yt-iron-dropdown:not([aria-hidden="true"])',
   ],
+  'aside.miniGuideEntryMenuButton': [
+    'ytd-mini-guide-entry-renderer #ally-menu-button',
+  ],
+  'aside.miniGuidePopupContainer': ['ytd-popup-container'],
+  'aside.miniGuidePopupDropdown': ['ytd-popup-container > tp-yt-iron-dropdown'],
+  'aside.miniGuidePopupContent': [
+    'ytd-popup-container > tp-yt-iron-dropdown > #contentWrapper',
+  ],
+  'aside.miniGuidePopupTitle': [
+    'yt-contextual-sheet-layout yt-panel-header-view-model h2',
+  ],
+  'aside.miniGuidePopupSheet': ['yt-sheet-view-model'],
+  'aside.miniGuidePopupLayout': ['yt-contextual-sheet-layout'],
+  'aside.miniGuidePopupLayoutPart': ['yt-contextual-sheet-layout > div'],
+  'aside.miniGuidePopupHeader': ['yt-panel-header-view-model'],
+  'aside.miniGuidePopupList': ['yt-list-view-model'],
+  'aside.miniGuidePopupRow': ['yt-list-item-view-model'],
+  'aside.miniGuidePopupRowLayout': ['yt-list-item-view-model > div'],
+  'aside.miniGuidePopupRowMain': ['yt-list-item-view-model > div > div'],
+  'aside.miniGuidePopupRowLeading': [
+    'yt-list-item-view-model > div > div > :has(+ [role="menuitem"])',
+    'yt-list-item-view-model .ytListItemViewModelLeading',
+  ],
+  'aside.miniGuidePopupRowTrailing': [
+    'yt-list-item-view-model > div > div > [role="menuitem"] ~ div',
+    'yt-list-item-view-model .ytListItemViewModelTrailing',
+  ],
+  'aside.miniGuidePopupRowLink':['yt-list-item-view-model [role="menuitem"]'],
+  'aside.miniGuidePopupRowText': [
+    'yt-list-item-view-model [role="menuitem"] [role="text"]',
+  ],
   'aside.section': ['ytd-guide-section-renderer'],
   'aside.sectionTitle': [
     'ytd-guide-section-renderer h3:not([hidden]) #guide-section-title',
@@ -102,6 +133,19 @@ export const SELECTORS = {
     'ytd-guide-collapsible-section-entry-renderer #expander-collapser-icon',
   ],
   'aside.entryIcon': ['ytd-guide-entry-renderer yt-icon.guide-icon'],
+  'aside.entryLabel': ['ytd-guide-entry-renderer yt-formatted-string'],
+  'aside.drawerPersistent': [
+    'tp-yt-app-drawer#guide[persistent]',
+    '#content.ytd-app tp-yt-app-drawer[persistent]',
+  ],
+  'aside.drawerCollapsing': [
+    'tp-yt-app-drawer#guide[mini-guide-transition="collapse"]',
+    '#content.ytd-app tp-yt-app-drawer[mini-guide-transition="collapse"]',
+  ],
+  'aside.drawerExpanded': [
+    'tp-yt-app-drawer#guide[opened]',
+    '#content.ytd-app tp-yt-app-drawer[opened]',
+  ],
   'aside.entryAvatar': ['ytd-guide-entry-renderer yt-img-shadow'],
   'aside.collapsibleEntry': ['ytd-guide-collapsible-entry-renderer'],
   'aside.entryContent': ['ytd-guide-entry-renderer > a > tp-yt-paper-item'],

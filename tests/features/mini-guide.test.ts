@@ -159,6 +159,209 @@ describe('mini guide Collections entry', () => {
   })
 })
 
+describe('native popups opened from the rail', () => {
+  const RAIL = { left: 0, right: 72, width: 72 }
+  const popupHooks = () => collectHookNames('data-ytr-rail-popup')
+  const leadingSlots = () =>
+    Array.from(document.querySelectorAll('[data-ytr-rail-popup-row-leading]'))
+
+  function placePopup(
+    popup: HTMLElement,
+    box: { left: number; right?: number },
+  ): void {
+    vi.spyOn(popup, 'getBoundingClientRect').mockReturnValue({
+      left: box.left,
+      right: box.right ?? box.left + 315,
+    } as DOMRect)
+  }
+
+  function openNativePopup(
+    options: { title?: string; left?: number; right?: number } = {},
+  ): HTMLElement {
+    const popup = document
+      .importNode(NATIVE_POPUP, true)
+      .querySelector<HTMLElement>('tp-yt-iron-dropdown')!
+    if (options.title) {
+      popup.querySelector('h2 span')!.textContent = options.title
+    }
+    placePopup(popup, { left: options.left ?? 68, right: options.right })
+    $('ytd-popup-container').appendChild(popup)
+    return popup
+  }
+
+  function swapAvatarsForIcons(popup: HTMLElement): void {
+    popup.querySelectorAll('avatar-view-model').forEach((avatar) => {
+      const icon = document.createElement('yt-icon-shape')
+      icon.appendChild(document.createElement('div'))
+      avatar.replaceWith(icon)
+    })
+    popup
+      .querySelectorAll('.ytListItemViewModelTrailing')
+      .forEach((trailing) => trailing.remove())
+  }
+
+  async function mountedWithPopupContainer(rail: Partial<DOMRect> = RAIL) {
+    document.body.appendChild(document.createElement('ytd-popup-container'))
+    vi.spyOn($('ytd-mini-guide-renderer'), 'getBoundingClientRect').mockReturnValue(
+      rail as DOMRect,
+    )
+    await mounted()
+  }
+
+  it('hooks the popup of a rail entry, drops the hooks when it closes and when aborted', async () => {
+    await mountedWithPopupContainer()
+    const popup = openNativePopup()
+
+    await vi.waitFor(() => expect(popupHooks()).not.toHaveLength(0), WAIT)
+    expect(popup.hasAttribute('data-ytr-rail-popup')).toBe(true)
+    expect(popup.querySelectorAll('[data-ytr-rail-popup-row]')).toHaveLength(8)
+
+    popup.setAttribute('aria-hidden', 'true')
+    popup.style.display = 'none'
+    await vi.waitFor(() => expect(popupHooks()).toEqual([]), WAIT)
+
+    popup.removeAttribute('aria-hidden')
+    popup.style.display = ''
+    await vi.waitFor(() => expect(popupHooks()).not.toHaveLength(0), WAIT)
+    controller.abort()
+
+    expect(popupHooks()).toEqual([])
+  })
+
+  it('keeps the hooks through the close animation until the popup is hidden', async () => {
+    await mountedWithPopupContainer()
+    const popup = openNativePopup()
+    await vi.waitFor(() => expect(popupHooks()).not.toHaveLength(0), WAIT)
+
+    popup.setAttribute('aria-hidden', 'true')
+    await Promise.resolve()
+    expect(popup.hasAttribute('data-ytr-rail-popup')).toBe(true)
+
+    popup.style.display = 'none'
+    await vi.waitFor(() => expect(popupHooks()).toEqual([]), WAIT)
+  })
+
+  it('moves the hooks to the next popup while the previous one is still closing', async () => {
+    await mountedWithPopupContainer()
+    const first = openNativePopup()
+    await vi.waitFor(() => expect(popupHooks()).not.toHaveLength(0), WAIT)
+
+    first.setAttribute('aria-hidden', 'true')
+    const second = openNativePopup()
+
+    await vi.waitFor(
+      () => expect(second.hasAttribute('data-ytr-rail-popup')).toBe(true),
+      WAIT,
+    )
+    expect(first.hasAttribute('data-ytr-rail-popup')).toBe(false)
+  })
+
+  it('never watches dropdown attributes together with a subtree', async () => {
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe')
+    await mountedWithPopupContainer()
+    openNativePopup()
+    await vi.waitFor(() => expect(popupHooks()).not.toHaveLength(0), WAIT)
+
+    const options = observe.mock.calls.map(([, init]) => init ?? {})
+    expect(options.length).toBeGreaterThan(0)
+    options.forEach((init) =>
+      expect(Boolean(init.attributes && init.subtree)).toBe(false),
+    )
+  })
+
+  it('leaves a popup alone when its title is not a rail entry label', async () => {
+    await mountedWithPopupContainer()
+    openNativePopup({ title: 'Save to playlist' })
+    await Promise.resolve()
+
+    expect(popupHooks()).toEqual([])
+  })
+
+  it('leaves a popup alone when it is not anchored on the rail', async () => {
+    await mountedWithPopupContainer()
+    openNativePopup({ left: 560 })
+    await Promise.resolve()
+
+    expect(popupHooks()).toEqual([])
+  })
+
+  it('leaves a popup alone while the rail is not shown', async () => {
+    await mountedWithPopupContainer({ left: 0, right: 0, width: 0 })
+    openNativePopup({ left: 0 })
+    await Promise.resolve()
+
+    expect(popupHooks()).toEqual([])
+  })
+
+  it('anchors on the rail left edge when the rail sits on the right', async () => {
+    const rightRail = { left: 1208, right: 1280, width: 72 }
+    await mountedWithPopupContainer(rightRail)
+    $('ytd-mini-guide-renderer').style.direction = 'rtl'
+
+    openNativePopup({ left: 560, right: 700 })
+    await Promise.resolve()
+    expect(popupHooks()).toEqual([])
+
+    const anchored = openNativePopup({ left: 880, right: 1200 })
+    placePopup(anchored, { left: 880, right: 1210 })
+    anchored.setAttribute('style', 'left: 880px')
+
+    await vi.waitFor(() => expect(popupHooks()).not.toHaveLength(0), WAIT)
+    expect(anchored.hasAttribute('data-ytr-rail-popup')).toBe(true)
+
+    placePopup(anchored, { left: 880, right: 1100 })
+    anchored.setAttribute('style', 'left: 880px; top: 10px')
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(anchored.hasAttribute('data-ytr-rail-popup')).toBe(true)
+  })
+
+  it('marks only the leading slot of each row, never the trailing new-content slot', async () => {
+    await mountedWithPopupContainer()
+    const popup = openNativePopup()
+
+    await vi.waitFor(() => expect(leadingSlots()).toHaveLength(8), WAIT)
+    const trailing = Array.from(
+      popup.querySelectorAll('.ytListItemViewModelTrailing'),
+    )
+    expect(trailing.length).toBeGreaterThan(0)
+    trailing.forEach((slot) =>
+      expect(slot.hasAttribute('data-ytr-rail-popup-row-leading')).toBe(false),
+    )
+    leadingSlots().forEach((slot) =>
+      expect(slot.nextElementSibling?.getAttribute('role')).toBe('menuitem'),
+    )
+    trailing.forEach((slot) =>
+      expect(slot.hasAttribute('data-ytr-rail-popup-row-trailing')).toBe(true),
+    )
+  })
+
+  it('marks the icon of every row in a popup of icon rows', async () => {
+    await mountedWithPopupContainer()
+    const popup = openNativePopup({ title: 'You' })
+    swapAvatarsForIcons(popup)
+
+    await vi.waitFor(() => expect(leadingSlots()).toHaveLength(8), WAIT)
+    leadingSlots().forEach((slot) =>
+      expect(slot.childElementCount).toBe(1),
+    )
+  })
+
+  it('resets the hooks when the dropdown is reused for another popup', async () => {
+    await mountedWithPopupContainer()
+    const popup = openNativePopup()
+    await vi.waitFor(() => expect(popupHooks()).not.toHaveLength(0), WAIT)
+
+    popup.querySelector('h2 span')!.textContent = 'Save to playlist'
+    await vi.waitFor(() => expect(popupHooks()).toEqual([]), WAIT)
+
+    popup.querySelector('h2 span')!.textContent = 'You'
+    swapAvatarsForIcons(popup)
+    await vi.waitFor(() => expect(leadingSlots()).toHaveLength(8), WAIT)
+    expect(popup.querySelectorAll('.ytListItemViewModelTrailing')).toHaveLength(0)
+  })
+})
+
 describe('mini guide Collections navigation', () => {
   beforeEach(mountApp)
 

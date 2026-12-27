@@ -118,6 +118,7 @@ describe('selector map', () => {
 
   const foxOnly: SelectorKey[] = ['aside.foxSections']
   const foxLayers: SelectorKey[] = ['aside.entryLayers']
+  const transientOnly: SelectorKey[] = ['aside.drawerCollapsing']
   const signedInOnly: SelectorKey[] = [
     'aside.collapsibleSection',
     'aside.collapsibleHeader',
@@ -136,7 +137,9 @@ describe('selector map', () => {
     (name, absent) => {
       load(`2026-11-28-${name}`)
 
-      expect(unresolved('aside.')).toEqual(absent)
+      expect(unresolved('aside.').sort()).toEqual(
+        [...absent, ...transientOnly].sort(),
+      )
     },
   )
 
@@ -160,7 +163,9 @@ describe('selector map', () => {
     (name, absent) => {
       load(name)
 
-      expect(unresolved('aside.')).toEqual(absent)
+      expect(unresolved('aside.').sort()).toEqual(
+        [...absent, ...transientOnly].sort(),
+      )
     },
   )
 
@@ -176,14 +181,19 @@ describe('selector map', () => {
   )
 
   it('every aside.miniGuide* key resolves on the mini guide fixtures, except the expected', () => {
+    const popupKeys = (Object.keys(SELECTORS) as SelectorKey[]).filter((key) =>
+      key.startsWith('aside.miniGuidePopup'),
+    )
     load('2026-12-26-mini-guide-logged-in')
     expect(unresolved(MINI_GUIDE_AREA)).toEqual([
       'aside.miniGuideDrawerOpened',
       'aside.miniGuideOpenPopup',
+      ...popupKeys,
     ])
 
     load('2026-12-26-mini-guide-flyout-logged-in')
     expect(q('aside.miniGuideOpenPopup', document, PROBE)).not.toBeNull()
+    expect(unresolved('aside.miniGuidePopup')).toEqual([])
   })
 
   it.each([

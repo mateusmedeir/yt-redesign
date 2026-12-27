@@ -1124,6 +1124,70 @@ describe('sidebar, fox layout', () => {
         )
       })
 
+      it('hooks the entry labels and follows the drawer collapse state', async () => {
+        const drawer = $('tp-yt-app-drawer')
+        drawer.setAttribute('persistent', '')
+        drawer.setAttribute('opened', '')
+        await mounted()
+
+        expect($$('[data-ytr-fox-entry-label]').length).toBeGreaterThan(0)
+        expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(false)
+
+        drawer.removeAttribute('opened')
+        await vi.waitFor(
+          () =>
+            expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(true),
+          WAIT,
+        )
+
+        drawer.setAttribute('opened', '')
+        await vi.waitFor(
+          () =>
+            expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(false),
+          WAIT,
+        )
+
+        drawer.removeAttribute('opened')
+        await vi.waitFor(
+          () =>
+            expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(true),
+          WAIT,
+        )
+        controller.abort()
+        expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(false)
+      })
+
+      it('marks the drawer collapsed as soon as YouTube starts collapsing it', async () => {
+        const drawer = $('tp-yt-app-drawer')
+        drawer.setAttribute('persistent', '')
+        drawer.setAttribute('opened', '')
+        await mounted()
+
+        drawer.setAttribute('mini-guide-transition', 'collapse')
+        await vi.waitFor(
+          () =>
+            expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(true),
+          WAIT,
+        )
+        expect(drawer.hasAttribute('opened')).toBe(true)
+
+        drawer.setAttribute('mini-guide-transition', 'expand')
+        await vi.waitFor(
+          () =>
+            expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(false),
+          WAIT,
+        )
+      })
+
+      it('does not mark an overlay drawer as collapsed when it is closed', async () => {
+        const drawer = $('tp-yt-app-drawer')
+        drawer.removeAttribute('persistent')
+        drawer.removeAttribute('opened')
+        await mounted()
+
+        expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(false)
+      })
+
       it('leaves the native toggle and link to YouTube', async () => {
         await mounted()
         const toggle = $('[data-ytr-native-collapsible-toggle]')

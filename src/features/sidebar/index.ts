@@ -35,6 +35,7 @@ import {
   updateEndpointsState,
 } from './endpoint'
 import { openCollectionsTab } from './handoff'
+import { watchGuideCollapse } from './guide-state'
 import { hookFoxSidebar, unhookFoxSidebar } from './native-hooks'
 import { mountMiniGuide } from './mini-guide'
 
@@ -498,6 +499,7 @@ function mountSidebar({ signal }: FeatureContext): boolean {
 
   current?.dispose()
   current = createSession(drawer, signal)
+  watchGuideCollapse(drawer, current.signal)
   start(current).catch((error: unknown) => {
     logger.warn('sidebar: not mounted', error)
   })

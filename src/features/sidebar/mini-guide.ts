@@ -9,6 +9,7 @@ import { insertAsideCollectionsContent } from './collections-list'
 import { createEndpoint, isPlainLeftClick, updateEndpointsState } from './endpoint'
 import { openCollectionsTab } from './handoff'
 import { hookFoxMiniGuide, unhookFoxMiniGuide } from './native-hooks'
+import { watchRailPopups } from './native-popup'
 
 const MASTHEAD_GAP_PX = 8
 
@@ -28,6 +29,7 @@ interface MiniSession extends Scope {
   mountSignal: AbortSignal
   entry: Entry | null
   hooks: Scope | null
+  popups: Scope | null
 }
 
 let current: MiniSession | null = null
@@ -192,8 +194,11 @@ function syncRailHooks(session: MiniSession): void {
   if (!matches('aside.miniGuideFox', miniGuide)) {
     session.hooks?.dispose()
     session.hooks = null
+    session.popups?.dispose()
+    session.popups = null
     return
   }
+  session.popups ??= watchRailPopups(miniGuide, session.signal)
   if (!session.hooks) {
     session.hooks = createScope(session.signal)
     session.hooks.cleanups.push(() => unhookFoxMiniGuide(miniGuide))
@@ -230,6 +235,7 @@ function createSession(miniGuide: Element, mountSignal: AbortSignal): MiniSessio
     mountSignal,
     entry: null,
     hooks: null,
+    popups: null,
   }
 }
 
