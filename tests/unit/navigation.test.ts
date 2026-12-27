@@ -292,7 +292,7 @@ describe('observeNavigation', () => {
     ])
   })
 
-  it.each(['yt-navigate-finish', 'yt-page-data-updated', 'popstate'])(
+  it.each(['yt-navigate-finish', 'yt-page-data-updated'])(
     'emits the current page on %s',
     (type) => {
       observe()
@@ -307,6 +307,15 @@ describe('observeNavigation', () => {
       })
     },
   )
+
+  it('waits for yt-navigate-finish instead of answering popstate', () => {
+    observe()
+    history.pushState({}, '', '/watch?v=b')
+
+    dispatch('popstate')
+
+    expect(events).toHaveLength(1)
+  })
 
   it('takes a channel from the page type when the URL is not a known path', () => {
     observe()
@@ -385,7 +394,6 @@ describe('observeNavigation', () => {
     stop()
 
     dispatch('yt-navigate-finish')
-    dispatch('popstate')
     notifyRouteRefresh()
     await flushRouteRefreshes()
 

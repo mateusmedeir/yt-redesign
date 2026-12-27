@@ -5,7 +5,7 @@ import { pageState } from '../../utils/page-state'
 import { createScope, type Scope } from '../../utils/scope'
 import { type NavigationEvent, observeNavigation } from '../../youtube/navigation'
 import type { PageRoute, Route } from '../../youtube/routes'
-import { PROBE, q, type SelectorKey } from '../../youtube/selectors'
+import { PROBE, q, qAll, type SelectorKey } from '../../youtube/selectors'
 
 const PAGE_CONTAINERS: Readonly<Record<PageRoute, SelectorKey>> = {
   results: 'router.resultsPage',
@@ -168,6 +168,7 @@ export function startRouter(
       const container =
         pageManager && q(PAGE_CONTAINERS[route], pageManager, PROBE)
       if (!container) return false
+      if (route === 'channel') mountedChannelPage = container
       if (mountPending()) return true
 
       observeUntil(
@@ -184,21 +185,46 @@ export function startRouter(
   let activeRoute: Route | null = null
   let routeScope: Scope | null = null
   let clearsSelectedCollection = true
+  let mountedChannelPage: Element | null = null
 
   function promoteToChannel(currentScope: Scope): void {
     activeRoute = 'channel'
     mountRoute('channel', currentScope, clearsSelectedCollection)
   }
 
-  function watchForChannel(currentScope: Scope, cameFromChannel: boolean): void {
+  function findShownChannelPage(
+    pageManager: Element,
+    stalePage: Element | null,
+    allowsStalePage: boolean,
+  ): Element | undefined {
+    const shown = qAll('channel.browse', pageManager, PROBE)
+    const fresh = shown.find((page) => page !== stalePage)
+    if (fresh || !stalePage || !allowsStalePage) return fresh
+
+    const isOnlyPageShown = Array.from(pageManager.children).every(
+      (page) => page === stalePage || page.hasAttribute('hidden'),
+    )
+    return isOnlyPageShown ? stalePage : undefined
+  }
+
+  function watchForChannel(
+    currentScope: Scope,
+    leftChannelPage: Element | null,
+  ): void {
+    let stalePage = leftChannelPage
     let isFirstCheck = true
     retryOnPageChanges(() => {
-      const skipStalePage = isFirstCheck && cameFromChannel
+      const allowsStalePage = !isFirstCheck
       isFirstCheck = false
       if (routeScope !== currentScope || activeRoute !== 'other') return true
-      if (skipStalePage) return false
       const pageManager = q('router.pageManager', document, PROBE)
-      if (!pageManager || !q('channel.browse', pageManager, PROBE)) return false
+      if (!pageManager) return false
+      if (stalePage && (!stalePage.isConnected || stalePage.hasAttribute('hidden'))) {
+        stalePage = null
+      }
+      if (!findShownChannelPage(pageManager, stalePage, allowsStalePage)) {
+        return false
+      }
       promoteToChannel(currentScope)
       return true
     }, currentScope.signal)
@@ -216,7 +242,8 @@ export function startRouter(
       return
     }
 
-    const cameFromChannel = activeRoute === 'channel'
+    const leftChannelPage =
+      activeRoute === 'channel' && !event.isRefresh ? mountedChannelPage : null
     routeScope?.dispose()
     const currentScope = createScope(scope.signal)
     routeScope = currentScope
@@ -226,7 +253,7 @@ export function startRouter(
 
     if (event.route === 'other') {
       handlePage(clearsSelectedCollection)
-      watchForChannel(currentScope, cameFromChannel)
+      watchForChannel(currentScope, leftChannelPage)
     } else {
       mountRoute(event.route, currentScope, clearsSelectedCollection)
     }

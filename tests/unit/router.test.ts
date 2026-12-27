@@ -387,6 +387,93 @@ describe('router', () => {
       expect(mounts).toEqual([])
     })
 
+    describe('leaving a channel page that YouTube still shows', () => {
+      const HIDDEN_HOME = '<ytd-browse page-subtype="home" hidden></ytd-browse>'
+      const channelPage = () => $('ytd-browse[page-subtype="channels"]')
+      const homePage = () => $('ytd-browse[page-subtype="home"]')
+
+      it('does not take it when Home is shown before it is hidden', async () => {
+        render(HIDDEN_HOME + CHANNEL)
+        start('/@YouTube')
+        mounts = []
+
+        navigate('/')
+        homePage().removeAttribute('hidden')
+        await flushMutations()
+        channelPage().setAttribute('hidden', '')
+        await flushMutations()
+
+        expect(mounts).toEqual([])
+      })
+
+      it('does not take it when it is hidden before Home is shown', async () => {
+        render(HIDDEN_HOME + CHANNEL)
+        start('/@YouTube')
+        mounts = []
+
+        navigate('/')
+        channelPage().setAttribute('hidden', '')
+        await flushMutations()
+        homePage().removeAttribute('hidden')
+        await flushMutations()
+
+        expect(mounts).toEqual([])
+      })
+
+      it('takes the page of another channel created next to it', async () => {
+        render(CHANNEL)
+        start('/@A')
+        mounts = []
+
+        navigate('/mkbhd')
+        expect(mounts).toEqual([])
+        await renderLater(CHANNEL + CHANNEL)
+
+        expect(mounts).toEqual(['channel:channel'])
+      })
+
+      it('takes the same page once it is the only one shown', async () => {
+        render(HIDDEN_HOME + CHANNEL)
+        start('/@A')
+        mounts = []
+
+        navigate('/mkbhd')
+        expect(mounts).toEqual([])
+        const spare = document.createElement('div')
+        spare.setAttribute('hidden', '')
+        $('#page-manager').append(spare)
+        await flushMutations()
+
+        expect(mounts).toEqual(['channel:channel'])
+      })
+
+      it('mounts a refreshed channel under an unknown path at once', async () => {
+        render(HIDDEN_HOME + CHANNEL)
+        start('/')
+        navigate('/mkbhd', { pageType: 'channel' })
+        mounts = []
+
+        notifyRouteRefresh()
+        await flushRouteRefreshes()
+
+        expect(mounts).toEqual(['channel:channel'])
+      })
+    })
+
+    it.each([
+      ['going from one channel to another', ['/@A', '/@B']],
+      ['going back and forward between channels', ['/@A', '/@B', '/@A', '/@B']],
+    ])('mounts the channel again when %s', (_title, paths) => {
+      render(CHANNEL)
+      start(paths[0]!)
+
+      paths.slice(1).forEach((path) => navigate(path))
+
+      expect(mounts).toEqual(paths.map(() => 'channel:channel'))
+      expect(signals['channel']!.slice(0, -1).every((s) => s.aborted)).toBe(true)
+      expect(signals['channel']!.at(-1)!.aborted).toBe(false)
+    })
+
     it('stops waiting for a channel once the user leaves', async () => {
       render(HOME + HIDDEN_CHANNEL + WATCH)
       start('/')

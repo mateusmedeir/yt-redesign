@@ -125,7 +125,6 @@ export function observeNavigation(
       options,
     )
   }
-  window.addEventListener('popstate', () => onNavigate(describeCurrentPage()), options)
 
   const refresh = () => onNavigate(describeCurrentPage(undefined, true))
   refreshListeners.add(refresh)
