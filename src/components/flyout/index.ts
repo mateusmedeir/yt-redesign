@@ -185,10 +185,8 @@ export function createFlyout(options: FlyoutOptions): FlyoutController {
         close()
         if (trigger) {
           trigger.focus()
-        } else if (event.shiftKey) {
-          event.preventDefault()
-          firstFocusable().focus()
         } else {
+          if (event.shiftKey) event.preventDefault()
           firstFocusable().focus()
         }
         return
