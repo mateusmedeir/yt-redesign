@@ -57,8 +57,22 @@ function find(thread: Element, selector: string): HTMLElement {
   return thread.querySelector<HTMLElement>(selector)!
 }
 
+const SUB_THREAD_BUTTON = '#more-replies-sub-thread button'
+
 function moreRepliesLabel(thread: Element): HTMLElement {
-  return find(thread, '#more-replies button span[role="text"]')
+  return find(thread, `${SUB_THREAD_BUTTON} span[role="text"]`)
+}
+
+function removeSubThreadButtons(root: Element): void {
+  root
+    .querySelectorAll(SUB_THREAD_BUTTON)
+    .forEach((button) => button.remove())
+}
+
+function loadLegacyFixture(): HTMLElement[] {
+  const threads = loadFixture()
+  threads.forEach(removeSubThreadButtons)
+  return threads
 }
 
 function pillCount(thread: Element): string | null {
@@ -71,7 +85,7 @@ function hasRepliesPill(thread: Element): boolean {
 
 function emptyMoreRepliesLabel(thread: Element): void {
   moreRepliesLabel(thread).textContent = ''
-  find(thread, '#more-replies button').removeAttribute('aria-label')
+  find(thread, SUB_THREAD_BUTTON).removeAttribute('aria-label')
 }
 
 function toggleRepliesLikeYouTube(thread: Element): void {
@@ -234,7 +248,7 @@ describe('comments feature on the watch fixture', () => {
   })
 
   it('keeps the native sub-thread replies toggle of a thread without the pill', () => {
-    const [thread] = loadFixture()
+    const [thread] = loadLegacyFixture()
     applyCommentsStylesheet()
     find(thread!, '#less-replies').remove()
 
@@ -247,6 +261,7 @@ describe('comments feature on the watch fixture', () => {
     const [parentThread] = loadFixture()
     applyCommentsStylesheet()
     const reply = undecoratedCopy(parentThread!)
+    removeSubThreadButtons(reply)
     find(reply, '#less-replies').remove()
     mount()
 
@@ -271,8 +286,35 @@ describe('comments feature on the watch fixture', () => {
     ).toHaveLength(1)
   })
 
-  it('forwards expander clicks to the more and then the less replies button', () => {
+  it('forwards expander clicks to the sub-thread button YouTube shows while replies are collapsed', () => {
     const [thread] = loadFixture()
+    const subThreadButton = find(thread!, SUB_THREAD_BUTTON)
+    const moreButton = find(thread!, '#more-replies')
+    const onSubThreadClick = vi.fn()
+    subThreadButton.addEventListener('click', onSubThreadClick)
+    mount()
+
+    find(thread!, '.yt-watch-comment__expander').click()
+
+    expect(onSubThreadClick).toHaveBeenCalledTimes(1)
+    expect(moreButton.hidden).toBe(false)
+  })
+
+  it('forwards expander clicks to the less replies button once the sub-thread button is collapsed away', () => {
+    const [thread] = loadFixture()
+    const onLessClick = vi.fn()
+    find(thread!, '#less-replies').addEventListener('click', onLessClick)
+    find(thread!, '#more-replies').hidden = true
+    mount()
+    find(thread!, '#collapsed-threads').hidden = true
+
+    find(thread!, '.yt-watch-comment__expander').click()
+
+    expect(onLessClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('forwards expander clicks to the more and then the less replies button when the sub-thread button is absent', () => {
+    const [thread] = loadLegacyFixture()
     const moreButton = find(thread!, '#more-replies')
     toggleRepliesLikeYouTube(thread!)
     mount()
@@ -286,7 +328,7 @@ describe('comments feature on the watch fixture', () => {
   })
 
   it('forwards expander clicks only while the mount signal is active', () => {
-    const [thread] = loadFixture()
+    const [thread] = loadLegacyFixture()
     const moreButton = find(thread!, '#more-replies')
     toggleRepliesLikeYouTube(thread!)
     const firstMount = new AbortController()
@@ -464,7 +506,7 @@ describe('comments feature on the watch fixture', () => {
     ],
   ])('reads the reply count from %s', (_source, arrange, count) => {
     const [thread] = loadFixture()
-    arrange(find(thread!, '#more-replies button'))
+    arrange(find(thread!, SUB_THREAD_BUTTON))
 
     mount()
 
@@ -535,13 +577,14 @@ describe('comments feature on the watch fixture', () => {
     [
       'a reply label without digits',
       (thread) => {
-        moreRepliesLabel(thread).textContent = 'Ver respostas'
+        find(thread, '#more-replies button span[role="text"]').textContent =
+          'Ver respostas'
       },
     ],
   ])(
     'keeps the native replies controls on a thread with %s',
     (_description, degrade) => {
-      const [thread] = loadFixture()
+      const [thread] = loadLegacyFixture()
       degrade(thread!)
 
       mount()
@@ -550,6 +593,39 @@ describe('comments feature on the watch fixture', () => {
       expectNativeRepliesControls(thread!)
     },
   )
+
+  it('keeps the native replies controls on a thread whose sub-thread label has no digits', () => {
+    const [thread] = loadFixture()
+    moreRepliesLabel(thread!).textContent = 'Ver respostas'
+
+    mount()
+
+    expect(isDecorated(thread!)).toBe(true)
+    expectNativeRepliesControls(thread!)
+  })
+
+  it('reads the reply count of the legacy more-replies button when the sub-thread button is absent', () => {
+    const [thread] = loadLegacyFixture()
+    find(thread!, '#more-replies button span[role="text"]').textContent =
+      '31 replies'
+
+    mount()
+
+    expect(pillCount(thread!)).toBe('31')
+  })
+
+  it('does not take the count of a nested reply sub-thread button for the parent pill', () => {
+    const [parentThread] = loadFixture()
+    const reply = replyCopyWithoutSubReplies(parentThread!)
+    find(parentThread!, '#collapsed-threads').hidden = true
+    removeSubThreadButtons(parentThread!)
+    find(parentThread!, '#more-replies').remove()
+    expandRepliesLikeYouTube(parentThread!, reply)
+
+    mount()
+
+    expect(hasRepliesPill(parentThread!)).toBe(false)
+  })
 
   it('decorates comments appended after the mount', async () => {
     const [thread] = loadFixture()

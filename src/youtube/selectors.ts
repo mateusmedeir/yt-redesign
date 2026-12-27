@@ -323,6 +323,8 @@ export const SELECTORS = {
   'comments.creatorHeart': ['#creator-heart'],
   'comments.repliesExpander': [':scope > #replies:not([hidden]) > ytd-comment-replies-renderer > #expander'],
   'comments.repliesExpanderHeader': [':scope > #replies:not([hidden]) > ytd-comment-replies-renderer > #expander > .expander-header'],
+  'comments.collapsedSubThreads': [':scope > #replies:not([hidden]) > ytd-comment-replies-renderer > #collapsed-threads:not([hidden])'],
+  'comments.moreRepliesSubThread': ['#more-replies-sub-thread button'],
   'comments.moreReplies': ['#more-replies'],
   'comments.lessReplies': ['#less-replies'],
   'comments.moreRepliesButton': ['button'],

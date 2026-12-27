@@ -19,10 +19,9 @@ interface CommentControls {
   replyButton: Element
 }
 
-interface RepliesExpander {
+interface RepliesToggle {
   count: string
-  moreButton: HTMLElement
-  lessButton: HTMLElement
+  toggle: () => void
 }
 
 function findToolbar(comment: Element): Element | null {
@@ -57,7 +56,14 @@ function readButtonLabel(button: Element | null): string | null | undefined {
   )
 }
 
-function findRepliesExpander(comment: Element): RepliesExpander | null {
+function findSubThreadButton(comment: Element): HTMLElement | null {
+  const collapsed = q('comments.collapsedSubThreads', comment, PROBE)
+  return (
+    collapsed && q<HTMLElement>('comments.moreRepliesSubThread', collapsed, PROBE)
+  )
+}
+
+function findLegacyToggle(comment: Element): RepliesToggle | null {
   const expander = q('comments.repliesExpander', comment, PROBE)
   if (!expander) return null
 
@@ -70,7 +76,18 @@ function findRepliesExpander(comment: Element): RepliesExpander | null {
   )
   if (!count) return null
 
-  return { count, moreButton, lessButton }
+  return {
+    count,
+    toggle: () => (moreButton.hidden ? lessButton : moreButton).click(),
+  }
+}
+
+function findRepliesToggle(comment: Element): RepliesToggle | null {
+  const subThreadButton = findSubThreadButton(comment)
+  if (!subThreadButton) return findLegacyToggle(comment)
+
+  const count = parseReplyCount(readButtonLabel(subThreadButton))
+  return count ? { count, toggle: () => subThreadButton.click() } : null
 }
 
 function createRateButtons({
@@ -138,9 +155,9 @@ function syncRepliesPill(comment: Element): void {
   const pillCount = pill && queryOwn('ytr-watch-comment__expander-count', pill)
   if (!pill || !pillCount) return
 
-  const repliesExpander = findRepliesExpander(comment)
-  const hasPill = repliesExpander !== null
-  const count = repliesExpander?.count ?? ''
+  const repliesToggle = findRepliesToggle(comment)
+  const hasPill = repliesToggle !== null
+  const count = repliesToggle?.count ?? ''
   setTextContent(pillCount, count)
 
   pill.classList.toggle(HIDDEN, !hasPill)
@@ -153,12 +170,7 @@ function toggleReplies({ target }: Event): void {
 
   const expander = findClosestOwn(target, 'yt-watch-comment__expander')
   const comment = expander && findClosestOwn(expander, 'yt-watch-comment')
-  const repliesExpander = comment && findRepliesExpander(comment)
-  if (!repliesExpander) return
-
-  const { moreButton, lessButton } = repliesExpander
-  if (moreButton.hidden) lessButton.click()
-  else moreButton.click()
+  if (comment) findRepliesToggle(comment)?.toggle()
 }
 
 function decorateComment(comment: Element): void {
