@@ -1,11 +1,13 @@
 import type { SelectOption } from '../../components/select'
+import type { MessageKey } from '../../i18n'
 
 interface FilterOption extends SelectOption {
+  label: MessageKey
   value2?: string
 }
 
 interface Filter {
-  label: string
+  label: MessageKey
   name: string
   options: FilterOption[]
   selected: string
@@ -15,49 +17,49 @@ type FilterName = 'type' | 'uploadDate' | 'duration' | 'sortBy'
 
 export const resultsFilters: Record<FilterName, Filter> = {
   type: {
-    label: 'Type',
+    label: 'filterType',
     name: 'type',
     options: [
-      { label: 'All', value: 'any' },
-      { label: 'Video', value: 'AB', value2: 'E' },
-      { label: 'Channel', value: 'AC' },
-      { label: 'Playlist', value: 'AD' },
-      { label: 'Movie', value: 'AE', value2: 'Q' },
+      { label: 'filterTypeAll', value: 'any' },
+      { label: 'filterTypeVideo', value: 'AB', value2: 'E' },
+      { label: 'filterTypeChannel', value: 'AC' },
+      { label: 'filterTypePlaylist', value: 'AD' },
+      { label: 'filterTypeMovie', value: 'AE', value2: 'Q' },
     ],
     selected: 'any',
   },
   uploadDate: {
-    label: 'Upload date',
+    label: 'filterUploadDate',
     name: 'uploadDate',
     options: [
-      { label: 'Any Time', value: 'any' },
-      { label: 'Last hour', value: 'BEA' },
-      { label: 'Today', value: 'CEA' },
-      { label: 'This week', value: 'DEA' },
-      { label: 'This month', value: 'EEA' },
-      { label: 'This year', value: 'FEA' },
+      { label: 'filterUploadDateAny', value: 'any' },
+      { label: 'filterUploadDateLastHour', value: 'BEA' },
+      { label: 'filterUploadDateToday', value: 'CEA' },
+      { label: 'filterUploadDateThisWeek', value: 'DEA' },
+      { label: 'filterUploadDateThisMonth', value: 'EEA' },
+      { label: 'filterUploadDateThisYear', value: 'FEA' },
     ],
     selected: 'any',
   },
   duration: {
-    label: 'Duration',
+    label: 'filterDuration',
     name: 'duration',
     options: [
-      { label: 'Any', value: 'any' },
-      { label: 'Under 4 minutes', value: 'GAE', value2: 'YAQ' },
-      { label: '4-20 minutes', value: 'GAM', value2: 'YAW' },
-      { label: 'Over 20 minutes', value: 'GAI', value2: 'YAg' },
+      { label: 'filterDurationAny', value: 'any' },
+      { label: 'filterDurationShort', value: 'GAE', value2: 'YAQ' },
+      { label: 'filterDurationMedium', value: 'GAM', value2: 'YAW' },
+      { label: 'filterDurationLong', value: 'GAI', value2: 'YAg' },
     ],
     selected: 'any',
   },
   sortBy: {
-    label: 'Sort by',
+    label: 'filterSortBy',
     name: 'sortBy',
     options: [
-      { label: 'Relevance', value: 'CAA' },
-      { label: 'Upload date', value: 'CAI' },
-      { label: 'View count', value: 'CAM' },
-      { label: 'Rating', value: 'CAE' },
+      { label: 'filterSortByRelevance', value: 'CAA' },
+      { label: 'filterSortByUploadDate', value: 'CAI' },
+      { label: 'filterSortByViewCount', value: 'CAM' },
+      { label: 'filterSortByRating', value: 'CAE' },
     ],
     selected: 'CAA',
   },

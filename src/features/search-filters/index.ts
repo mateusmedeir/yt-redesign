@@ -1,4 +1,5 @@
 import { createSelect } from '../../components/select'
+import { translate } from '../../i18n'
 import { createHtmlElement, queryOwn } from '../../utils/dom'
 import { logger } from '../../utils/logger'
 import { PROBE, q } from '../../youtube/selectors'
@@ -33,9 +34,12 @@ function createFilters(signal: AbortSignal): boolean {
 
     for (const filter of Object.values(resultsFilters)) {
       const select = createSelect(
-        filter.label,
+        translate(filter.label),
         filter.name,
-        filter.options,
+        filter.options.map((option) => ({
+          ...option,
+          label: translate(option.label),
+        })),
         filter.selected,
         applyFilter,
         signal,

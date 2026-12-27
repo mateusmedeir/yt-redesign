@@ -1,24 +1,35 @@
+import { translate, type MessageKey } from '../../i18n'
 import { createHtmlElement, queryOwn, queryOwnAll } from '../../utils/dom'
 import { logger } from '../../utils/logger'
 import { PROBE, q } from '../../youtube/selectors'
 import { defineFeature } from '../types'
 
-const suggestionsTab = {
-  label: 'Suggestions',
+interface WatchTab {
+  label: MessageKey
+  value: string
+  activated: boolean
+}
+
+const suggestionsTab: WatchTab = {
+  label: 'watchTabSuggestions',
   value: 'suggestions',
   activated: true,
 }
-const liveChatTab = {
-  label: 'Live Chat',
+const liveChatTab: WatchTab = {
+  label: 'watchTabLiveChat',
   value: 'live-chat',
   activated: false,
 }
 
-const watchTabs = {
+const watchTabs: { name: string; options: WatchTab[] } = {
   name: 'watch-tabs',
   options: [
     suggestionsTab,
-    { label: 'Transcripts', value: 'transcript', activated: false },
+    {
+      label: 'watchTabTranscripts',
+      value: 'transcript',
+      activated: false,
+    },
     liveChatTab,
   ],
 }
@@ -38,7 +49,7 @@ function createTabOptions(): HTMLUListElement {
     tabOption.appendChild(tabOptionInput)
 
     const tabOptionSpan = document.createElement('span')
-    tabOptionSpan.textContent = option.label
+    tabOptionSpan.textContent = translate(option.label)
     tabOption.appendChild(tabOptionSpan)
 
     tabOptions.appendChild(tabOption)

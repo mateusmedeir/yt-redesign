@@ -16,6 +16,22 @@ const mountContext = () => ({
   signal: new AbortController().signal,
 })
 
+describe('watch-tabs wording', () => {
+  it('labels the tabs in the page language', () => {
+    document.documentElement.lang = 'pt-BR'
+    loadWatchPage()
+
+    expect(watchTabsFeature.mount(mountContext())).toBe(true)
+
+    expect(
+      Array.from(
+        document.querySelectorAll('.yt-watch-tabs__option span'),
+        (label) => label.textContent,
+      ),
+    ).toEqual(['Sugestões', 'Transcrição', 'Chat ao vivo'])
+  })
+})
+
 describe('watch-tabs feature null safety and idempotency', () => {
   it('mounts on the watch fixture and updates active tab on remount without duplicating', () => {
     loadWatchPage()

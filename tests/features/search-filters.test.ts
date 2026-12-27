@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import searchFiltersFeature from '../../src/features/search-filters'
+import { resultsFilters } from '../../src/features/search-filters/filters'
 import { $, $$, loadPage, parseFixtureSection } from '../page'
 
 it('removes its filters and stops closing their selects once the signal aborts', () => {
@@ -39,6 +40,12 @@ describe('against the results fixture (2026-12-26)', () => {
 
   afterEach(() => {
     controller.abort()
+    for (const filter of Object.values(resultsFilters)) {
+      filter.selected = filter.options[0]!.value
+      filter.options.forEach((option) => {
+        option.disabled = false
+      })
+    }
   })
 
   it('puts its filters first in the results container', () => {
@@ -70,5 +77,40 @@ describe('against the results fixture (2026-12-26)', () => {
     controller.abort()
 
     expect($$('.yt-results-filters')).toHaveLength(0)
+  })
+
+  it('words the filters in the page language and keeps only the video and movie types enabled', () => {
+    document.documentElement.lang = 'pt-BR'
+    history.replaceState({}, '', '/results?search_query=test&sp=CAISBAgCEAE')
+    loadPage(RESULTS)
+
+    expect(mount(controller.signal)).toBe(true)
+
+    const [typeSelect] = $$('.ytr-select')
+    const enabled = $$<HTMLInputElement>('input[type="radio"]', typeSelect)
+      .filter((input) => !input.disabled)
+    expect([
+      $$('.ytr-select__label').map((label) => label.textContent),
+      enabled.map((input) => input.value),
+      enabled.map((input) => input.nextElementSibling!.textContent),
+    ]).toEqual([
+      ['Tipo:', 'Data do upload:', 'Duração:', 'Ordenar por:'],
+      ['AB', 'AE'],
+      ['Vídeo', 'Filme'],
+    ])
+  })
+
+  it('labels the upload date sort option on its own', () => {
+    document.documentElement.lang = 'ru'
+    loadPage(RESULTS)
+
+    expect(mount(controller.signal)).toBe(true)
+
+    const sortSelect = $$('.ytr-select')[3]!
+    expect(
+      $$<HTMLInputElement>('input[type="radio"]', sortSelect).map(
+        (input) => input.nextElementSibling!.textContent,
+      ),
+    ).toContain('По дате загрузки')
   })
 })
