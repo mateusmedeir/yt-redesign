@@ -33,16 +33,10 @@ function createHost(signal: AbortSignal): Host {
   return { signal, refresh }
 }
 
-// TODO(phase-3): the router will abort the signal on navigation instead.
-function onNavigation(): void {
-  mounted?.refresh()
-}
-
 function mountPlayerSettingsMenu({ signal }: FeatureContext): boolean {
   if (signal.aborted) return false
   if (!q('player.moviePlayer', document, PROBE)) return false
 
-  document.addEventListener('yt-navigate-finish', onNavigation, { signal })
   if (mounted?.signal !== signal) mounted = createHost(signal)
   mounted.refresh()
   return true

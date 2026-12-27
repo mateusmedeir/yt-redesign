@@ -5,7 +5,6 @@ import { pageState } from '../src/utils/page-state'
 
 beforeEach(() => {
   fakeBrowser.reset()
-  pageState.url = null
   pageState.lastSelectedCollection = null
   pageState.selectedCollection = null
 

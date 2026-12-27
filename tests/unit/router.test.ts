@@ -2,27 +2,35 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { startRouter } from '../../src/entrypoints/youtube.content/router'
 import type { Feature } from '../../src/features/types'
+import { pageState } from '../../src/utils/page-state'
+import { notifyRouteRefresh } from '../../src/youtube/navigation'
 import type { PageRoute } from '../../src/youtube/routes'
+import { $ } from '../page'
 import {
-  notifyRouteRefresh,
-  pageState,
-  triggerObserver,
-} from '../../src/utils/page-state'
-import { afterMutations, WAIT } from '../wait'
+  countRouteRefreshes,
+  flushRouteRefreshes,
+  visitPage,
+} from '../navigation'
+import { flushMutations } from '../wait'
 
 const RESULTS = '<ytd-search></ytd-search>'
 const WATCH = '<ytd-watch-flexy></ytd-watch-flexy>'
 const SUBSCRIPTIONS = '<ytd-browse page-subtype="subscriptions"></ytd-browse>'
-const BROWSE = '<ytd-browse page-subtype="channels"></ytd-browse>'
+const COLLECTIONS =
+  '<ytd-browse page-subtype="subscriptions-channels"></ytd-browse>'
+const CHANNEL = '<ytd-browse page-subtype="channels"></ytd-browse>'
+const HIDDEN_CHANNEL = '<ytd-browse page-subtype="channels" hidden></ytd-browse>'
+const HOME = '<ytd-browse page-subtype="home"></ytd-browse>'
 
-describe('parity router', () => {
+describe('router', () => {
   let controller: AbortController
   let stop: () => void
   let ready: { first: boolean }
-  /** `name:route` of every mount of a page feature. */
   let mounts: string[]
-  /** Route given to the global feature, once per router run. */
-  let runs: string[]
+  let signals: Record<string, AbortSignal[]>
+  let globalMounts: number
+  let globalNavigations: number
+  let globalReady: boolean
 
   const pageFeature = (
     name: string,
@@ -33,36 +41,65 @@ describe('parity router', () => {
     routes: [route],
     mount: (context) => {
       mounts.push(`${name}:${context.route}`)
+      ;(signals[name] ??= []).push(context.signal)
       return succeeds()
     },
   })
 
+  const features = (): Feature[] => [
+    {
+      name: 'everywhere',
+      routes: 'all',
+      mount: () => {
+        globalMounts++
+        return globalReady
+      },
+      onNavigate: () => {
+        globalNavigations++
+      },
+    },
+    pageFeature('results', 'results'),
+    pageFeature('first', 'watch', () => ready.first),
+    pageFeature('second', 'watch'),
+    pageFeature('subscriptions', 'subscriptions'),
+    pageFeature('collections', 'collections'),
+    pageFeature('channel', 'channel'),
+  ]
+
+  const render = (html: string) => {
+    $('#page-manager').innerHTML = html
+  }
+
+  const renderLater = async (html: string) => {
+    render(html)
+    await flushMutations()
+  }
+
+  const navigate = (
+    path: string,
+    detail?: unknown,
+    type = 'yt-navigate-finish',
+  ) => {
+    visitPage(path)
+    window.dispatchEvent(new CustomEvent(type, { detail }))
+  }
+
+  const start = (path = '/') => {
+    visitPage(path)
+    stop = startRouter(features(), controller.signal)
+  }
+
   beforeEach(() => {
     mounts = []
-    runs = []
+    signals = {}
+    globalMounts = 0
+    globalNavigations = 0
+    globalReady = true
     ready = { first: true }
-    document.body.innerHTML = '<div id="page-manager"></div>'
-
+    document.body.innerHTML =
+      '<ytd-app><div id="page-manager"></div></ytd-app>'
     controller = new AbortController()
-    stop = startRouter(
-      [
-        {
-          name: 'everywhere',
-          routes: 'all',
-          mount: ({ route }) => {
-            runs.push(route)
-            return true
-          },
-        },
-        pageFeature('results', 'results'),
-        pageFeature('first', 'watch', () => ready.first),
-        pageFeature('second', 'watch'),
-        pageFeature('subscriptions', 'subscriptions'),
-        pageFeature('collections', 'collections'),
-        pageFeature('channel', 'channel'),
-      ],
-      controller.signal,
-    )
+    stop = () => {}
   })
 
   afterEach(() => {
@@ -70,276 +107,692 @@ describe('parity router', () => {
     controller.abort()
   })
 
-  const visit = (path: string) => history.pushState({}, '', path)
+  describe('mounting a route', () => {
+    it.each([
+      ['/results?search_query=a', RESULTS, ['results:results']],
+      ['/watch?v=a', WATCH, ['first:watch', 'second:watch']],
+      ['/feed/subscriptions', SUBSCRIPTIONS, ['subscriptions:subscriptions']],
+      ['/feed/channels', COLLECTIONS, ['collections:collections']],
+      ['/@YouTube/videos', CHANNEL, ['channel:channel']],
+      ['/channel/UCx', CHANNEL, ['channel:channel']],
+    ])('mounts the features of %s on a cold load', (path, html, expected) => {
+      render(html)
 
-  // The global feature runs in the same observer callback as the routing, so
-  // once it has run, the page has been routed too.
-  async function routerRunsAfter(change: () => void) {
-    const before = runs.length
-    change()
-    await vi.waitFor(() => expect(runs.length).toBeGreaterThan(before), WAIT)
-  }
-
-  const mutate = () => routerRunsAfter(triggerObserver)
-
-  const render = (html: string) =>
-    routerRunsAfter(() => {
-      document.querySelector('#page-manager')!.innerHTML = html
-    })
-
-  it.each([
-    ['/results?search_query=a', RESULTS, ['results:results']],
-    ['/watch?v=a', WATCH, ['first:watch', 'second:watch']],
-    ['/feed/subscriptions', SUBSCRIPTIONS, ['subscriptions:subscriptions']],
-    ['/feed/channels', BROWSE, ['collections:collections']],
-    ['/@YouTube/videos', BROWSE, ['channel:channel']],
-    ['/channel/UCx', BROWSE, ['channel:channel']],
-  ])('mounts the features of %s', async (path, html, expected) => {
-    visit(path)
-    await render(html)
-
-    expect(mounts).toEqual(expected)
-    expect(pageState.url).toBe(`https://www.youtube.com${path}`)
-  })
-
-  // YouTube keeps the pages left behind in the DOM.
-  it('ignores the element of a page whose path is not in the URL', async () => {
-    visit('/watch?v=a')
-    await render(RESULTS + SUBSCRIPTIONS + WATCH)
-
-    expect(mounts).toEqual(['first:watch', 'second:watch'])
-  })
-
-  it.each([
-    [
-      'results over watch',
-      '/results?search_query=youtube.com/watch',
-      WATCH + RESULTS,
-      ['results:results'],
-    ],
-    [
-      'subscriptions over collections',
-      '/feed/channels?from=youtube.com/feed/subscriptions',
-      SUBSCRIPTIONS,
-      ['subscriptions:subscriptions'],
-    ],
-  ])(
-    'gives priority to %s when both match',
-    async (_title, path, html, expected) => {
-      visit(path)
-      await render(html)
+      start(path)
 
       expect(mounts).toEqual(expected)
-    },
-  )
-
-  const CHANNEL_URL = 'https://www.youtube.com/@YouTube'
-  const HOME_PAGE = '<ytd-browse page-subtype="home"></ytd-browse>'
-  const CHANNEL_PAGE = '<ytd-browse page-subtype="channels" hidden></ytd-browse>'
-
-  const navigationEvent = (name: 'yt-navigate-start' | 'yt-navigate-finish') =>
-    window.dispatchEvent(new Event(name))
-
-  it('handles a channel URL with no channel page on first load once a page is shown', async () => {
-    visit('/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ')
-    await render('<ytd-browse page-subtype="music"></ytd-browse>')
-
-    expect(mounts).toEqual([])
-    expect(pageState.url).toBe(
-      'https://www.youtube.com/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ',
-    )
-  })
-
-  it('does not conclude a channel URL while only a hidden page exists', async () => {
-    visit('/@YouTube')
-    await render('<ytd-browse page-subtype="home" hidden></ytd-browse>')
-
-    expect(mounts).toEqual([])
-    expect(pageState.url).toBeNull()
-  })
-
-  const settle = () => vi.advanceTimersByTimeAsync(1100)
-
-  describe('with YouTube navigation events', () => {
-    beforeEach(() => {
-      vi.useFakeTimers()
     })
 
-    afterEach(() => {
-      vi.useRealTimers()
+    it('mounts on yt-navigate-finish once the page is there', () => {
+      start('/')
+      render(WATCH)
+
+      navigate('/watch?v=a')
+
+      expect(mounts).toEqual(['first:watch', 'second:watch'])
     })
 
-    it('keeps retrying while the previous page is shown and mounts the channel once it is', async () => {
-      navigationEvent('yt-navigate-start')
-      visit('/@YouTube')
-      document.querySelector('#page-manager')!.innerHTML = HOME_PAGE + CHANNEL_PAGE
-      await vi.advanceTimersByTimeAsync(10)
+    it('waits for the page element before mounting', async () => {
+      start('/watch?v=a')
+      expect(mounts).toEqual([])
+
+      await renderLater(WATCH)
+
+      expect(mounts).toEqual(['first:watch', 'second:watch'])
+    })
+
+    it('ignores the pages YouTube keeps from other routes', async () => {
+      render(RESULTS + SUBSCRIPTIONS)
+      start('/watch?v=a')
+
+      await renderLater(RESULTS + SUBSCRIPTIONS + HOME)
 
       expect(mounts).toEqual([])
-      expect(pageState.url).toBeNull()
+    })
 
-      document.querySelector('#page-manager')!.innerHTML =
-        '<ytd-browse page-subtype="home" hidden></ytd-browse><ytd-browse page-subtype="channels"></ytd-browse>'
-      await vi.advanceTimersByTimeAsync(10)
+    it('reads the path and never the query string', () => {
+      render(WATCH + RESULTS)
+
+      start('/results?search_query=youtube.com/watch')
+
+      expect(mounts).toEqual(['results:results'])
+    })
+
+    it('retries only the failing features until all of them succeed', async () => {
+      ready.first = false
+      render(WATCH)
+      start('/watch?v=b')
+      expect(mounts).toEqual(['first:watch', 'second:watch'])
+
+      mounts = []
+      ready.first = true
+      $('ytd-watch-flexy').append(document.createElement('div'))
+      await flushMutations()
+
+      expect(mounts).toEqual(['first:watch'])
+
+      mounts = []
+      $('ytd-watch-flexy').append(document.createElement('div'))
+      await flushMutations()
+
+      expect(mounts).toEqual([])
+    })
+
+    it('does not watch the whole page for a lazy inner subtree', async () => {
+      ready.first = false
+      render(WATCH)
+      start('/watch?v=b')
+      mounts = []
+
+      await renderLater(WATCH + '<div></div>')
+      document.body.append(document.createElement('div'))
+      await flushMutations()
+
+      expect(mounts).toEqual([])
+    })
+
+    it('hands each feature the signal of the route', () => {
+      render(WATCH)
+      start('/watch?v=a')
+
+      expect(signals['first']).toHaveLength(1)
+      expect(signals['first']![0]!.aborted).toBe(false)
+    })
+  })
+
+  describe('leaving a route', () => {
+    it.each([
+      ['another video', '/watch?v=a', WATCH, '/watch?v=b', ['first', 'second']],
+      [
+        'another search',
+        '/results?sp=a',
+        RESULTS,
+        '/results?sp=b',
+        ['results'],
+      ],
+    ])('aborts and mounts again for %s', (_title, from, html, to, names) => {
+      render(html)
+      start(from)
+      const previous = names.map((name) => signals[name]![0]!)
+      mounts = []
+
+      navigate(to)
+
+      expect(previous.map((signal) => signal.aborted)).toEqual(
+        names.map(() => true),
+      )
+      expect(mounts).toHaveLength(names.length)
+    })
+
+    it('aborts the route when YouTube goes to a page without features', () => {
+      render(WATCH)
+      start('/watch?v=a')
+      mounts = []
+
+      navigate('/')
+
+      expect(signals['first']![0]!.aborted).toBe(true)
+      expect(mounts).toEqual([])
+    })
+
+    it('mounts again after coming back', () => {
+      render(WATCH)
+      start('/watch?v=a')
+      navigate('/')
+      mounts = []
+
+      navigate('/watch?v=a')
+
+      expect(mounts).toEqual(['first:watch', 'second:watch'])
+      expect(signals['first']![1]!.aborted).toBe(false)
+    })
+
+    it('cancels the pending wait of the page it left', async () => {
+      start('/@A')
+      navigate('/watch?v=a')
+
+      await renderLater(CHANNEL)
+      expect(mounts).toEqual([])
+
+      await renderLater(CHANNEL + WATCH)
+      expect(mounts).toEqual(['first:watch', 'second:watch'])
+    })
+
+    it('cancels a wait between two channels', async () => {
+      start('/@A')
+      navigate('/@B')
+
+      await renderLater(CHANNEL)
 
       expect(mounts).toEqual(['channel:channel'])
-      expect(pageState.url).toBe(CHANNEL_URL)
+    })
+  })
+
+  describe('one navigation, several events', () => {
+    it('mounts once when finish and page data arrive for the same URL', () => {
+      render(WATCH)
+      start('/watch?v=a')
+
+      navigate('/watch?v=a')
+      navigate('/watch?v=a', { pageType: 'watch' }, 'yt-page-data-updated')
+
+      expect(mounts).toEqual(['first:watch', 'second:watch'])
     })
 
-    it('still mounts the channel when YouTube shows it after yt-navigate-finish', async () => {
-      navigationEvent('yt-navigate-start')
-      visit('/@YouTube')
-      document.querySelector('#page-manager')!.innerHTML = HOME_PAGE + CHANNEL_PAGE
-      await vi.advanceTimersByTimeAsync(10)
-      navigationEvent('yt-navigate-finish')
-      await vi.advanceTimersByTimeAsync(100)
+    it('routes the same URL again on notifyRouteRefresh', async () => {
+      render(RESULTS)
+      start('/results?search_query=a')
+      const previous = signals['results']![0]!
+      mounts = []
+
+      notifyRouteRefresh()
+      await flushRouteRefreshes()
+
+      expect(previous.aborted).toBe(true)
+      expect(mounts).toEqual(['results:results'])
+    })
+
+    it('stops answering notifyRouteRefresh once stopped', async () => {
+      render(RESULTS)
+      start('/results?search_query=a')
+      stop()
+      mounts = []
+
+      notifyRouteRefresh()
+      await flushRouteRefreshes()
 
       expect(mounts).toEqual([])
-      expect(pageState.url).toBeNull()
+    })
+  })
 
-      document.querySelector('#page-manager')!.innerHTML =
-        '<ytd-browse page-subtype="home" hidden></ytd-browse><ytd-browse page-subtype="channels"></ytd-browse>'
-      await settle()
+  describe('channels under an unknown path', () => {
+    const unhideChannel = async () => {
+      $('ytd-browse[page-subtype="channels"]').removeAttribute('hidden')
+      await flushMutations()
+    }
+
+    it('mounts the channel when YouTube says the page is one', async () => {
+      render(HOME + HIDDEN_CHANNEL)
+      start('/')
+
+      navigate('/PewDiePie', { pageType: 'channel' })
+      expect(mounts).toEqual([])
+      await unhideChannel()
 
       expect(mounts).toEqual(['channel:channel'])
-      expect(pageState.url).toBe(CHANNEL_URL)
     })
 
-    it('concludes a channel URL with no channel page only after YouTube finished navigating and settled', async () => {
-      navigationEvent('yt-navigate-start')
-      visit('/@YouTube/live')
-      document.querySelector('#page-manager')!.innerHTML = HOME_PAGE
-      await vi.advanceTimersByTimeAsync(10)
-      expect(pageState.url).toBeNull()
+    it('upgrades the same URL once the page data says channel, and mounts it once', async () => {
+      render(HOME + HIDDEN_CHANNEL)
+      start('/')
+      navigate('/PewDiePie', { pageType: 'browse' })
 
-      navigationEvent('yt-navigate-finish')
-      await vi.advanceTimersByTimeAsync(100)
-      expect(pageState.url).toBeNull()
+      navigate('/PewDiePie', { pageType: 'channel' }, 'yt-page-data-updated')
+      await unhideChannel()
 
-      await settle()
+      expect(mounts).toEqual(['channel:channel'])
+    })
+
+    it('mounts the channel once its page shows up, with no page type', async () => {
+      render(HOME)
+      start('/')
+      navigate('/PewDiePie', { pageType: 'browse' })
+      expect(mounts).toEqual([])
+
+      await renderLater(HOME + CHANNEL)
+
+      expect(mounts).toEqual(['channel:channel'])
+    })
+
+    it('mounts the channel when YouTube unhides its page', async () => {
+      render(HOME + HIDDEN_CHANNEL)
+      start('/')
+      navigate('/PewDiePie')
+      expect(mounts).toEqual([])
+
+      await unhideChannel()
+
+      expect(mounts).toEqual(['channel:channel'])
+    })
+
+    it('mounts the channel when YouTube unhides it long after the navigation finished', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      try {
+        render(HOME + HIDDEN_CHANNEL)
+        start('/@YouTube')
+        await vi.advanceTimersByTimeAsync(2500)
+        expect(mounts).toEqual([])
+
+        await unhideChannel()
+
+        expect(mounts).toEqual(['channel:channel'])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('does not take the channel page still shown while leaving a channel', async () => {
+      render(HOME + CHANNEL)
+      start('/@YouTube')
+      mounts = []
+      const channelSignal = signals['channel']![0]!
+
+      navigate('/')
 
       expect(mounts).toEqual([])
-      expect(pageState.url).toBe('https://www.youtube.com/@YouTube/live')
+      expect(channelSignal.aborted).toBe(true)
+
+      $('ytd-browse[page-subtype="channels"]').setAttribute('hidden', '')
+      await flushMutations()
+      expect(mounts).toEqual([])
     })
 
-    it('ignores a finish that belongs to another URL', async () => {
-      navigationEvent('yt-navigate-start')
-      visit('/@YouTube')
-      document.querySelector('#page-manager')!.innerHTML = HOME_PAGE
-      navigationEvent('yt-navigate-finish')
-      await settle()
-      expect(pageState.url).toBe(CHANNEL_URL)
+    describe('leaving a channel page that YouTube still shows', () => {
+      const HIDDEN_HOME = '<ytd-browse page-subtype="home" hidden></ytd-browse>'
+      const channelPage = () => $('ytd-browse[page-subtype="channels"]')
+      const homePage = () => $('ytd-browse[page-subtype="home"]')
 
-      navigationEvent('yt-navigate-start')
-      visit('/@LofiGirl/live')
-      document.querySelector('#page-manager')!.innerHTML = HOME_PAGE + ' '
-      await settle()
+      it('does not take it when Home is shown before it is hidden', async () => {
+        render(HIDDEN_HOME + CHANNEL)
+        start('/@YouTube')
+        mounts = []
 
-      expect(pageState.url).toBe(CHANNEL_URL)
+        navigate('/')
+        homePage().removeAttribute('hidden')
+        await flushMutations()
+        channelPage().setAttribute('hidden', '')
+        await flushMutations()
+
+        expect(mounts).toEqual([])
+      })
+
+      it('does not take it when it is hidden before Home is shown', async () => {
+        render(HIDDEN_HOME + CHANNEL)
+        start('/@YouTube')
+        mounts = []
+
+        navigate('/')
+        channelPage().setAttribute('hidden', '')
+        await flushMutations()
+        homePage().removeAttribute('hidden')
+        await flushMutations()
+
+        expect(mounts).toEqual([])
+      })
+
+      it('takes the page of another channel created next to it', async () => {
+        render(CHANNEL)
+        start('/@A')
+        mounts = []
+
+        navigate('/mkbhd')
+        expect(mounts).toEqual([])
+        await renderLater(CHANNEL + CHANNEL)
+
+        expect(mounts).toEqual(['channel:channel'])
+      })
+
+      it('does not wait for a channel page that was hidden before Home appeared', async () => {
+        render(CHANNEL)
+        start('/@A')
+        mounts = []
+
+        navigate('/')
+        channelPage().setAttribute('hidden', '')
+        await flushMutations()
+        $('#page-manager').insertAdjacentHTML('beforeend', HIDDEN_HOME)
+        await flushMutations()
+        homePage().removeAttribute('hidden')
+        await flushMutations()
+        channelPage().removeAttribute('hidden')
+        await flushMutations()
+
+        expect(mounts).toEqual([])
+      })
+
+      it('takes the same page when YouTube hides it and shows it again for another channel', async () => {
+        render(HIDDEN_HOME + CHANNEL)
+        start('/@A')
+        mounts = []
+
+        navigate('/mkbhd')
+        channelPage().setAttribute('hidden', '')
+        await flushMutations()
+        expect(mounts).toEqual([])
+        channelPage().removeAttribute('hidden')
+        await flushMutations()
+
+        expect(mounts).toEqual(['channel:channel'])
+      })
+
+      it('takes the same page once it is the only one shown', async () => {
+        render(HIDDEN_HOME + CHANNEL)
+        start('/@A')
+        mounts = []
+
+        navigate('/mkbhd')
+        expect(mounts).toEqual([])
+        const spare = document.createElement('div')
+        spare.setAttribute('hidden', '')
+        $('#page-manager').append(spare)
+        await flushMutations()
+
+        expect(mounts).toEqual(['channel:channel'])
+      })
+
+      it('mounts a refreshed channel under an unknown path at once', async () => {
+        render(HIDDEN_HOME + CHANNEL)
+        start('/')
+        navigate('/mkbhd', { pageType: 'channel' })
+        mounts = []
+
+        notifyRouteRefresh()
+        await flushRouteRefreshes()
+
+        expect(mounts).toEqual(['channel:channel'])
+      })
+    })
+
+    it.each([
+      ['going from one channel to another', ['/@A', '/@B']],
+      ['going back and forward between channels', ['/@A', '/@B', '/@A', '/@B']],
+    ])('mounts the channel again when %s', (_title, paths) => {
+      render(CHANNEL)
+      start(paths[0]!)
+
+      paths.slice(1).forEach((path) => navigate(path))
+
+      expect(mounts).toEqual(paths.map(() => 'channel:channel'))
+      expect(signals['channel']!.slice(0, -1).every((s) => s.aborted)).toBe(true)
+      expect(signals['channel']!.at(-1)!.aborted).toBe(false)
+    })
+
+    it('stops waiting for a channel once the user leaves', async () => {
+      render(HOME + HIDDEN_CHANNEL + WATCH)
+      start('/')
+      navigate('/PewDiePie')
+      navigate('/watch?v=a')
+      mounts = []
+
+      await unhideChannel()
+
+      expect(mounts).toEqual([])
     })
   })
 
-  it('waits for the page element before mounting', async () => {
-    visit('/watch?v=a')
-    await mutate()
-    expect(mounts).toEqual([])
+  describe('global features', () => {
+    it('mounts them on the cold load and again on every navigation', () => {
+      render(WATCH)
+      start('/watch?v=a')
+      expect(globalMounts).toBe(1)
 
-    await render(WATCH)
-    expect(mounts).toEqual(['first:watch', 'second:watch'])
-  })
+      navigate('/')
+      navigate('/watch?v=b')
 
-  it('retries every feature of the route until all of them succeed', async () => {
-    ready.first = false
-    visit('/watch?v=b')
-    await render(WATCH)
-    expect(mounts).toEqual(['first:watch', 'second:watch'])
-    expect(pageState.url).toBeNull()
+      expect(globalMounts).toBe(3)
+      expect(globalNavigations).toBe(3)
+    })
 
-    ready.first = true
-    mounts = []
-    await mutate()
-    expect(mounts).toEqual(['first:watch', 'second:watch'])
-    expect(pageState.url).toBe('https://www.youtube.com/watch?v=b')
+    it('keeps trying inside the app until they are ready, then stops', async () => {
+      globalReady = false
+      start('/')
+      expect(globalMounts).toBe(1)
 
-    mounts = []
-    await mutate()
-    expect(mounts).toEqual([])
-  })
+      globalReady = true
+      $('ytd-app').append(document.createElement('div'))
+      await flushMutations()
+      expect(globalMounts).toBe(2)
 
-  it('clears the selected collection and updates the endpoints once a page is handled', async () => {
-    document.body.insertAdjacentHTML(
-      'beforeend',
-      '<a class="ytr-endpoint" href="https://www.youtube.com/watch?v=c">a</a>',
+      $('ytd-app').append(document.createElement('div'))
+      await flushMutations()
+      expect(globalMounts).toBe(2)
+    })
+
+    it.each(['#content', '#masthead-container'])(
+      'retries when YouTube adds an anchor under %s',
+      async (container) => {
+        document.body.innerHTML =
+          '<ytd-app><div id="content"><div id="masthead-container"></div><div id="page-manager"></div></div></ytd-app>'
+        globalReady = false
+        start('/')
+
+        globalReady = true
+        $(container).append(document.createElement('div'))
+        await flushMutations()
+
+        expect(globalMounts).toBe(2)
+      },
     )
-    pageState.selectedCollection = 'Gaming'
-    visit('/watch?v=c')
-    await render(WATCH)
 
-    expect(pageState.selectedCollection).toBeNull()
-    expect(document.querySelector('.ytr-endpoint')!.className).toContain(
-      'ytr-endpoint--active',
+    it('does not retry on changes deep inside the app or the page', async () => {
+      document.body.innerHTML =
+        '<ytd-app><div id="content"><div id="masthead-container"></div><div id="page-manager"><div id="deep"></div></div></div></ytd-app>'
+      globalReady = false
+      start('/')
+
+      $('#deep').append(document.createElement('div'))
+      await flushMutations()
+      expect(globalMounts).toBe(1)
+
+      $('#masthead-container').append(document.createElement('div'))
+      await flushMutations()
+      expect(globalMounts).toBe(2)
+    })
+
+    it('watches #content once it appears after the app', async () => {
+      document.body.innerHTML = '<ytd-app></ytd-app>'
+      globalReady = false
+      start('/')
+
+      $('ytd-app').insertAdjacentHTML('beforeend', '<div id="content"></div>')
+      await flushMutations()
+      expect(globalMounts).toBe(2)
+
+      $('#content').append(document.createElement('div'))
+      await flushMutations()
+      expect(globalMounts).toBe(3)
+    })
+
+    it('tries again on the next navigation when the app is not there yet', () => {
+      document.body.innerHTML = ''
+      globalReady = false
+      start('/')
+      expect(globalMounts).toBe(1)
+
+      navigate('/watch?v=a')
+
+      expect(globalMounts).toBe(2)
+    })
+
+    it('gives them the signal of the router, not the one of a route', () => {
+      let received: AbortSignal | undefined
+      document.body.innerHTML =
+        '<ytd-app><div id="page-manager">' + WATCH + '</div></ytd-app>'
+      visitPage('/watch?v=a')
+      stop = startRouter(
+        [
+          {
+            name: 'global',
+            routes: 'all',
+            mount: ({ signal }) => {
+              received = signal
+              return true
+            },
+          },
+        ],
+        controller.signal,
+      )
+
+      navigate('/')
+
+      expect(received!.aborted).toBe(false)
+    })
+  })
+
+  describe('page state', () => {
+    it('clears the selected collection once a page is handled', () => {
+      pageState.selectedCollection = 'Gaming'
+      render(WATCH)
+
+      start('/watch?v=c')
+
+      expect(pageState.selectedCollection).toBeNull()
+    })
+
+    it('clears it on a page without features', () => {
+      pageState.selectedCollection = 'Gaming'
+
+      start('/')
+
+      expect(pageState.selectedCollection).toBeNull()
+    })
+
+    it.each([
+      ['/', 'Gaming', HOME],
+      ['/watch?v=a', 'Gaming', WATCH],
+      ['/feed/subscriptions', null, SUBSCRIPTIONS],
+    ])(
+      'on a refresh of %s the selected collection becomes %s',
+      async (path, expected, html) => {
+        render(html)
+        start(path)
+        pageState.selectedCollection = 'Gaming'
+
+        notifyRouteRefresh()
+        await flushRouteRefreshes()
+
+        expect(pageState.selectedCollection).toBe(expected)
+      },
     )
+
+    it.each([
+      ['the page element is missing', '', true],
+      ['a feature is not ready', WATCH, false],
+    ])('keeps it while %s', (_title, html, succeeds) => {
+      ready.first = succeeds
+      pageState.selectedCollection = 'Gaming'
+      render(html)
+
+      start('/watch?v=d')
+
+      expect(pageState.selectedCollection).toBe('Gaming')
+    })
   })
 
-  it('clears the selected collection on a page without features', async () => {
-    pageState.selectedCollection = 'Gaming'
-    await mutate()
+  describe('a #page-manager that YouTube adds late', () => {
+    it.each([
+      ['/watch?v=a', WATCH, ['first:watch', 'second:watch']],
+      ['/@YouTube', CHANNEL, ['channel:channel']],
+      ['/mkbhd', CHANNEL, ['channel:channel']],
+    ])('mounts the page of %s once it shows up inside', async (path, html, expected) => {
+      document.body.innerHTML = '<ytd-app><div id="content"></div></ytd-app>'
+      start(path)
 
-    expect(pageState.selectedCollection).toBeNull()
-    expect(mounts).toEqual([])
+      $('#content').insertAdjacentHTML('beforeend', '<div id="page-manager"></div>')
+      await flushMutations()
+      expect(mounts).toEqual([])
+
+      render(html)
+      await flushMutations()
+
+      expect(mounts).toEqual(expected)
+    })
   })
 
-  it.each([
-    ['the page element is missing', '<div></div>', true],
-    ['a feature is not ready', WATCH, false],
-  ])('keeps the selected collection while %s', async (_title, html, succeeds) => {
-    ready.first = succeeds
-    pageState.selectedCollection = 'Gaming'
-    visit('/watch?v=d')
-    await render(html)
+  it('stops watching the anchors once the late #page-manager is handed over', async () => {
+    document.body.innerHTML = '<ytd-app><div id="content"></div></ytd-app>'
+    start('/watch?v=a')
+    $('#content').insertAdjacentHTML('beforeend', '<div id="page-manager"></div>')
+    await flushMutations()
+    render(WATCH)
+    await flushMutations()
+    const navigationsBefore = globalNavigations
 
-    expect(pageState.selectedCollection).toBe('Gaming')
+    $('#content').append(document.createElement('div'))
+    await flushMutations()
+
+    expect(globalNavigations).toBe(navigationsBefore)
   })
 
-  it('runs global features on every mutation', async () => {
-    await mutate()
-    await mutate()
+  describe('observers', () => {
+    it('never observes document.body, and body changes do not route', async () => {
+      const observed: Node[] = []
+      const observe = MutationObserver.prototype.observe
+      vi.spyOn(MutationObserver.prototype, 'observe').mockImplementation(
+        function (this: MutationObserver, target, options) {
+          observed.push(target)
+          return observe.call(this, target, options)
+        },
+      )
+      globalReady = false
+      start('/watch?v=a')
+      navigate('/@A')
+      const observedByTheRouter = [...observed]
 
-    expect(runs).toEqual(['other', 'other'])
+      document.body.append(document.createElement('div'))
+      await flushMutations()
+
+      expect(observedByTheRouter.length).toBeGreaterThan(0)
+      expect(observedByTheRouter).not.toContain(document.body)
+      expect(observedByTheRouter).not.toContain(document.documentElement)
+      expect(mounts).toEqual([])
+    })
+
+    it('tears everything down when stopped, without the outer signal', async () => {
+      render(WATCH)
+      start('/watch?v=a')
+      const mounted = signals['first']![0]!
+      mounts = []
+
+      stop()
+      navigate('/results?search_query=a')
+      await renderLater(RESULTS)
+
+      expect(mounted.aborted).toBe(true)
+      expect(mounts).toEqual([])
+      expect(controller.signal.aborted).toBe(false)
+    })
+
+    it('tears everything down when the outer signal aborts', () => {
+      render(WATCH)
+      start('/watch?v=a')
+      const mounted = signals['first']![0]!
+
+      controller.abort()
+
+      expect(mounted.aborted).toBe(true)
+    })
+
+    it('stops waiting for a page when stopped', async () => {
+      start('/watch?v=a')
+
+      stop()
+      await renderLater(WATCH)
+
+      expect(mounts).toEqual([])
+    })
   })
 
-  it('handles the page again after notifyRouteRefresh', async () => {
-    visit('/results?search_query=a')
-    await render(RESULTS)
-    expect(pageState.url).not.toBeNull()
-    mounts.length = 0
+  it('refreshes count as route refreshes for others listening', async () => {
+    start('/')
+    const refreshes = countRouteRefreshes()
 
-    await routerRunsAfter(notifyRouteRefresh)
+    notifyRouteRefresh()
+    await flushRouteRefreshes()
 
-    expect(mounts).toEqual(['results:results'])
+    expect(refreshes()).toBe(1)
   })
 
-  it('stops observing when stopped', async () => {
-    stop()
-
-    await afterMutations(document.body, triggerObserver, { childList: true })
-
-    expect(runs).toEqual([])
-  })
-
-  it('logs a repeated feature error through logger.warn only once', async () => {
-    stop()
+  it('logs a repeated feature error through logger.warn only once', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const boom = new Error('boom')
-    let mounts = 0
-
+    visitPage('/')
     stop = startRouter(
       [
         {
           name: 'broken',
           routes: 'all',
           mount: () => {
-            mounts++
             throw boom
           },
         },
@@ -347,10 +800,8 @@ describe('parity router', () => {
       controller.signal,
     )
 
-    for (const expectedMounts of [1, 2, 3]) {
-      triggerObserver()
-      await vi.waitFor(() => expect(mounts).toBe(expectedMounts), WAIT)
-    }
+    navigate('/watch?v=a')
+    navigate('/watch?v=b')
 
     expect(warnSpy.mock.calls).toEqual([['[YTR]', 'router', boom]])
   })

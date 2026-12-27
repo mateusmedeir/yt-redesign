@@ -107,6 +107,19 @@ function attachParts(session: Session): void {
   })
 }
 
+function waitForSlots(session: Session): void {
+  if (session.partsWithoutSlot.size === 0) return
+  observeUntil(
+    (observer) =>
+      observer.observe(session.masthead, { childList: true, subtree: true }),
+    () => {
+      attachParts(session)
+      return session.partsWithoutSlot.size === 0
+    },
+    session.signal,
+  )
+}
+
 function createSession(masthead: Element, mountSignal: AbortSignal): Session {
   const scope = createScope(mountSignal)
   const session: Session = {
@@ -150,8 +163,11 @@ function mountHeader({ signal }: FeatureContext): boolean {
   if (!current || !isStillMounted(current, masthead, signal)) {
     current?.dispose()
     current = createSession(masthead, signal)
+    attachParts(current)
+    waitForSlots(current)
+  } else {
+    attachParts(current)
   }
-  attachParts(current)
   return true
 }
 

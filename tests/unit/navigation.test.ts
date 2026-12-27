@@ -4,8 +4,13 @@ import {
   createEndpoint,
   redirectToEndpoint,
 } from '../../src/features/sidebar/endpoint'
-import { pageState } from '../../src/utils/page-state'
-import { navigateViaYouTube } from '../../src/youtube/navigation'
+import {
+  type NavigationEvent,
+  navigateViaYouTube,
+  notifyRouteRefresh,
+  observeNavigation,
+} from '../../src/youtube/navigation'
+import { countRouteRefreshes, flushRouteRefreshes } from '../navigation'
 
 const CONFIRMATION_WINDOW_MS = 500
 
@@ -38,7 +43,6 @@ function stubLocationHref() {
 beforeEach(() => {
   vi.useFakeTimers()
   document.body.innerHTML = ''
-  pageState.url = null
 })
 
 afterEach(() => {
@@ -156,24 +160,26 @@ describe('navigateViaYouTube', () => {
 describe('redirectToEndpoint', () => {
   it('stays on the page and routes it again when YouTube accepts the navigation', async () => {
     mountApp('immediately')
-    pageState.url = location.href
+    const refreshes = countRouteRefreshes()
     const assign = stubLocationHref()
 
     expect(await redirectToEndpoint('/feed/channels')).toBe(true)
 
     expect(assign).not.toHaveBeenCalled()
-    expect(pageState.url).toBeNull()
+    await flushRouteRefreshes()
+    expect(refreshes()).toBe(1)
   })
 
   it('never loads the page when the start arrives late', async () => {
     mountApp('after 100 ms')
-    pageState.url = location.href
+    const refreshes = countRouteRefreshes()
     const assign = stubLocationHref()
 
     expect(await settle(redirectToEndpoint('/feed/channels'))).toBe(true)
 
     expect(assign).not.toHaveBeenCalled()
-    expect(pageState.url).toBeNull()
+    await flushRouteRefreshes()
+    expect(refreshes()).toBe(1)
   })
 
   it('does not load the page before the confirmation window ends', async () => {
@@ -190,15 +196,15 @@ describe('redirectToEndpoint', () => {
   it.each([
     ['ytd-app is missing', false],
     ['the navigation never starts', true],
-  ])('loads the page and keeps the leaving page handled when %s', async (_, withApp) => {
+  ])('loads the page and does not route the leaving page again when %s', async (_, withApp) => {
     if (withApp) mountApp('never')
-    pageState.url = location.href
+    const refreshes = countRouteRefreshes()
     const assign = stubLocationHref()
 
     expect(await settle(redirectToEndpoint('/feed/channels'))).toBe(false)
 
     expect(assign).toHaveBeenCalledWith('/feed/channels')
-    expect(pageState.url).toBe(location.href)
+    expect(refreshes()).toBe(0)
   })
 })
 
@@ -253,5 +259,153 @@ describe('createEndpoint clicks', () => {
 
     expect(click(init).defaultPrevented).toBe(false)
     expect(received).toHaveLength(0)
+  })
+})
+
+describe('observeNavigation', () => {
+  let controller: AbortController
+  let events: NavigationEvent[]
+
+  const dispatch = (type: string, detail?: unknown) =>
+    window.dispatchEvent(new CustomEvent(type, { detail }))
+
+  beforeEach(() => {
+    controller = new AbortController()
+    events = []
+    history.replaceState({}, '', '/watch?v=a')
+  })
+
+  afterEach(() => controller.abort())
+
+  const observe = () =>
+    observeNavigation((event) => events.push(event), controller.signal)
+
+  it('emits the current page right away', () => {
+    observe()
+
+    expect(events).toEqual([
+      {
+        url: 'https://www.youtube.com/watch?v=a',
+        route: 'watch',
+        isRefresh: false,
+      },
+    ])
+  })
+
+  it.each(['yt-navigate-finish', 'yt-page-data-updated'])(
+    'emits the current page on %s',
+    (type) => {
+      observe()
+      history.pushState({}, '', '/feed/subscriptions')
+
+      dispatch(type)
+
+      expect(events.at(-1)).toEqual({
+        url: 'https://www.youtube.com/feed/subscriptions',
+        route: 'subscriptions',
+        isRefresh: false,
+      })
+    },
+  )
+
+  it('waits for yt-navigate-finish instead of answering popstate', () => {
+    observe()
+    history.pushState({}, '', '/watch?v=b')
+
+    dispatch('popstate')
+
+    expect(events).toHaveLength(1)
+  })
+
+  it('takes a channel from the page type when the URL is not a known path', () => {
+    observe()
+    history.pushState({}, '', '/PewDiePie')
+
+    dispatch('yt-page-data-updated', { pageType: 'channel' })
+    dispatch('yt-page-data-updated', { pageType: 'home' })
+
+    expect(events.slice(1).map((event) => event.route)).toEqual([
+      'channel',
+      'other',
+    ])
+  })
+
+  it('lets the URL win over the page type', () => {
+    observe()
+
+    dispatch('yt-navigate-finish', { pageType: 'channel' })
+
+    expect(events.at(-1)!.route).toBe('watch')
+  })
+
+  it.each([
+    ['no detail', undefined],
+    ['a detail without page type', {}],
+    ['a page type that is not a string', { pageType: 5 }],
+  ])('falls back to the URL with %s', (_title, detail) => {
+    observe()
+    history.pushState({}, '', '/PewDiePie')
+
+    dispatch('yt-navigate-finish', detail)
+
+    expect(events.at(-1)!.route).toBe('other')
+  })
+
+  it('survives a detail the content script cannot read', () => {
+    observe()
+    history.pushState({}, '', '/PewDiePie')
+    const event = new Event('yt-navigate-finish')
+    Object.defineProperty(event, 'detail', {
+      get() {
+        throw new Error('Permission denied to access property "pageType"')
+      },
+    })
+
+    window.dispatchEvent(event)
+
+    expect(events.at(-1)!.route).toBe('other')
+  })
+
+  it('emits a refresh of the current page on notifyRouteRefresh', async () => {
+    observe()
+
+    notifyRouteRefresh()
+    await flushRouteRefreshes()
+
+    expect(events.at(-1)).toEqual({
+      url: 'https://www.youtube.com/watch?v=a',
+      route: 'watch',
+      isRefresh: true,
+    })
+  })
+
+  it('emits one refresh for refreshes requested together', async () => {
+    observe()
+
+    notifyRouteRefresh()
+    notifyRouteRefresh()
+    await flushRouteRefreshes()
+
+    expect(events.filter((event) => event.isRefresh)).toHaveLength(1)
+  })
+
+  it('stops listening when stopped, without the outer signal aborting', async () => {
+    const stop = observe()
+    stop()
+
+    dispatch('yt-navigate-finish')
+    notifyRouteRefresh()
+    await flushRouteRefreshes()
+
+    expect(events).toHaveLength(1)
+  })
+
+  it('stops listening when the outer signal aborts', () => {
+    observe()
+    controller.abort()
+
+    dispatch('yt-navigate-finish')
+
+    expect(events).toHaveLength(1)
   })
 })

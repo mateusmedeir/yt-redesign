@@ -1,7 +1,6 @@
 import { createEndpoint, fillEndpoint } from '../../features/sidebar/endpoint'
 import { icons } from '../../utils/assets'
 import { createHtmlElement, createIconImage } from '../../utils/dom'
-import { notifyRouteRefresh } from '../../utils/page-state'
 
 const TOGGLE_HEADER_CLASS = 'ytr-endpoint--toggle'
 
@@ -93,7 +92,7 @@ export function createCollapsibleButton({
     title,
     icon,
     iconActive,
-    notifyRouteRefresh,
+    null,
     false,
     signal,
   )

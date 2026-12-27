@@ -1,6 +1,4 @@
-import type { PageRoute } from '../youtube/routes'
-
-type Route = PageRoute | 'other'
+import type { PageRoute, Route } from '../youtube/routes'
 
 export interface FeatureContext {
   signal: AbortSignal
@@ -9,10 +7,10 @@ export interface FeatureContext {
 
 export interface Feature {
   name: string
-  /** `'all'` features run on every DOM mutation, before routing. */
   routes: readonly PageRoute[] | 'all'
   /** Returns `false` when the page is not ready, so the router tries again. */
   mount(context: FeatureContext): boolean
+  onNavigate?(): void
 }
 
 export function defineFeature(feature: Feature): Feature {

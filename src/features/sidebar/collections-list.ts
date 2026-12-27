@@ -1,4 +1,4 @@
-import { notifyRouteRefresh, pageState } from '../../utils/page-state'
+import { pageState } from '../../utils/page-state'
 import { readStoredCollections } from '../collections/state'
 import { createEndpoint } from './endpoint'
 
@@ -23,7 +23,6 @@ export function insertAsideCollectionsContent(
       () => {
         options.onSelect?.()
         pageState.selectedCollection = key
-        notifyRouteRefresh()
       },
       true,
       signal,

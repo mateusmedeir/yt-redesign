@@ -104,10 +104,6 @@ html[dark],
     --ytr-error-border-color: #ff758f;
 }
 
-#trigger-observer {
-    display: none !important;
-}
-
 yt-chip-cloud-chip-renderer[chip-style=STYLE_DEFAULT] #chip-container.yt-chip-cloud-chip-renderer,
 yt-chip-cloud-chip-renderer[chip-style=STYLE_HOME_FILTER] #chip-container.yt-chip-cloud-chip-renderer,
 .ytChipShapeInactive {
