@@ -57,8 +57,22 @@ function find(thread: Element, selector: string): HTMLElement {
   return thread.querySelector<HTMLElement>(selector)!
 }
 
+const SUB_THREAD_BUTTON = '#more-replies-sub-thread button'
+
 function moreRepliesLabel(thread: Element): HTMLElement {
-  return find(thread, '#more-replies button span[role="text"]')
+  return find(thread, `${SUB_THREAD_BUTTON} span[role="text"]`)
+}
+
+function removeSubThreadButtons(root: Element): void {
+  root
+    .querySelectorAll('#more-replies-sub-thread')
+    .forEach((button) => button.remove())
+}
+
+function loadLegacyFixture(): HTMLElement[] {
+  const threads = loadFixture()
+  threads.forEach(removeSubThreadButtons)
+  return threads
 }
 
 function pillCount(thread: Element): string | null {
@@ -71,7 +85,7 @@ function hasRepliesPill(thread: Element): boolean {
 
 function emptyMoreRepliesLabel(thread: Element): void {
   moreRepliesLabel(thread).textContent = ''
-  find(thread, '#more-replies button').removeAttribute('aria-label')
+  find(thread, SUB_THREAD_BUTTON).removeAttribute('aria-label')
 }
 
 function toggleRepliesLikeYouTube(thread: Element): void {
@@ -82,6 +96,14 @@ function toggleRepliesLikeYouTube(thread: Element): void {
   find(thread, '#less-replies').addEventListener('click', () => {
     moreButton.hidden = false
   })
+}
+
+function hidePillWithoutSyncing(thread: Element): void {
+  find(thread, '.yt-watch-comment__expander').classList.add(HIDDEN)
+}
+
+function isPillHidden(thread: Element): boolean {
+  return find(thread, '.yt-watch-comment__expander').classList.contains(HIDDEN)
 }
 
 function isDecorated(thread: Element): boolean {
@@ -228,7 +250,7 @@ describe('comments feature on the watch fixture', () => {
   it('keeps the native sub-thread replies toggle of a thread without the pill', () => {
     const [thread] = loadFixture()
     applyCommentsStylesheet()
-    find(thread!, '#less-replies').remove()
+    moreRepliesLabel(thread!).textContent = 'Ver respostas'
 
     mount()
 
@@ -239,7 +261,7 @@ describe('comments feature on the watch fixture', () => {
     const [parentThread] = loadFixture()
     applyCommentsStylesheet()
     const reply = undecoratedCopy(parentThread!)
-    find(reply, '#less-replies').remove()
+    moreRepliesLabel(reply).textContent = 'Ver respostas'
     mount()
 
     expandRepliesLikeYouTube(parentThread!, reply)
@@ -263,8 +285,35 @@ describe('comments feature on the watch fixture', () => {
     ).toHaveLength(1)
   })
 
-  it('forwards expander clicks to the more and then the less replies button', () => {
+  it('forwards expander clicks to the sub-thread button YouTube shows while replies are collapsed', () => {
     const [thread] = loadFixture()
+    const subThreadButton = find(thread!, SUB_THREAD_BUTTON)
+    const moreButton = find(thread!, '#more-replies')
+    const onSubThreadClick = vi.fn()
+    subThreadButton.addEventListener('click', onSubThreadClick)
+    mount()
+
+    find(thread!, '.yt-watch-comment__expander').click()
+
+    expect(onSubThreadClick).toHaveBeenCalledTimes(1)
+    expect(moreButton.hidden).toBe(false)
+  })
+
+  it('forwards expander clicks to the less replies button once the sub-thread button is collapsed away', () => {
+    const [thread] = loadFixture()
+    const onLessClick = vi.fn()
+    find(thread!, '#less-replies').addEventListener('click', onLessClick)
+    find(thread!, '#more-replies').hidden = true
+    mount()
+    find(thread!, '#collapsed-threads').hidden = true
+
+    find(thread!, '.yt-watch-comment__expander').click()
+
+    expect(onLessClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('forwards expander clicks to the more and then the less replies button when the sub-thread button is absent', () => {
+    const [thread] = loadLegacyFixture()
     const moreButton = find(thread!, '#more-replies')
     toggleRepliesLikeYouTube(thread!)
     mount()
@@ -278,7 +327,7 @@ describe('comments feature on the watch fixture', () => {
   })
 
   it('forwards expander clicks only while the mount signal is active', () => {
-    const [thread] = loadFixture()
+    const [thread] = loadLegacyFixture()
     const moreButton = find(thread!, '#more-replies')
     toggleRepliesLikeYouTube(thread!)
     const firstMount = new AbortController()
@@ -388,13 +437,12 @@ describe('comments feature on the watch fixture', () => {
     expect(hasRepliesPill(thread!)).toBe(false)
   })
 
-  it('drops the pill when a recycled thread hides its replies section', async () => {
+  it('drops the pill when a thread hides its replies section with no other change', async () => {
     const [thread] = loadFixture()
     mount()
     expect(hasRepliesPill(thread!)).toBe(true)
 
     find(thread!, ':scope > #replies').setAttribute('hidden', '')
-    threadList().appendChild(document.createElement('div'))
 
     await vi.waitFor(() => expect(hasRepliesPill(thread!)).toBe(false), WAIT)
   })
@@ -413,10 +461,8 @@ describe('comments feature on the watch fixture', () => {
         countWrites++
       },
     })
-    await afterMutations(
-      threadList(),
-      () => threadList().appendChild(document.createElement('div')),
-      { childList: true },
+    await afterMutations(thread!, () =>
+      thread!.appendChild(document.createElement('div')),
     )
 
     expect(countWrites).toBe(0)
@@ -458,7 +504,7 @@ describe('comments feature on the watch fixture', () => {
     ],
   ])('reads the reply count from %s', (_source, arrange, count) => {
     const [thread] = loadFixture()
-    arrange(find(thread!, '#more-replies button'))
+    arrange(find(thread!, SUB_THREAD_BUTTON))
 
     mount()
 
@@ -529,13 +575,14 @@ describe('comments feature on the watch fixture', () => {
     [
       'a reply label without digits',
       (thread) => {
-        moreRepliesLabel(thread).textContent = 'Ver respostas'
+        find(thread, '#more-replies button span[role="text"]').textContent =
+          'Ver respostas'
       },
     ],
   ])(
     'keeps the native replies controls on a thread with %s',
     (_description, degrade) => {
-      const [thread] = loadFixture()
+      const [thread] = loadLegacyFixture()
       degrade(thread!)
 
       mount()
@@ -545,12 +592,98 @@ describe('comments feature on the watch fixture', () => {
     },
   )
 
+  it('keeps the native replies controls on a thread whose sub-thread label has no digits', () => {
+    const [thread] = loadFixture()
+    moreRepliesLabel(thread!).textContent = 'Ver respostas'
+
+    mount()
+
+    expect(isDecorated(thread!)).toBe(true)
+    expectNativeRepliesControls(thread!)
+  })
+
+  it('reads the reply count of the legacy more-replies button when the sub-thread button is absent', () => {
+    const [thread] = loadLegacyFixture()
+    find(thread!, '#more-replies button span[role="text"]').textContent =
+      '31 replies'
+
+    mount()
+
+    expect(pillCount(thread!)).toBe('31')
+  })
+
+  it('does not take the count of a nested reply sub-thread button for the parent pill', () => {
+    const [parentThread] = loadFixture()
+    const reply = undecoratedCopy(parentThread!)
+    find(parentThread!, '#more-replies').remove()
+    expandRepliesLikeYouTube(parentThread!, reply)
+    expect(find(reply, SUB_THREAD_BUTTON)).not.toBeNull()
+
+    mount()
+
+    expect(hasRepliesPill(parentThread!)).toBe(false)
+    expect(hasRepliesPill(reply)).toBe(true)
+  })
+
+  it('brings the pill back when a thread shows its replies section again', async () => {
+    const [thread] = loadFixture()
+    find(thread!, ':scope > #replies').setAttribute('hidden', '')
+    mount()
+    expect(hasRepliesPill(thread!)).toBe(false)
+
+    find(thread!, ':scope > #replies').removeAttribute('hidden')
+
+    await vi.waitFor(() => expect(hasRepliesPill(thread!)).toBe(true), WAIT)
+  })
+
   it('decorates comments appended after the mount', async () => {
     const [thread] = loadFixture()
     const laterThread = undecoratedCopy(thread!)
     mount()
 
     await appendAndWaitForDecoration(laterThread)
+  })
+
+  it('leaves the threads that are already decorated alone when a new thread is appended', async () => {
+    const [first, second] = loadFixture()
+    mount()
+    hidePillWithoutSyncing(first!)
+    hidePillWithoutSyncing(second!)
+    const laterThread = undecoratedCopy(first!)
+
+    await appendAndWaitForDecoration(laterThread)
+
+    expect(isPillHidden(laterThread)).toBe(false)
+    expect(isPillHidden(first!)).toBe(true)
+    expect(isPillHidden(second!)).toBe(true)
+  })
+
+  it('decorates every thread of a batch appended inside one container', async () => {
+    const [thread] = loadFixture()
+    mount()
+    const batch = document.createElement('div')
+    const batchThreads = [undecoratedCopy(thread!), undecoratedCopy(thread!)]
+    batch.append(...batchThreads)
+
+    threadList().appendChild(batch)
+
+    await vi.waitFor(
+      () => expect(batchThreads.every(isDecorated)).toBe(true),
+      WAIT,
+    )
+  })
+
+  it('updates only the recycled thread when something changes inside it', async () => {
+    const [recycled, untouched] = loadFixture()
+    mount()
+    hidePillWithoutSyncing(recycled!)
+    hidePillWithoutSyncing(untouched!)
+
+    moreRepliesLabel(recycled!).textContent = '12 replies'
+
+    await vi.waitFor(() => expect(pillCount(recycled!)).toBe('12'), WAIT)
+    expect(isPillHidden(recycled!)).toBe(false)
+    expect(isPillHidden(untouched!)).toBe(true)
   })
 
   it('observes a recreated comments section after SPA replacement', async () => {

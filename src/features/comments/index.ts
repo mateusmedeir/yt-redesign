@@ -3,7 +3,6 @@ import {
   createHtmlElement,
   findClosestOwn,
   queryOwn,
-  queryOwnAll,
   setTextContent,
 } from '../../utils/dom'
 import { observeMutations } from '../../utils/observe'
@@ -20,10 +19,9 @@ interface CommentControls {
   replyButton: Element
 }
 
-interface RepliesExpander {
+interface RepliesToggle {
   count: string
-  moreButton: HTMLElement
-  lessButton: HTMLElement
+  toggle: () => void
 }
 
 function findToolbar(comment: Element): Element | null {
@@ -58,7 +56,14 @@ function readButtonLabel(button: Element | null): string | null | undefined {
   )
 }
 
-function findRepliesExpander(comment: Element): RepliesExpander | null {
+function findSubThreadButton(comment: Element): HTMLElement | null {
+  const collapsed = q('comments.collapsedSubThreads', comment, PROBE)
+  return (
+    collapsed && q<HTMLElement>('comments.moreRepliesSubThread', collapsed, PROBE)
+  )
+}
+
+function findLegacyToggle(comment: Element): RepliesToggle | null {
   const expander = q('comments.repliesExpander', comment, PROBE)
   if (!expander) return null
 
@@ -71,7 +76,18 @@ function findRepliesExpander(comment: Element): RepliesExpander | null {
   )
   if (!count) return null
 
-  return { count, moreButton, lessButton }
+  return {
+    count,
+    toggle: () => (moreButton.hidden ? lessButton : moreButton).click(),
+  }
+}
+
+function findRepliesToggle(comment: Element): RepliesToggle | null {
+  const subThreadButton = findSubThreadButton(comment)
+  if (!subThreadButton) return findLegacyToggle(comment)
+
+  const count = parseReplyCount(readButtonLabel(subThreadButton))
+  return count ? { count, toggle: () => subThreadButton.click() } : null
 }
 
 function createRateButtons({
@@ -139,9 +155,9 @@ function syncRepliesPill(comment: Element): void {
   const pillCount = pill && queryOwn('ytr-watch-comment__expander-count', pill)
   if (!pill || !pillCount) return
 
-  const repliesExpander = findRepliesExpander(comment)
-  const hasPill = repliesExpander !== null
-  const count = repliesExpander?.count ?? ''
+  const repliesToggle = findRepliesToggle(comment)
+  const hasPill = repliesToggle !== null
+  const count = repliesToggle?.count ?? ''
   setTextContent(pillCount, count)
 
   pill.classList.toggle(HIDDEN, !hasPill)
@@ -154,12 +170,7 @@ function toggleReplies({ target }: Event): void {
 
   const expander = findClosestOwn(target, 'yt-watch-comment__expander')
   const comment = expander && findClosestOwn(expander, 'yt-watch-comment')
-  const repliesExpander = comment && findRepliesExpander(comment)
-  if (!repliesExpander) return
-
-  const { moreButton, lessButton } = repliesExpander
-  if (moreButton.hidden) lessButton.click()
-  else moreButton.click()
+  if (comment) findRepliesToggle(comment)?.toggle()
 }
 
 function decorateComment(comment: Element): void {
@@ -185,16 +196,52 @@ function decorateComment(comment: Element): void {
   controls.toolbar.appendChild(buttonsWrapper)
 }
 
-function decorateComments(commentsWrapper: Element): void {
-  const comments = [
-    ...qAll('comments.thread', commentsWrapper, PROBE),
-    ...qAll('comments.replyComment', commentsWrapper, PROBE),
-  ]
-  comments
-    .filter((comment) => !comment.classList.contains('yt-watch-comment'))
-    .forEach(decorateComment)
+function isComment(element: Element): boolean {
+  return (
+    matches('comments.thread', element) ||
+    matches('comments.replyComment', element)
+  )
+}
 
-  queryOwnAll('yt-watch-comment', commentsWrapper).forEach(syncRepliesPill)
+function commentsWithin(root: Element): Element[] {
+  return [
+    ...qAll('comments.thread', root, PROBE),
+    ...qAll('comments.replyComment', root, PROBE),
+  ]
+}
+
+function findCommentOf(node: Node, commentsWrapper: Element): Element | null {
+  let ancestor = node instanceof Element ? node : node.parentElement
+  while (ancestor && ancestor !== commentsWrapper) {
+    if (isComment(ancestor)) return ancestor
+    ancestor = ancestor.parentElement
+  }
+  return null
+}
+
+function collectAffectedComments(
+  records: readonly MutationRecord[],
+  commentsWrapper: Element,
+): Set<Element> {
+  const affected = new Set<Element>()
+  for (const { target, addedNodes } of records) {
+    const comment = findCommentOf(target, commentsWrapper)
+    if (comment) affected.add(comment)
+
+    addedNodes.forEach((node) => {
+      if (!(node instanceof Element) || !node.isConnected) return
+      if (isComment(node)) affected.add(node)
+      commentsWithin(node).forEach((added) => affected.add(added))
+    })
+  }
+  return affected
+}
+
+function processComments(comments: Iterable<Element>): void {
+  for (const comment of comments) {
+    if (!comment.classList.contains('yt-watch-comment')) decorateComment(comment)
+    syncRepliesPill(comment)
+  }
 }
 
 const observedWrappers = new WeakSet<Element>()
@@ -206,8 +253,14 @@ function observeComments(commentsWrapper: Element, signal: AbortSignal): void {
 
   observeMutations(
     commentsWrapper,
-    { childList: true, subtree: true },
-    () => decorateComments(commentsWrapper),
+    {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['hidden'],
+    },
+    (records) =>
+      processComments(collectAffectedComments(records, commentsWrapper)),
     signal,
   )
   commentsWrapper.addEventListener('click', toggleReplies, {
@@ -227,7 +280,7 @@ function mountComments({ signal }: FeatureContext): boolean {
   const commentsWrapper = q('comments.section', document, PROBE)
   if (!commentsWrapper) return false
 
-  decorateComments(commentsWrapper)
+  processComments(commentsWithin(commentsWrapper))
   observeComments(commentsWrapper, signal)
 
   return true
