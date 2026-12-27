@@ -74,7 +74,11 @@ function retryOnAppAnchors(attempt: () => boolean, signal: AbortSignal): void {
 function retryOnPageChanges(attempt: () => boolean, signal: AbortSignal): void {
   const pageManager = q('router.pageManager', document, PROBE)
   if (!pageManager) {
-    retryOnAppAnchors(attempt, signal)
+    retryOnAppAnchors(() => {
+      if (!q('router.pageManager', document, PROBE)) return false
+      retryOnPageChanges(attempt, signal)
+      return true
+    }, signal)
     return
   }
   if (attempt()) return

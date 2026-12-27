@@ -630,6 +630,26 @@ describe('router', () => {
     })
   })
 
+  describe('a #page-manager that YouTube adds late', () => {
+    it.each([
+      ['/watch?v=a', WATCH, ['first:watch', 'second:watch']],
+      ['/@YouTube', CHANNEL, ['channel:channel']],
+      ['/mkbhd', CHANNEL, ['channel:channel']],
+    ])('mounts the page of %s once it shows up inside', async (path, html, expected) => {
+      document.body.innerHTML = '<ytd-app><div id="content"></div></ytd-app>'
+      start(path)
+
+      $('#content').insertAdjacentHTML('beforeend', '<div id="page-manager"></div>')
+      await flushMutations()
+      expect(mounts).toEqual([])
+
+      render(html)
+      await flushMutations()
+
+      expect(mounts).toEqual(expected)
+    })
+  })
+
   describe('observers', () => {
     it('never observes document.body, and body changes do not route', async () => {
       const observed: Node[] = []
