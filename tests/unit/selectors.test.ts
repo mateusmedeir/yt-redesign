@@ -116,8 +116,8 @@ describe('selector map', () => {
     expect(keys.filter((key) => q(key, document, PROBE))).toEqual([])
   })
 
-  const foxOnly: SelectorKey[] = ['aside.foxSections']
-  const foxLayers: SelectorKey[] = ['aside.entryLayers']
+  const singleSectionOnly: SelectorKey[] = ['aside.singleSections']
+  const singleSectionLayers: SelectorKey[] = ['aside.entryLayers']
   const transientOnly: SelectorKey[] = ['aside.drawerCollapsing']
   const signedInOnly: SelectorKey[] = [
     'aside.collapsibleSection',
@@ -130,8 +130,8 @@ describe('selector map', () => {
   ]
 
   it.each([
-    ['logged-in', [...foxOnly, ...foxLayers, 'aside.entryRim']],
-    ['logged-out', [...foxOnly, ...signedInOnly, ...foxLayers]],
+    ['logged-in', [...singleSectionOnly, ...singleSectionLayers, 'aside.entryRim']],
+    ['logged-out', [...singleSectionOnly, ...signedInOnly, ...singleSectionLayers]],
   ])(
     'every aside.* key resolves on the %s fixture, except the expected',
     (name, absent) => {
@@ -159,7 +159,7 @@ describe('selector map', () => {
       ] as SelectorKey[],
     ],
   ])(
-    'every aside.* key resolves on the fox layout %s fixture, except the expected',
+    'every aside.* key resolves on the single-section layout %s fixture, except the expected',
     (name, absent) => {
       load(name)
 
@@ -201,10 +201,10 @@ describe('selector map', () => {
     ['2026-12-26-logged-out', true],
     ['2026-11-28-logged-in', false],
     ['2026-11-28-logged-out', false],
-  ])('tells the fox rail from the classic mini guide on the %s fixture', (name, fox) => {
+  ])('tells the rail from the classic mini guide on the %s fixture', (name, rail) => {
     load(name)
 
-    expect(!!q('aside.miniGuideFox', document, PROBE)).toBe(fox)
+    expect(!!q('aside.miniGuideRail', document, PROBE)).toBe(rail)
   })
 
   it('finds the You link only in the signed-in mini guide', () => {
@@ -220,10 +220,10 @@ describe('selector map', () => {
     ['2026-11-28-logged-out', false],
     ['2026-12-26-logged-in', true],
     ['2026-12-26-logged-out', true],
-  ])('tells the fox layout from the legacy one on the %s fixture', (name, fox) => {
+  ])('tells the single-section layout from the legacy one on the %s fixture', (name, singleSection) => {
     load(name)
 
-    expect(matches('aside.foxSections', q('aside.sectionsContainer')!)).toBe(fox)
+    expect(matches('aside.singleSections', q('aside.sectionsContainer')!)).toBe(singleSection)
   })
 
   const insertedOnFocus: SelectorKey = 'header.searchInnerIcon'

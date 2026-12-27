@@ -867,7 +867,7 @@ describe('sidebar, degraded', () => {
   })
 })
 
-describe('sidebar, fox layout', () => {
+describe('sidebar, single-section layout', () => {
   const guideItems = () =>
     Array.from(
       $('#sections #items').children,
@@ -878,18 +878,18 @@ describe('sidebar, fox layout', () => {
   const subscriptionsItem = () =>
     link('/feed/subscriptions').closest('#items > *')!
 
-  const FOX_FIXTURES: Record<Auth, DocumentFragment> = {
+  const SINGLE_SECTION_FIXTURES: Record<Auth, DocumentFragment> = {
     'logged-in': parseFixture('home/2026-12-26-logged-in.html'),
     'logged-out': parseFixture('home/2026-12-26-logged-out.html'),
   }
 
-  function loadFox(auth: Auth): void {
-    loadPage(FOX_FIXTURES[auth])
+  function loadSingleSection(auth: Auth): void {
+    loadPage(SINGLE_SECTION_FIXTURES[auth])
   }
 
   describe('signed in', () => {
     beforeEach(() => {
-      loadFox('logged-in')
+      loadSingleSection('logged-in')
     })
 
     it('inserts Collections before Subscriptions and keeps the order YouTube ships', async () => {
@@ -1108,7 +1108,7 @@ describe('sidebar, fox layout', () => {
       it('hooks every part of You, Subscriptions and More, and Show more', async () => {
         await mounted()
 
-        expect(container().hasAttribute('data-ytr-fox-sidebar')).toBe(true)
+        expect(container().hasAttribute('data-ytr-single-section-sidebar')).toBe(true)
         expect(natives()).toHaveLength(3)
         natives().forEach((native) =>
           expect(hookedParts(native)).toEqual(PART_HOOKS),
@@ -1117,9 +1117,9 @@ describe('sidebar, fox layout', () => {
         expect($$('[data-ytr-native-collapsible-wrapper]')).toHaveLength(3)
         expect($$('[data-ytr-native-collapsible-toggle-icon]')).toHaveLength(3)
         expect(
-          $$('ytd-guide-entry-renderer [data-ytr-fox-entry-icon]').length,
+          $$('ytd-guide-entry-renderer [data-ytr-single-section-entry-icon]').length,
         ).toBeGreaterThan(0)
-        expect($$('ytd-guide-entry-renderer[data-ytr-fox-entry]').length).toBe(
+        expect($$('ytd-guide-entry-renderer[data-ytr-single-section-entry]').length).toBe(
           $$('ytd-guide-entry-renderer').length,
         )
       })
@@ -1130,7 +1130,7 @@ describe('sidebar, fox layout', () => {
         drawer.setAttribute('opened', '')
         await mounted()
 
-        expect($$('[data-ytr-fox-entry-label]').length).toBeGreaterThan(0)
+        expect($$('[data-ytr-single-section-entry-label]').length).toBeGreaterThan(0)
         expect(drawer.hasAttribute('data-ytr-guide-collapsed')).toBe(false)
 
         drawer.removeAttribute('opened')
@@ -1293,7 +1293,7 @@ describe('sidebar, fox layout', () => {
 
   describe('signed out', () => {
     it('hooks More and drops every hook on abort', async () => {
-      loadFox('logged-out')
+      loadSingleSection('logged-out')
       const html = document.body.innerHTML
       mount()
       await untilEarlierStorageReadsResolve()
@@ -1307,7 +1307,7 @@ describe('sidebar, fox layout', () => {
     })
 
     it('adds nothing and leaves YouTube untouched', async () => {
-      loadFox('logged-out')
+      loadSingleSection('logged-out')
       const html = document.body.innerHTML
 
       mount()

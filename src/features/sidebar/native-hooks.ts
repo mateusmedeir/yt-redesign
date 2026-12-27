@@ -1,14 +1,14 @@
 import { type HookAttribute, removeHooks, setHook } from '../../utils/hooks'
 import { PROBE, q, qAll, type SelectorKey } from '../../youtube/selectors'
 
-const FOX_HOOKS = {
-  sidebar: 'data-ytr-fox-sidebar',
-  entry: 'data-ytr-fox-entry',
-  entryLink: 'data-ytr-fox-entry-link',
-  entryContent: 'data-ytr-fox-entry-content',
-  entryIcon: 'data-ytr-fox-entry-icon',
-  entryLabel: 'data-ytr-fox-entry-label',
-  entryDecoration: 'data-ytr-fox-entry-decoration',
+const SINGLE_SECTION_HOOKS = {
+  sidebar: 'data-ytr-single-section-sidebar',
+  entry: 'data-ytr-single-section-entry',
+  entryLink: 'data-ytr-single-section-entry-link',
+  entryContent: 'data-ytr-single-section-entry-content',
+  entryIcon: 'data-ytr-single-section-entry-icon',
+  entryLabel: 'data-ytr-single-section-entry-label',
+  entryDecoration: 'data-ytr-single-section-entry-decoration',
   itemsWrapper: 'data-ytr-native-collapsible-wrapper',
   toggleIcon: 'data-ytr-native-collapsible-toggle-icon',
   collapsible: 'data-ytr-native-collapsible',
@@ -19,11 +19,11 @@ const FOX_HOOKS = {
   expander: 'data-ytr-native-collapsible-expander',
 } as const satisfies Record<string, HookAttribute>
 
-const FOX_MINI_GUIDE_HOOKS = {
-  guide: 'data-ytr-fox-mini-guide',
-  entry: 'data-ytr-fox-mini-entry',
-  entryLink: 'data-ytr-fox-mini-entry-link',
-  entryDecoration: 'data-ytr-fox-mini-entry-decoration',
+const RAIL_MINI_GUIDE_HOOKS = {
+  guide: 'data-ytr-rail-mini-guide',
+  entry: 'data-ytr-rail-mini-entry',
+  entryLink: 'data-ytr-rail-mini-entry-link',
+  entryDecoration: 'data-ytr-rail-mini-entry-decoration',
 } as const satisfies Record<string, HookAttribute>
 
 function hookWithin(
@@ -35,14 +35,14 @@ function hookWithin(
 }
 
 function hookEntry(entry: Element): void {
-  setHook(entry, FOX_HOOKS.entry)
-  setHook(q('aside.entryLink', entry, PROBE), FOX_HOOKS.entryLink)
-  setHook(q('aside.entryContent', entry, PROBE), FOX_HOOKS.entryContent)
-  hookWithin(entry, 'aside.entryIcon', FOX_HOOKS.entryIcon)
-  hookWithin(entry, 'aside.entryAvatar', FOX_HOOKS.entryIcon)
-  hookWithin(entry, 'aside.entryLabel', FOX_HOOKS.entryLabel)
-  hookWithin(entry, 'aside.entryLayers', FOX_HOOKS.entryDecoration)
-  hookWithin(entry, 'aside.entryRim', FOX_HOOKS.entryDecoration)
+  setHook(entry, SINGLE_SECTION_HOOKS.entry)
+  setHook(q('aside.entryLink', entry, PROBE), SINGLE_SECTION_HOOKS.entryLink)
+  setHook(q('aside.entryContent', entry, PROBE), SINGLE_SECTION_HOOKS.entryContent)
+  hookWithin(entry, 'aside.entryIcon', SINGLE_SECTION_HOOKS.entryIcon)
+  hookWithin(entry, 'aside.entryAvatar', SINGLE_SECTION_HOOKS.entryIcon)
+  hookWithin(entry, 'aside.entryLabel', SINGLE_SECTION_HOOKS.entryLabel)
+  hookWithin(entry, 'aside.entryLayers', SINGLE_SECTION_HOOKS.entryDecoration)
+  hookWithin(entry, 'aside.entryRim', SINGLE_SECTION_HOOKS.entryDecoration)
 }
 
 function resolveCollapsible(collapsible: Element) {
@@ -56,12 +56,12 @@ function resolveCollapsible(collapsible: Element) {
 }
 
 function clearCollapsible(collapsible: Element): void {
-  removeHooks(collapsible, FOX_HOOKS)
-  collapsible.removeAttribute(FOX_HOOKS.collapsible)
+  removeHooks(collapsible, SINGLE_SECTION_HOOKS)
+  collapsible.removeAttribute(SINGLE_SECTION_HOOKS.collapsible)
 }
 
-export function hookFoxSidebar(container: Element): void {
-  setHook(container, FOX_HOOKS.sidebar)
+export function hookSingleSectionSidebar(container: Element): void {
+  setHook(container, SINGLE_SECTION_HOOKS.sidebar)
 
   const leftNative = new Set<Element>()
   qAll('aside.collapsibleSection', container, PROBE).forEach((collapsible) => {
@@ -74,14 +74,14 @@ export function hookFoxSidebar(container: Element): void {
       return
     }
 
-    setHook(collapsible, FOX_HOOKS.collapsible)
-    setHook(parts.header, FOX_HOOKS.header)
-    setHook(parts.headerEntry, FOX_HOOKS.headerEntry)
-    setHook(parts.toggle, FOX_HOOKS.toggle)
-    setHook(parts.items, FOX_HOOKS.items)
-    hookWithin(collapsible, 'aside.collapsibleItemsWrapper', FOX_HOOKS.itemsWrapper)
-    hookWithin(collapsible, 'aside.collapsibleToggleIcon', FOX_HOOKS.toggleIcon)
-    hookWithin(parts.items, 'aside.collapsibleEntry', FOX_HOOKS.expander)
+    setHook(collapsible, SINGLE_SECTION_HOOKS.collapsible)
+    setHook(parts.header, SINGLE_SECTION_HOOKS.header)
+    setHook(parts.headerEntry, SINGLE_SECTION_HOOKS.headerEntry)
+    setHook(parts.toggle, SINGLE_SECTION_HOOKS.toggle)
+    setHook(parts.items, SINGLE_SECTION_HOOKS.items)
+    hookWithin(collapsible, 'aside.collapsibleItemsWrapper', SINGLE_SECTION_HOOKS.itemsWrapper)
+    hookWithin(collapsible, 'aside.collapsibleToggleIcon', SINGLE_SECTION_HOOKS.toggleIcon)
+    hookWithin(parts.items, 'aside.collapsibleEntry', SINGLE_SECTION_HOOKS.expander)
   })
 
   qAll('aside.entry', container, PROBE)
@@ -89,33 +89,33 @@ export function hookFoxSidebar(container: Element): void {
     .forEach(hookEntry)
 }
 
-export function unhookFoxSidebar(container: Element): void {
-  removeHooks(container, FOX_HOOKS)
-  container.removeAttribute(FOX_HOOKS.sidebar)
+export function unhookSingleSectionSidebar(container: Element): void {
+  removeHooks(container, SINGLE_SECTION_HOOKS)
+  container.removeAttribute(SINGLE_SECTION_HOOKS.sidebar)
 }
 
-export function hookFoxMiniGuide(miniGuide: Element): void {
-  setHook(miniGuide, FOX_MINI_GUIDE_HOOKS.guide)
+export function hookRailMiniGuide(miniGuide: Element): void {
+  setHook(miniGuide, RAIL_MINI_GUIDE_HOOKS.guide)
   qAll('aside.miniGuideEntry', miniGuide, PROBE).forEach((entry) => {
-    setHook(entry, FOX_MINI_GUIDE_HOOKS.entry)
+    setHook(entry, RAIL_MINI_GUIDE_HOOKS.entry)
     setHook(
       q('aside.miniGuideEntryLink', entry, PROBE),
-      FOX_MINI_GUIDE_HOOKS.entryLink,
+      RAIL_MINI_GUIDE_HOOKS.entryLink,
     )
     hookWithin(
       entry,
       'aside.miniGuideEntryFeedback',
-      FOX_MINI_GUIDE_HOOKS.entryDecoration,
+      RAIL_MINI_GUIDE_HOOKS.entryDecoration,
     )
     hookWithin(
       entry,
       'aside.miniGuideEntryRim',
-      FOX_MINI_GUIDE_HOOKS.entryDecoration,
+      RAIL_MINI_GUIDE_HOOKS.entryDecoration,
     )
   })
 }
 
-export function unhookFoxMiniGuide(miniGuide: Element): void {
-  removeHooks(miniGuide, FOX_MINI_GUIDE_HOOKS)
-  miniGuide.removeAttribute(FOX_MINI_GUIDE_HOOKS.guide)
+export function unhookRailMiniGuide(miniGuide: Element): void {
+  removeHooks(miniGuide, RAIL_MINI_GUIDE_HOOKS)
+  miniGuide.removeAttribute(RAIL_MINI_GUIDE_HOOKS.guide)
 }

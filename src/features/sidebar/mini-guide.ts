@@ -8,7 +8,7 @@ import { matches, PROBE, q } from '../../youtube/selectors'
 import { insertAsideCollectionsContent } from './collections-list'
 import { createEndpoint, isPlainLeftClick, updateEndpointsState } from './endpoint'
 import { openCollectionsTab } from './handoff'
-import { hookFoxMiniGuide, unhookFoxMiniGuide } from './native-hooks'
+import { hookRailMiniGuide, unhookRailMiniGuide } from './native-hooks'
 import { watchRailPopups } from './native-popup'
 
 const MASTHEAD_GAP_PX = 8
@@ -34,9 +34,9 @@ interface MiniSession extends Scope {
 
 let current: MiniSession | null = null
 
-function isSignedInFoxRail(miniGuide: Element): boolean {
+function isSignedInRail(miniGuide: Element): boolean {
   return (
-    matches('aside.miniGuideFox', miniGuide) &&
+    matches('aside.miniGuideRail', miniGuide) &&
     !!q('aside.miniGuideYouLink', miniGuide, PROBE) &&
     !!q('aside.miniGuideSubscriptionsLink', miniGuide, PROBE)
   )
@@ -191,7 +191,7 @@ function buildEntry(session: MiniSession): Entry | null {
 
 function syncRailHooks(session: MiniSession): void {
   const { miniGuide } = session
-  if (!matches('aside.miniGuideFox', miniGuide)) {
+  if (!matches('aside.miniGuideRail', miniGuide)) {
     session.hooks?.dispose()
     session.hooks = null
     session.popups?.dispose()
@@ -201,15 +201,15 @@ function syncRailHooks(session: MiniSession): void {
   session.popups ??= watchRailPopups(miniGuide, session.signal)
   if (!session.hooks) {
     session.hooks = createScope(session.signal)
-    session.hooks.cleanups.push(() => unhookFoxMiniGuide(miniGuide))
+    session.hooks.cleanups.push(() => unhookRailMiniGuide(miniGuide))
   }
-  hookFoxMiniGuide(miniGuide)
+  hookRailMiniGuide(miniGuide)
 }
 
 function reconcile(session: MiniSession): void {
   const { miniGuide } = session
   syncRailHooks(session)
-  if (!isSignedInFoxRail(miniGuide)) {
+  if (!isSignedInRail(miniGuide)) {
     session.entry?.scope.dispose()
     session.entry = null
     return

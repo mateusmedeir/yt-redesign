@@ -36,7 +36,7 @@ import {
 } from './endpoint'
 import { openCollectionsTab } from './handoff'
 import { watchGuideCollapse } from './guide-state'
-import { hookFoxSidebar, unhookFoxSidebar } from './native-hooks'
+import { hookSingleSectionSidebar, unhookSingleSectionSidebar } from './native-hooks'
 import { mountMiniGuide } from './mini-guide'
 
 type SectionName =
@@ -68,7 +68,7 @@ interface Session extends Scope {
   subscriptions: (Part & { items: Element }) | null
   collections: (Part & { collapsible: HTMLElement }) | null
   layoutMark: Scope | null
-  foxHooks: Scope | null
+  singleSectionHooks: Scope | null
 }
 
 let current: Session | null = null
@@ -307,8 +307,8 @@ function markSections(session: Session, sections: Element[]): void {
     })
 }
 
-function isFoxGuide(container: Element): boolean {
-  return matches('aside.foxSections', container)
+function isSingleSectionGuide(container: Element): boolean {
+  return matches('aside.singleSections', container)
 }
 
 function isBeforeSubscriptions(collapsible: Element): boolean {
@@ -320,7 +320,7 @@ function isBeforeSubscriptions(collapsible: Element): boolean {
   )
 }
 
-function buildFoxCollections(
+function buildSingleSectionCollections(
   session: Session,
   container: Element,
 ): Session['collections'] {
@@ -355,7 +355,7 @@ function buildFoxCollections(
   }
 }
 
-function syncFoxCollections(
+function syncSingleSectionCollections(
   session: Session,
   container: Element,
 ): { addedEndpoints: boolean } {
@@ -366,16 +366,16 @@ function syncFoxCollections(
   }
   if (session.collections) return { addedEndpoints: false }
 
-  session.collections = buildFoxCollections(session, container)
+  session.collections = buildSingleSectionCollections(session, container)
   return { addedEndpoints: !!session.collections }
 }
 
 function syncLayoutMark(
   session: Session,
   container: Element,
-  fox: boolean,
+  singleSection: boolean,
 ): void {
-  if (fox) {
+  if (singleSection) {
     session.layoutMark?.dispose()
     session.layoutMark = null
   } else if (!session.layoutMark) {
@@ -384,21 +384,21 @@ function syncLayoutMark(
   }
 }
 
-function syncFoxHooks(
+function syncSingleSectionHooks(
   session: Session,
   container: Element,
-  fox: boolean,
+  singleSection: boolean,
 ): void {
-  if (!fox) {
-    session.foxHooks?.dispose()
-    session.foxHooks = null
+  if (!singleSection) {
+    session.singleSectionHooks?.dispose()
+    session.singleSectionHooks = null
     return
   }
-  if (!session.foxHooks) {
-    session.foxHooks = createScope(session.signal)
-    session.foxHooks.cleanups.push(() => unhookFoxSidebar(container))
+  if (!session.singleSectionHooks) {
+    session.singleSectionHooks = createScope(session.signal)
+    session.singleSectionHooks.cleanups.push(() => unhookSingleSectionSidebar(container))
   }
-  hookFoxSidebar(container)
+  hookSingleSectionSidebar(container)
 }
 
 function dropParts(...parts: (Part | null)[]): void {
@@ -406,15 +406,15 @@ function dropParts(...parts: (Part | null)[]): void {
 }
 
 function reconcile(session: Session, container: Element) {
-  const fox = isFoxGuide(container)
-  syncLayoutMark(session, container, fox)
-  syncFoxHooks(session, container, fox)
+  const singleSection = isSingleSectionGuide(container)
+  syncLayoutMark(session, container, singleSection)
+  syncSingleSectionHooks(session, container, singleSection)
 
-  if (fox) {
+  if (singleSection) {
     dropParts(session.explore, session.subscriptions)
     session.explore = null
     session.subscriptions = null
-    return syncFoxCollections(session, container)
+    return syncSingleSectionCollections(session, container)
   }
 
   dropParts(session.collections)
@@ -480,7 +480,7 @@ function createSession(drawer: Element, mountSignal: AbortSignal): Session {
     subscriptions: null,
     collections: null,
     layoutMark: null,
-    foxHooks: null,
+    singleSectionHooks: null,
   }
 }
 

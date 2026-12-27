@@ -44,12 +44,12 @@
   outline-offset: -2px;
 }
 
-[data-ytr-fox-mini-entry],
-[data-ytr-fox-mini-entry-link] {
+[data-ytr-rail-mini-entry],
+[data-ytr-rail-mini-entry-link] {
   border-radius: var(--ytr-sidebar-item-radius, 10px) !important;
 }
 
-[data-ytr-fox-mini-entry-decoration] {
+[data-ytr-rail-mini-entry-decoration] {
   display: none !important;
 }
 

@@ -119,7 +119,7 @@ describe('mini guide Collections entry', () => {
   })
 
   it.each([
-    ['signed-out fox rail', SIGNED_OUT],
+    ['signed-out rail', SIGNED_OUT],
     ['classic mini guide', CLASSIC],
   ])('adds nothing to the %s', async (_, page) => {
     loadPage(page)
@@ -133,7 +133,7 @@ describe('mini guide Collections entry', () => {
     expect(cloneWithoutHooks(rail).outerHTML).toBe(markup)
   })
 
-  it('hooks the native fox rail entries and drops every hook on abort', async () => {
+  it('hooks the native rail entries and drops every hook on abort', async () => {
     loadPage(MINI_GUIDE)
     const rail = $('ytd-mini-guide-renderer')
     const markup = rail.outerHTML
@@ -141,12 +141,12 @@ describe('mini guide Collections entry', () => {
     await Promise.resolve()
 
     expect(document.querySelector('.ytr-light')).toBeNull()
-    expect(rail.hasAttribute('data-ytr-fox-mini-guide')).toBe(true)
-    expect(collectHookNames('data-ytr-fox-mini-entry', rail)).not.toHaveLength(0)
+    expect(rail.hasAttribute('data-ytr-rail-mini-guide')).toBe(true)
+    expect(collectHookNames('data-ytr-rail-mini-entry', rail)).not.toHaveLength(0)
 
     controller.abort()
 
-    expect(collectHookNames('data-ytr-fox', rail)).toEqual([])
+    expect(collectHookNames('data-ytr-rail', rail)).toEqual([])
     expect(rail.outerHTML).toBe(markup)
   })
 
@@ -155,7 +155,7 @@ describe('mini guide Collections entry', () => {
     mount()
     await Promise.resolve()
 
-    expect(collectHookNames('data-ytr-fox')).toEqual([])
+    expect(collectHookNames('data-ytr-rail')).toEqual([])
   })
 })
 

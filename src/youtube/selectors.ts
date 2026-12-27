@@ -7,7 +7,7 @@ export const SELECTORS = {
     'ytd-guide-renderer #sections',
   ],
   'aside.miniGuide': ['ytd-mini-guide-renderer'],
-  'aside.miniGuideFox': ['ytd-mini-guide-renderer[rail]'],
+  'aside.miniGuideRail': ['ytd-mini-guide-renderer[rail]'],
   'aside.miniGuideShown': [
     'ytd-mini-guide-renderer[mini-guide-visible]:not([hidden])',
   ],
@@ -79,7 +79,7 @@ export const SELECTORS = {
     'ytd-guide-section-renderer > #items > *',
     'ytd-guide-section-renderer #items > *',
   ],
-  'aside.foxSections': ['ytd-guide-renderer[fox-layout] #sections'],
+  'aside.singleSections': ['ytd-guide-renderer[fox-layout] #sections'],
   'aside.entry': ['ytd-guide-entry-renderer'],
   'aside.entryLink': [
     'ytd-guide-entry-renderer a#endpoint',
