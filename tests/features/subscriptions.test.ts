@@ -233,6 +233,32 @@ describe('subscriptions feature null safety and resilient observers', () => {
     expect(markedCard.getAttribute('collections')).toBe('stale')
   })
 
+  it('re-marks a marked card whose channel changes in place and leaves other marked cards alone', async () => {
+    collectionsState.collections = {
+      Focus: {
+        'Channel A': { subscribers: '100K', img: '', url: '/@channel-a' },
+      },
+      Other: {
+        'Channel B': { subscribers: '100K', img: '', url: '/@channel-b' },
+      },
+    }
+    loadFixture()
+    const recycledCard = createLockupCard('Channel A')
+    const untouchedCard = createLockupCard('Channel A')
+    subscriptionsGrid().append(recycledCard, untouchedCard)
+    mountSubscriptionsVideos('Focus', new AbortController().signal)
+    untouchedCard.setAttribute('collections', 'stale')
+    expect(recycledCard.getAttribute('is-collection-selected')).toBe('true')
+
+    recycledCard.querySelector('a')!.textContent = 'Channel B'
+
+    await vi.waitFor(() => {
+      expect(recycledCard.getAttribute('collections')).toBe('Other')
+      expect(recycledCard.getAttribute('is-collection-selected')).toBe('false')
+    }, WAIT)
+    expect(untouchedCard.getAttribute('collections')).toBe('stale')
+  })
+
   it('marks a card whose channel link is rendered after the card was inserted', async () => {
     collectionsState.collections = {
       Focus: {

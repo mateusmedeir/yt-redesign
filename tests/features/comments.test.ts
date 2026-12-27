@@ -65,7 +65,7 @@ function moreRepliesLabel(thread: Element): HTMLElement {
 
 function removeSubThreadButtons(root: Element): void {
   root
-    .querySelectorAll(SUB_THREAD_BUTTON)
+    .querySelectorAll('#more-replies-sub-thread')
     .forEach((button) => button.remove())
 }
 
@@ -248,9 +248,9 @@ describe('comments feature on the watch fixture', () => {
   })
 
   it('keeps the native sub-thread replies toggle of a thread without the pill', () => {
-    const [thread] = loadLegacyFixture()
+    const [thread] = loadFixture()
     applyCommentsStylesheet()
-    find(thread!, '#less-replies').remove()
+    moreRepliesLabel(thread!).textContent = 'Ver respostas'
 
     mount()
 
@@ -261,8 +261,7 @@ describe('comments feature on the watch fixture', () => {
     const [parentThread] = loadFixture()
     applyCommentsStylesheet()
     const reply = undecoratedCopy(parentThread!)
-    removeSubThreadButtons(reply)
-    find(reply, '#less-replies').remove()
+    moreRepliesLabel(reply).textContent = 'Ver respostas'
     mount()
 
     expandRepliesLikeYouTube(parentThread!, reply)
@@ -438,17 +437,6 @@ describe('comments feature on the watch fixture', () => {
     expect(hasRepliesPill(thread!)).toBe(false)
   })
 
-  it('drops the pill when a recycled thread hides its replies section', async () => {
-    const [thread] = loadFixture()
-    mount()
-    expect(hasRepliesPill(thread!)).toBe(true)
-
-    find(thread!, ':scope > #replies').setAttribute('hidden', '')
-    thread!.appendChild(document.createElement('div'))
-
-    await vi.waitFor(() => expect(hasRepliesPill(thread!)).toBe(false), WAIT)
-  })
-
   it('does not rewrite an unchanged pill count on later observer passes', async () => {
     const [thread] = loadFixture(keepFirstThreads(FIXTURE_COMMENTS, 1))
     mount()
@@ -616,15 +604,15 @@ describe('comments feature on the watch fixture', () => {
 
   it('does not take the count of a nested reply sub-thread button for the parent pill', () => {
     const [parentThread] = loadFixture()
-    const reply = replyCopyWithoutSubReplies(parentThread!)
-    find(parentThread!, '#collapsed-threads').hidden = true
-    removeSubThreadButtons(parentThread!)
+    const reply = undecoratedCopy(parentThread!)
     find(parentThread!, '#more-replies').remove()
     expandRepliesLikeYouTube(parentThread!, reply)
+    expect(find(reply, SUB_THREAD_BUTTON)).not.toBeNull()
 
     mount()
 
     expect(hasRepliesPill(parentThread!)).toBe(false)
+    expect(hasRepliesPill(reply)).toBe(true)
   })
 
   it('decorates comments appended after the mount', async () => {

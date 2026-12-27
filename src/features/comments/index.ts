@@ -210,18 +210,22 @@ function commentsWithin(root: Element): Element[] {
   ]
 }
 
-function findCommentOf(node: Node): Element | null {
+function findCommentOf(node: Node, commentsWrapper: Element): Element | null {
   let ancestor = node instanceof Element ? node : node.parentElement
-  while (ancestor && !isComment(ancestor)) ancestor = ancestor.parentElement
-  return ancestor
+  while (ancestor && ancestor !== commentsWrapper) {
+    if (isComment(ancestor)) return ancestor
+    ancestor = ancestor.parentElement
+  }
+  return null
 }
 
 function collectAffectedComments(
   records: readonly MutationRecord[],
+  commentsWrapper: Element,
 ): Set<Element> {
   const affected = new Set<Element>()
   for (const { target, addedNodes } of records) {
-    const comment = findCommentOf(target)
+    const comment = findCommentOf(target, commentsWrapper)
     if (comment) affected.add(comment)
 
     addedNodes.forEach((node) => {
@@ -236,7 +240,7 @@ function collectAffectedComments(
 function processComments(comments: Iterable<Element>): void {
   for (const comment of comments) {
     if (!comment.classList.contains('yt-watch-comment')) decorateComment(comment)
-    if (comment.classList.contains('yt-watch-comment')) syncRepliesPill(comment)
+    syncRepliesPill(comment)
   }
 }
 
@@ -250,7 +254,8 @@ function observeComments(commentsWrapper: Element, signal: AbortSignal): void {
   observeMutations(
     commentsWrapper,
     { childList: true, subtree: true },
-    (records) => processComments(collectAffectedComments(records)),
+    (records) =>
+      processComments(collectAffectedComments(records, commentsWrapper)),
     signal,
   )
   commentsWrapper.addEventListener('click', toggleReplies, {

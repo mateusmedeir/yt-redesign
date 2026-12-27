@@ -109,7 +109,7 @@ function collectAffectedVideos(
   const affected = new Set<Element>()
   for (const { target, addedNodes } of records) {
     const video = findVideoOf(target, videosWrapper)
-    if (video && !video.hasAttribute('collections')) affected.add(video)
+    if (video) affected.add(video)
 
     addedNodes.forEach((node) => {
       if (!(node instanceof Element) || !node.isConnected) return
