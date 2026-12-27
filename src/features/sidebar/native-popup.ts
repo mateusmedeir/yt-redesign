@@ -1,4 +1,5 @@
 import { type HookAttribute, removeHooks, setHook } from '../../utils/hooks'
+import { observeMutations } from '../../utils/observe'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q, qAll, type SelectorKey } from '../../youtube/selectors'
 
@@ -136,12 +137,10 @@ export function watchRailPopups(
     sync()
   }
 
-  const containerObserver = new MutationObserver(watchDropdowns)
-  containerObserver.observe(container, { childList: true })
+  observeMutations(container, { childList: true }, watchDropdowns, scope.signal)
   container.addEventListener('transitionend', sync, { signal: scope.signal })
   container.addEventListener('animationend', sync, { signal: scope.signal })
   scope.cleanups.push(() => {
-    containerObserver.disconnect()
     dropdownObservers.forEach(disconnectAll)
     dropdownObservers.clear()
     if (hooked) unhookPopup(hooked)

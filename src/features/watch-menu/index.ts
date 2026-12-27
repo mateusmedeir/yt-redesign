@@ -9,6 +9,7 @@ import {
   hasAddedNodes,
   observeAncestors,
   observeMutations,
+  observeUntil,
 } from '../../utils/observe'
 import { createScope, type Scope } from '../../utils/scope'
 import { PROBE, q, qAll } from '../../youtube/selectors'
@@ -208,14 +209,19 @@ function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
     scope.signal,
   )
   // YouTube may re-create the anchors without a navigation, so without a mount.
-  const replacementObserver = new MutationObserver(() => {
-    if (anchors.actions.isConnected && anchors.infoText.isConnected) return
-    session.dispose()
-    const replacements = findAnchors()
-    if (replacements) startSession(replacements, mountSignal)
-    else recoverWhenStamped(anchors.metadata, mountSignal)
-  })
-  observeReplacements(replacementObserver, anchors)
+  observeUntil(
+    (observer) => observeReplacements(observer, anchors),
+    () => {
+      if (anchors.actions.isConnected && anchors.infoText.isConnected)
+        return false
+      session.dispose()
+      const replacements = findAnchors()
+      if (replacements) startSession(replacements, mountSignal)
+      else recoverWhenStamped(anchors.metadata, mountSignal)
+      return true
+    },
+    scope.signal,
+  )
 
   const session: Session = {
     anchors,
@@ -228,7 +234,6 @@ function createSession(anchors: Anchors, mountSignal: AbortSignal): Session {
   }
 
   scope.cleanups.push(() => {
-    replacementObserver.disconnect()
     countLabelObserver.disconnect()
     block.root.remove()
     removeAnchorHooks(anchors)

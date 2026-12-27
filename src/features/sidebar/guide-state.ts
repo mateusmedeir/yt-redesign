@@ -1,4 +1,5 @@
 import { type HookAttribute, setHook } from '../../utils/hooks'
+import { observeMutations } from '../../utils/observe'
 import { matches } from '../../youtube/selectors'
 
 const COLLAPSED_HOOK = 'data-ytr-guide-collapsed' as const satisfies HookAttribute
@@ -16,17 +17,18 @@ export function watchGuideCollapse(
     else drawer.removeAttribute(COLLAPSED_HOOK)
   }
 
-  const observer = new MutationObserver(sync)
-  observer.observe(drawer, {
-    attributes: true,
-    attributeFilter: ['opened', 'persistent', 'mini-guide-transition'],
-  })
+  observeMutations(
+    drawer,
+    {
+      attributes: true,
+      attributeFilter: ['opened', 'persistent', 'mini-guide-transition'],
+    },
+    sync,
+    signal,
+  )
   signal.addEventListener(
     'abort',
-    () => {
-      observer.disconnect()
-      drawer.removeAttribute(COLLAPSED_HOOK)
-    },
+    () => drawer.removeAttribute(COLLAPSED_HOOK),
     { once: true },
   )
   sync()
