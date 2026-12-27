@@ -1397,6 +1397,23 @@ describe('sidebar clicks with the router running', () => {
     expect(pageState.selectedCollection).toBeNull()
   })
 
+  it('mounts Subscriptions once with the clicked collection when YouTube navigates without a native link', async () => {
+    await mountedWithRouter('/feed/subscriptions')
+    link('/feed/subscriptions').removeAttribute('href')
+    let started = 0
+    $('ytd-app').addEventListener('yt-navigate', () => {
+      started++
+      window.dispatchEvent(new Event('yt-navigate-start'))
+    })
+
+    clickGaming()
+    await vi.waitFor(() => expect(started).toBe(1), WAIT)
+    for (let turn = 0; turn < 3; turn++) await flushRouteRefreshes()
+
+    expect(subscriptionsSeen).toEqual(['Gaming'])
+    expect(pageState.lastSelectedCollection).toBe('Gaming')
+  })
+
   it('keeps the clicked collection for Subscriptions while leaving another page', async () => {
     await mountedWithRouter('/')
     preventNativeNavigation('/feed/subscriptions')

@@ -1,5 +1,4 @@
 import { pageState } from '../../utils/page-state'
-import { notifyRouteRefresh } from '../../youtube/navigation'
 import { readStoredCollections } from '../collections/state'
 import { createEndpoint } from './endpoint'
 
@@ -24,7 +23,6 @@ export function insertAsideCollectionsContent(
       () => {
         options.onSelect?.()
         pageState.selectedCollection = key
-        notifyRouteRefresh()
       },
       true,
       signal,
