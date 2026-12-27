@@ -93,7 +93,8 @@ describe('player settings menu', () => {
 
   it.each([
     ['pt-BR', ['Mais opções', 'Voltar', 'Fixar ao rolar']],
-    ['de-DE', ['More options', 'Back', 'Sticky on scroll']],
+    ['de-DE', ['Weitere Optionen', 'Zurück', 'Beim Scrollen anheften']],
+    ['ja-JP', ['More options', 'Back', 'Sticky on scroll']],
   ])('labels its rows for a %s page', (language, labels) => {
     document.documentElement.lang = language
 

@@ -17,20 +17,63 @@ function readLocales(): Record<string, Record<string, unknown>> {
   )
 }
 
-describe('translate', () => {
-  it.each(['pt', 'pt-BR', 'pt-PT', 'PT-br', 'PT_br', ' pt '])(
-    'answers %j in Portuguese',
-    (lang) => {
-      expect(translate('back', lang)).toBe('Voltar')
-    },
-  )
+function collectViolations(rows: string[][]): string[] {
+  return rows.flatMap(([lang, key, expected]) => {
+    const actual = translate(key as MessageKey, lang!)
+    return actual === expected ? [] : [`${JSON.stringify(lang)}: got ${actual}`]
+  })
+}
 
-  it.each(['en', 'en-GB', 'ja', 'ar', '', '  ', '-', 'constructor', '__proto__', 'toString'])(
-    'answers %j in English',
-    (lang) => {
-      expect(translate('back', lang)).toBe('Back')
-    },
-  )
+describe('translate', () => {
+  it('answers normalized Portuguese tags in Portuguese', () => {
+    const tags = ['pt', 'pt-BR', 'pt-PT', 'PT-br', 'PT_br', ' pt ']
+    expect(collectViolations(tags.map((tag) => [tag, 'back', 'Voltar']))).toEqual([])
+  })
+
+  it('answers every tag YouTube emits for a new language in that language', () => {
+    expect(
+      collectViolations([
+        ['cs-CZ', 'back', 'Zpět'],
+        ['nl-NL', 'back', 'Terug'],
+        ['fr-FR', 'moreOptions', 'Autres options'],
+        ['fr_CA', 'back', 'Retour'],
+        ['de-DE', 'back', 'Zurück'],
+        ['it-IT', 'back', 'Indietro'],
+        ['pl-PL', 'back', 'Wstecz'],
+        ['ru-RU', 'back', 'Назад'],
+        ['es-ES', 'moreOptions', 'Más opciones'],
+        ['es-419', 'back', 'Atrás'],
+        ['th-TH', 'back', 'กลับ'],
+        ['tr-TR', 'back', 'Geri'],
+        ['ko-KR', 'back', '뒤로'],
+        ['vi-VN', 'back', 'Quay lại'],
+      ]),
+    ).toEqual([])
+  })
+
+  it('answers Traditional Chinese tags in Traditional Chinese', () => {
+    const tags = ['zh-TW', 'zh_TW', 'zh-Hant', 'zh-Hant-TW', 'zh-Hant-HK', 'zh-HK', 'zh-MO']
+    expect(collectViolations(tags.map((tag) => [tag, 'moreOptions', '更多選項']))).toEqual([])
+  })
+
+  it('answers Simplified Chinese tags in Simplified Chinese, an explicit hans subtag winning over the region', () => {
+    const tags = [
+      'zh-CN',
+      'zh_CN',
+      'zh-Hans',
+      'zh-Hans-CN',
+      'zh-Hans-HK',
+      'zh-Hans-MO',
+      'zh-SG',
+      'zh',
+    ]
+    expect(collectViolations(tags.map((tag) => [tag, 'moreOptions', '更多选项']))).toEqual([])
+  })
+
+  it('answers unsupported and malformed tags in English', () => {
+    const tags = ['en', 'en-GB', 'ja', 'ar', '', '  ', '-', 'constructor', '__proto__', 'toString']
+    expect(collectViolations(tags.map((tag) => [tag, 'back', 'Back']))).toEqual([])
+  })
 
   it('ships every locale file with the English keys, non-empty values, and wires it into translate', () => {
     const locales = readLocales()
@@ -60,7 +103,18 @@ describe('translate with a partial locale', () => {
 
   afterEach(() => {
     vi.doUnmock('../../src/i18n/locales/pt.json')
+    vi.doUnmock('../../src/i18n/locales/zh-TW.json')
     vi.resetModules()
+  })
+
+  it('does not fall back from Traditional to Simplified Chinese', async () => {
+    vi.doMock('../../src/i18n/locales/zh-TW.json', () => ({
+      default: { back: '返回' },
+    }))
+    const { translate: partial } = await import('../../src/i18n')
+
+    expect(partial('back', 'zh-Hant-TW')).toBe('返回')
+    expect(partial('moreOptions', 'zh-Hant-TW')).toBe('More options')
   })
 
   it('falls back to English for the missing key only', async () => {

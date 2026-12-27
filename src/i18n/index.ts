@@ -1,11 +1,39 @@
+import cs from './locales/cs.json'
+import de from './locales/de.json'
 import en from './locales/en.json'
+import es from './locales/es.json'
+import fr from './locales/fr.json'
+import it from './locales/it.json'
+import ko from './locales/ko.json'
+import nl from './locales/nl.json'
+import pl from './locales/pl.json'
 import pt from './locales/pt.json'
+import ru from './locales/ru.json'
+import th from './locales/th.json'
+import tr from './locales/tr.json'
+import vi from './locales/vi.json'
+import zhCN from './locales/zh-CN.json'
+import zhTW from './locales/zh-TW.json'
 
 export type MessageKey = keyof typeof en
 
 const CATALOG = new Map<string, Partial<Record<MessageKey, string>>>([
   ['en', en],
   ['pt', pt],
+  ['zh-cn', zhCN],
+  ['zh-tw', zhTW],
+  ['cs', cs],
+  ['nl', nl],
+  ['fr', fr],
+  ['de', de],
+  ['it', it],
+  ['pl', pl],
+  ['ru', ru],
+  ['es', es],
+  ['th', th],
+  ['tr', tr],
+  ['ko', ko],
+  ['vi', vi],
 ])
 
 const TRADITIONAL_CHINESE_PARTS = new Set(['hant', 'tw', 'hk', 'mo'])
