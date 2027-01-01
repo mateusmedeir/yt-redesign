@@ -153,7 +153,7 @@ describe('Subscriptions page, selected collection', () => {
     expect(pageState.lastSelectedCollection).toBeNull()
   })
 
-  it('saves the request, with the collection to edit, before Manage Collections navigates', async () => {
+  it('saves the request, with the collection to edit, before Manage collections navigates', async () => {
     pageState.selectedCollection = 'Gaming'
     mount()
     let storedAtNavigation: ReturnType<typeof stored> | undefined

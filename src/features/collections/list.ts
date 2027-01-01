@@ -1,5 +1,6 @@
 import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
+import { translate } from '../../i18n'
 import { icons } from '../../utils/assets'
 import {
   createHtmlElement,
@@ -108,17 +109,17 @@ function createUpdateDialog(
   )
 
   const dialog = createDialog({
-    title: 'Manage Collection',
+    title: translate('manageCollection'),
     content: form,
     headerActions: [deleteButton],
     footerActions: [
       createButton({
-        text: 'Cancel',
+        text: translate('cancel'),
         variant: 'default',
         onclick: () => dialog.close(),
       }),
       createButton({
-        text: 'Save',
+        text: translate('save'),
         variant: 'accent',
         type: 'submit',
         form: form.id,
@@ -149,7 +150,7 @@ function createListItem(
   const collectionHeaderManageDialog = createUpdateDialog(collection, signal)
 
   const collectionHeaderManageButton = createButton({
-    text: 'Manage Collection',
+    text: translate('manageCollection'),
     className: 'ytr-collection__manage-button',
     textSize: 'small',
     onclick: (event) => {

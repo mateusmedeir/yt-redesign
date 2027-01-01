@@ -107,7 +107,7 @@ export function findManageButton(name: string) {
     Array.from(document.querySelectorAll('.yt-collections__collection')).find(
       (collection) => collection.getAttribute('collection-name') === name,
     )!,
-    'Manage Collection',
+    'Manage collection',
   )
 }
 

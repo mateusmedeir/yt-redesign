@@ -102,6 +102,7 @@ beforeEach(() => {
 afterEach(() => {
   controller.abort()
   vi.useRealTimers()
+  document.documentElement.removeAttribute('lang')
 })
 
 describe('sidebar, signed in', () => {
@@ -945,6 +946,23 @@ describe('sidebar, single-section layout', () => {
       await mounted()
 
       expect(collapsible('collections').nextElementSibling).toBe(plain)
+    })
+
+    it('titles the Collections row in the page language', async () => {
+      document.documentElement.lang = 'pt-BR'
+
+      await mounted()
+
+      const titled = collapsibles().filter(
+        (element) =>
+          element.querySelector('.ytr-endpoint')?.textContent === 'Coleções',
+      )
+      expect(titled).toHaveLength(1)
+      expect(
+        titled[0]!
+          .querySelector('.ytr-collapsible__toggle')
+          ?.getAttribute('aria-label'),
+      ).toBe('Coleções')
     })
 
     it('builds the extension Collections row: link title, divider, chevron button', async () => {

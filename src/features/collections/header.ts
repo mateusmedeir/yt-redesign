@@ -1,6 +1,7 @@
 import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
 import { createTabs, selectTab } from '../../components/tabs'
+import { translate } from '../../i18n'
 import { takeCollectionsPageHandoff } from '../../storage/handoff'
 import { icons } from '../../utils/assets'
 import { createHtmlElement, queryOwn } from '../../utils/dom'
@@ -11,7 +12,7 @@ import { collectionsState, saveCollections } from './state'
 
 function createAddButton(dialog: HTMLDialogElement): HTMLButtonElement {
   return createButton({
-    text: 'Create Collection',
+    text: translate('createCollection'),
     className: 'ytr-collections__add-button',
     icon: icons.collections(),
     textSize: 'small',
@@ -33,16 +34,16 @@ function createAddDialog(signal?: AbortSignal): HTMLDialogElement {
   })
 
   const dialog = createDialog({
-    title: 'Create Collection',
+    title: translate('createCollection'),
     content: form,
     footerActions: [
       createButton({
-        text: 'Cancel',
+        text: translate('cancel'),
         variant: 'default',
         onclick: () => dialog.close(),
       }),
       createButton({
-        text: 'Create Collection',
+        text: translate('createCollection'),
         variant: 'accent',
         type: 'submit',
         form: form.id,
@@ -108,12 +109,12 @@ export function mountCollectionsHeader(
     name: 'channel-collection-tabs',
     options: [
       {
-        label: 'Channels',
+        label: translate('channels'),
         value: 'channels',
         checked: true,
       },
       {
-        label: 'Collections',
+        label: translate('collections'),
         value: 'collections',
       },
     ],

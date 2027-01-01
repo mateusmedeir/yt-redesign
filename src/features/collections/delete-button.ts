@@ -1,5 +1,6 @@
 import { createButton } from '../../components/button'
 import { createDialog } from '../../components/dialog'
+import { translate, translateNodes } from '../../i18n'
 import { icons } from '../../utils/assets'
 import { createHtmlElement } from '../../utils/dom'
 import { createDomId } from '../../utils/dom-id'
@@ -17,26 +18,24 @@ function openDeleteConfirmation(
   const message = createHtmlElement(
     'p',
     'ytr-collections__delete-message',
-    'Are you sure you want to delete the collection ',
-    name,
-    "? This can't be undone.",
+    ...translateNodes('deleteCollectionConfirm', { name }),
   )
 
   message.id = createDomId('delete-message')
 
   const confirmation = createDialog({
-    title: 'Delete collection',
+    title: translate('deleteCollection'),
     content: message,
     size: 'compact',
     footerActions: [
       createButton({
-        text: 'Cancel',
+        text: translate('cancel'),
         variant: 'default',
         autofocus: true,
         onclick: () => confirmation.close(),
       }),
       createButton({
-        text: 'Delete',
+        text: translate('delete'),
         variant: 'accent',
         onclick: () => {
           confirmation.close('confirm')
@@ -62,8 +61,8 @@ export function createDeleteButton(
 ): HTMLButtonElement {
   const button = createButton({
     icon: icons.delete(),
-    ariaLabel: 'Delete collection',
-    title: 'Delete collection',
+    ariaLabel: translate('deleteCollection'),
+    title: translate('deleteCollection'),
     variant: 'ghost',
     size: 'icon',
     className: 'ytr-collections__delete',

@@ -1,3 +1,4 @@
+import { translate } from '../../i18n'
 import { icons } from '../../utils/assets'
 import { createHtmlElement, createIconImage } from '../../utils/dom'
 import { createDomId } from '../../utils/dom-id'
@@ -35,7 +36,7 @@ function createSelectedOption(
   const selectedOptionRemoveButton = createButton({
     icon: icons.x(),
     iconColor: 'black',
-    ariaLabel: `Remove ${label}`,
+    ariaLabel: translate('removeItem', { label }),
     variant: 'ghost',
     size: 'icon',
     className: 'ytr-mult-select__selected-option-remove',
@@ -164,7 +165,7 @@ export function createMultSelect(
     'li',
     'ytr-mult-select__empty',
   )
-  multSelectOptionsEmpty.textContent = 'No results found.'
+  multSelectOptionsEmpty.textContent = translate('noResultsFound')
   multSelectOptions.appendChild(multSelectOptionsEmpty)
 
   multSelectWrapper.appendChild(createFieldError(name))

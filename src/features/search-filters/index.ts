@@ -1,4 +1,5 @@
 import { createSelect } from '../../components/select'
+import { translate } from '../../i18n'
 import { createHtmlElement, queryOwn } from '../../utils/dom'
 import { logger } from '../../utils/logger'
 import { PROBE, q } from '../../youtube/selectors'
@@ -8,6 +9,8 @@ import {
   resultsFilters,
   setSelectedFiltersFromUrl,
 } from './filters'
+
+const UPLOAD_DATE_COMPATIBLE_TYPES = new Set(['AB', 'AE'])
 
 function createFilters(signal: AbortSignal): boolean {
   if (signal.aborted) return false
@@ -20,7 +23,7 @@ function createFilters(signal: AbortSignal): boolean {
   if (searchContainer) {
     if (setSelectedFiltersFromUrl()) {
       resultsFilters.type.options.forEach((option) => {
-        if (option.label != 'Video' && option.label != 'Movie') {
+        if (!UPLOAD_DATE_COMPATIBLE_TYPES.has(option.value)) {
           // TODO(phase-3): never reset; the module is rebuilt then.
           option.disabled = true
         }
@@ -31,9 +34,12 @@ function createFilters(signal: AbortSignal): boolean {
 
     for (const filter of Object.values(resultsFilters)) {
       const select = createSelect(
-        filter.label,
+        translate(filter.label),
         filter.name,
-        filter.options,
+        filter.options.map((option) => ({
+          ...option,
+          label: translate(option.label),
+        })),
         filter.selected,
         applyFilter,
         signal,

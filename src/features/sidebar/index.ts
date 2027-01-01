@@ -9,6 +9,7 @@ import {
   type SidebarCollapsibles,
   writeSidebarCollapsible,
 } from '../../storage/sidebar'
+import { translate } from '../../i18n'
 import { icons } from '../../utils/assets'
 import { createHtmlElement } from '../../utils/dom'
 import { logger } from '../../utils/logger'
@@ -214,7 +215,7 @@ function hideSubscriptionsHeader(scope: Scope, items: Element): void {
 function createCollectionsHeader(signal: AbortSignal): HTMLAnchorElement {
   return createEndpoint(
     '/feed/channels',
-    'Collections',
+    translate('collections'),
     icons.collections(),
     icons.collectionsActive(),
     openCollectionsTab,
@@ -240,7 +241,7 @@ function buildSubscriptions(
 
   const title =
     q('aside.entryTitle', header, PROBE)?.textContent?.trim() ||
-    'Subscriptions'
+    translate('subscriptions')
 
   const scope = createScope(session.signal)
   const { signal } = scope
